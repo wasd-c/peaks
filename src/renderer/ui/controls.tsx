@@ -228,7 +228,7 @@ export function TextInput({ref, label, isLabelHidden, description, isOptional, i
 }
 
 interface Option {value: string; label: ReactNode; icon?: ReactNode}
-export function Selector({label, isLabelHidden, value, onChange, options, size = 'md', isDisabled, placeholder}: {
+export function Selector({label, isLabelHidden, value, onChange, options, size = 'md', isDisabled, placeholder, variant = 'outlined'}: {
   label: string
   isLabelHidden?: boolean
   value?: string | null
@@ -237,11 +237,13 @@ export function Selector({label, isLabelHidden, value, onChange, options, size =
   size?: 'sm' | 'md' | 'lg'
   isDisabled?: boolean
   placeholder?: string
+  /** `borderless` for quiet inline filters that sit on a rule instead of a box. */
+  variant?: 'outlined' | 'borderless'
 }) {
   const id = useId()
   return <Field id={id} label={label} isLabelHidden={isLabelHidden}>
     <Select id={id} aria-label={label} value={value ?? undefined} onChange={next => onChange?.(next)} disabled={isDisabled} placeholder={placeholder}
-      size={BUTTON_SIZE[size]} popupMatchSelectWidth={false} style={{minWidth: 120}}
+      size={BUTTON_SIZE[size]} variant={variant} popupMatchSelectWidth={false} style={variant === 'borderless' ? undefined : {minWidth: 120}}
       options={options.map(option => ({value: option.value, label: option.icon ? <Flex gap={8} align="center">{option.icon}{option.label}</Flex> : option.label}))} />
   </Field>
 }

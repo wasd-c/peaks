@@ -109,6 +109,112 @@
 .match-recap__rating b[data-direction="1"] { color: var(--color-success); }
 .match-recap__rating b[data-direction="-1"] { color: var(--color-error); }
 .match-recap__rating small { font: var(--font-weight-semibold) var(--font-size-sm) var(--font-family-body); }
+
+.round-timeline {
+  margin: 0;
+  padding: var(--spacing-3) var(--recap-pad) var(--spacing-4);
+  border-block-start: var(--border-width) solid var(--color-border);
+}
+.round-timeline--empty { color: var(--color-text-secondary); font-size: var(--font-size-base); }
+.round-timeline__scroll {
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-emphasized) transparent;
+  border-radius: var(--radius-inner);
+}
+.round-timeline__scroll:focus-visible { outline: var(--focus-outline-width) solid var(--focus-outline-color); }
+.round-timeline__track {
+  --round-column: var(--spacing-9);
+  --round-dot: var(--spacing-3);
+  --round-label: var(--spacing-4);
+  --round-gap: var(--spacing-1);
+  --event-dot: var(--spacing-5);
+  --round-stroke: calc(var(--border-width) * 2);
+  --round-baseline: calc(var(--round-label) + var(--round-gap) + var(--round-dot) / 2);
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: var(--round-column);
+  width: max-content;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.round-timeline__track::before {
+  content: '';
+  position: absolute;
+  inset-inline: calc(var(--round-column) / 2);
+  inset-block-end: calc(var(--round-baseline) - var(--round-stroke) / 2);
+  height: var(--round-stroke);
+  background: var(--color-on-dark);
+}
+.round-timeline__round {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: center;
+  gap: var(--round-gap);
+}
+.round-timeline__dot {
+  position: relative;
+  flex: none;
+  display: block;
+  width: var(--round-dot);
+  aspect-ratio: 1;
+  box-sizing: border-box;
+  border: var(--round-stroke) solid var(--round-result, var(--color-text-secondary));
+  border-radius: var(--radius-full);
+  background: var(--color-background-surface);
+}
+.round-timeline__dot[data-result="win"] { --round-result: var(--color-icon-green); }
+.round-timeline__dot[data-result="loss"] { --round-result: var(--color-error); }
+.round-timeline__switch {
+  position: absolute;
+  z-index: 1;
+  inset-inline-start: 0;
+  inset-block-end: var(--round-baseline);
+  translate: -50% 50%;
+  display: grid;
+  place-items: center;
+  width: var(--event-dot);
+  height: var(--event-dot);
+  background: var(--color-background-surface);
+}
+.round-timeline__number {
+  height: var(--round-label);
+  line-height: var(--round-label);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-base);
+  font-variant-numeric: tabular-nums;
+}
+.round-timeline__branch {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--round-gap);
+}
+.round-timeline__branch::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(50% - var(--round-stroke) / 2);
+  inset-block: calc(var(--event-dot) / 2) calc(-1 * (var(--round-gap) + var(--round-dot) / 2));
+  width: var(--round-stroke);
+  background: var(--color-on-dark);
+}
+.round-timeline__event {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--event-dot);
+  aspect-ratio: 1;
+  border: var(--border-width) solid var(--color-border-emphasized);
+  border-radius: var(--radius-full);
+  background: var(--color-background-surface);
+}
+.round-timeline__event img, .round-timeline__switch img { width: var(--spacing-4); height: var(--spacing-4); object-fit: contain; }
+
 .match-recap__footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--spacing-2); padding: var(--spacing-3) var(--recap-pad) var(--spacing-4); border-top: var(--border-width) solid var(--color-border); }
 @media (prefers-reduced-motion: no-preference) {
   body:not(:has(.reduce-motion, [data-reduce-motion="true"])) .match-recap__agent { animation: match-recap-arrival var(--duration-slow) var(--ease-standard); }

@@ -12,75 +12,219 @@
 .account-detail__count .ant-badge-count { color: var(--color-text-primary); background: var(--color-background-gray); box-shadow: none; }
 .account-detail-tabs :is(.ant-descriptions, .ant-tabs-tabpane > .pk-vstack) { margin-block-start: var(--spacing-4); }
 
-.account-history {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  border-top: var(--border-width) solid var(--color-border);
+.account-history { display: grid; gap: var(--spacing-5); padding-block-start: var(--spacing-4); }
+.account-history ol { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--spacing-1); }
+.account-history__day { display: grid; gap: var(--spacing-2); }
+.account-history__day-header {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--spacing-3);
+  padding-inline: var(--spacing-1);
 }
-.account-history li + li { border-top: var(--border-width) solid var(--color-border); }
+.account-history__day-header h3 {
+  margin: 0; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold);
+  color: var(--color-text-secondary);
+}
+.account-history__day-header h3::first-letter { text-transform: uppercase; }
+.account-history__summary {
+  display: inline-flex; align-items: baseline; justify-content: flex-end; flex-wrap: wrap;
+  gap: var(--spacing-1) var(--spacing-3);
+  font-size: var(--font-size-base); color: var(--color-text-secondary); font-variant-numeric: tabular-nums;
+}
+.account-history__summary b { display: inline-flex; align-items: center; gap: var(--spacing-1); white-space: nowrap; }
+.account-history__summary img { width: var(--spacing-3); height: var(--spacing-3); object-fit: contain; }
+
+/* Each match is a tinted strip: the result reads from the edge before any number does. */
 .account-history__open {
+  --result: var(--color-text-secondary);
+  position: relative;
   display: grid;
-  grid-template-columns: var(--spacing-24) minmax(0, 1fr) minmax(7rem, .4fr) minmax(7rem, .3fr) minmax(7rem, .3fr) auto;
+  grid-template-columns: var(--spacing-24) minmax(8rem, 1fr) minmax(6.5rem, auto) minmax(9rem, .8fr) minmax(7rem, auto) minmax(5rem, auto) auto;
   align-items: center;
-  column-gap: var(--spacing-4);
+  column-gap: var(--spacing-5);
   width: 100%;
-  padding: var(--spacing-1-5) var(--spacing-3) var(--spacing-1-5) 0;
-  background: transparent;
+  padding: var(--spacing-2) var(--spacing-3) var(--spacing-2) var(--spacing-2);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--result) 14%, transparent), color-mix(in srgb, var(--result) 3%, transparent) 45%, transparent);
   border: 0;
+  border-radius: var(--radius-inner);
   font: inherit;
   color: var(--color-text-primary);
   text-align: start;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  overflow: hidden;
+  transition: background-color .15s ease;
 }
-.account-history__open:is(:hover, :focus-visible) { background: var(--color-overlay-hover); }
+.account-history__open::before {
+  content: ""; position: absolute; inset-block: 0; inset-inline-start: 0;
+  inline-size: var(--spacing-1); background: var(--result);
+}
+.account-history__open[data-result="Victory"] { --result: var(--color-success); }
+.account-history__open[data-result="Defeat"] { --result: var(--color-error); }
+.account-history__open[data-result="Unknown"]::before { opacity: .35; }
+.account-history__open:is(:hover, :focus-visible) { background-color: var(--color-overlay-hover); }
 .account-history__open:focus-visible { outline: var(--focus-outline-width) solid var(--focus-outline-color); outline-offset: calc(-1 * var(--focus-outline-width)); }
+.account-history__open > svg:last-child { opacity: .5; transition: opacity .15s ease, transform .15s ease; }
+.account-history__open:is(:hover, :focus-visible) > svg:last-child { opacity: 1; transform: translateX(var(--spacing-0-5)); }
+
 .account-history__media {
   position: relative;
   display: grid;
   place-items: center;
   height: var(--spacing-12);
+  margin-inline-start: var(--spacing-1);
   background: var(--color-background-card);
   border-radius: var(--radius-inner);
   overflow: hidden;
 }
 .account-history__media > img:first-child { width: var(--spacing-6); height: var(--spacing-6); object-fit: contain; }
 .account-history__media[data-art="true"] > img:first-child { width: 100%; height: 100%; object-fit: cover; }
+.account-history__media[data-kind="character"] > img:first-child { object-position: 50% 20%; }
+.account-history__media:is([data-kind="map"], [data-kind="splash"])::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--color-background-body) 70%, transparent), transparent 60%);
+}
+.account-history__media[data-kind="splash"] > img:first-child { object-position: 68% 38%; }
+.account-history__media[data-kind="splash"] .account-history__portrait {
+  width: 63%; mask-image: linear-gradient(90deg, var(--color-on-dark) 68%, transparent);
+}
+.account-history__portrait {
+  position: absolute; z-index: 1; inset-block: 0; inset-inline-start: 0;
+  height: 100%; aspect-ratio: 1; object-fit: cover;
+}
 .account-history__media .account-history__game {
-  position: absolute; inset: auto 0 0 auto; width: var(--spacing-5); height: var(--spacing-5);
+  position: absolute; z-index: 1; inset: auto 0 0 auto; width: var(--spacing-5); height: var(--spacing-5);
   object-fit: contain; padding: var(--spacing-1); background: var(--color-background-body);
   border-start-start-radius: var(--radius-inner);
 }
+
 .account-history__match, .account-history__when, .account-outcome { display: grid; gap: var(--spacing-0-5); }
 .account-history__match { min-width: 0; }
 .account-history__match strong { font-size: var(--font-size-lg); }
 .account-history__match > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-history__heading { display: flex; align-items: center; gap: var(--spacing-1-5); }
+.account-history__heading strong { overflow: hidden; text-overflow: ellipsis; }
 .account-history__open small, .account-history__when { color: var(--color-text-secondary); }
-.account-history__when { justify-items: end; font-size: var(--font-size-base); }
-.account-outcome { justify-items: start; }
+.account-history__open small { font-size: var(--font-size-sm); }
+.account-history__when { justify-items: end; font-size: var(--font-size-base); white-space: nowrap; }
+
+.account-outcome { justify-items: start; color: var(--result); }
 .account-outcome__rounds, .account-outcome__value {
-  font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); line-height: 1.2;
+  font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); line-height: 1.1; white-space: nowrap;
 }
-.account-outcome__rounds { display: inline-flex; align-items: baseline; gap: var(--spacing-1-5); }
+.account-outcome__rounds { display: inline-flex; align-items: baseline; gap: var(--spacing-1); }
 .account-outcome__rounds i { align-self: center; color: var(--color-text-secondary); font: inherit; font-size: var(--font-size-base); }
 .account-outcome__rounds > b:last-child { color: var(--color-text-secondary); font-weight: var(--font-weight-medium); }
-.account-outcome[data-result="Victory"], .account-history__rating [data-direction="1"] { color: var(--color-success); }
-.account-outcome[data-result="Defeat"], .account-history__rating [data-direction="-1"] { color: var(--color-error); }
+.account-outcome[data-result="Unknown"] { color: var(--color-text-primary); }
+.account-outcome small { color: inherit; font-weight: var(--font-weight-semibold); }
+.account-outcome__kda {
+  display: inline-flex; align-items: baseline; gap: var(--spacing-1-5);
+  font-size: var(--font-size-2xl); line-height: 1.1; color: var(--color-text-primary);
+}
+.account-outcome__kda i { font: inherit; font-size: var(--font-size-base); color: var(--color-text-secondary); }
+
+.account-history__line { display: flex; gap: var(--spacing-5); min-width: 0; }
+.account-history__line > span { display: grid; gap: var(--spacing-0-5); }
+.account-history__line b { font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); white-space: nowrap; }
+.account-history__line small { letter-spacing: .04em; }
+
 .account-history__rating { display: inline-flex; align-items: center; gap: var(--spacing-2); white-space: nowrap; }
 .account-history__rating b { font-size: var(--font-size-lg); }
 .account-history__rating b small { color: inherit; font-weight: var(--font-weight-medium); }
+:is(.account-history__rating, .account-history__summary) [data-direction="1"] { color: var(--color-success); }
+:is(.account-history__rating, .account-history__summary) [data-direction="-1"] { color: var(--color-error); }
 
-@container account-detail (max-width: 50rem) {
-  .account-history__open { grid-template-columns: var(--spacing-12) minmax(0, 1fr) auto auto auto; gap: var(--spacing-2); }
-  .account-history__open > svg:last-child { display: none; }
+.account-history__open[data-game="League of Legends"] {
+  grid-template-areas: "media match result line rating when open";
+  grid-template-columns: var(--spacing-24) minmax(0, 1.35fr) calc(var(--spacing-24) + var(--spacing-3))
+    minmax(0, 1fr) calc(var(--spacing-24) + var(--spacing-3)) calc(var(--spacing-8) * 2) var(--spacing-4);
+  column-gap: var(--spacing-4);
+}
+.account-history__open[data-game="Teamfight Tactics"] {
+  grid-template-areas: "result board rating when open" "match board line line open";
+  grid-template-columns: var(--spacing-24) minmax(0, 1fr) var(--spacing-24) calc(var(--spacing-8) * 2) var(--spacing-4);
+  gap: var(--spacing-2) var(--spacing-4);
+  padding-block: var(--spacing-3);
+}
+.account-history__open[data-game="Teamfight Tactics"][data-placement="1"] { --result: var(--color-tft-metal-gold-light); }
+.account-history__open[data-game="Teamfight Tactics"] .account-history__match { margin-inline-start: var(--spacing-1); align-self: start; }
+.account-history__open[data-game="Teamfight Tactics"] .account-history__heading strong { white-space: normal; }
+.account-history__open[data-game="Teamfight Tactics"] :is(.account-history__rating, .account-history__line) { justify-content: end; text-align: end; }
+.account-history__open:not([data-game="VALORANT"]) .account-history__media { grid-area: media; }
+.account-history__open:not([data-game="VALORANT"]) .account-history__match { grid-area: match; }
+.account-history__open:not([data-game="VALORANT"]) .account-outcome { grid-area: result; }
+.account-history__open:not([data-game="VALORANT"]) .account-history__line { grid-area: line; }
+.account-history__open:not([data-game="VALORANT"]) .account-history__rating { grid-area: rating; }
+.account-history__open:not([data-game="VALORANT"]) .account-history__when { grid-area: when; }
+.account-history__open:not([data-game="VALORANT"]) > svg:last-child { grid-area: open; }
+
+.account-outcome--tft {
+  place-items: center;
+  justify-self: start;
+  align-self: end;
+  min-width: calc(var(--spacing-12) + var(--spacing-2));
+  min-height: var(--spacing-12);
+  margin-inline-start: var(--spacing-1);
+  border: var(--border-width) solid color-mix(in srgb, var(--result) 28%, transparent);
+  border-radius: var(--radius-inner);
+  background: linear-gradient(150deg, color-mix(in srgb, var(--result) 12%, var(--color-background-surface)), var(--color-background-surface));
+}
+.account-outcome--tft[data-result="Victory"]:not([data-placement="1"]) { color: var(--color-tft-metal-silver-light); }
+.account-outcome--tft[data-placement="1"] { color: var(--color-tft-metal-gold-light); }
+.account-outcome--tft .account-outcome__value { font-size: var(--font-size-3xl); }
+.account-history__queue-icon {
+  flex: none; width: var(--spacing-4); height: var(--spacing-4); object-fit: contain;
+}
+
+.account-history__open:not([data-game="VALORANT"]) .account-history__line { gap: var(--spacing-3); }
+.account-history__open:not([data-game="VALORANT"]) .account-history__line small { letter-spacing: normal; }
+
+@container account-detail (max-width: 56rem) {
+  .account-history__open { grid-template-columns: calc(var(--spacing-8) * 2) minmax(0, 1fr) auto auto auto; column-gap: var(--spacing-3); }
+  .account-history__line, .account-history__open > svg:last-child { display: none; }
   .account-history__media { height: var(--spacing-10); }
+  .account-history__portrait { display: none; }
+  .account-history__open[data-game="League of Legends"] {
+    grid-template-columns: calc(var(--spacing-8) * 2) minmax(0, 1.3fr) var(--spacing-24)
+      minmax(0, 1fr) var(--spacing-24) calc(var(--spacing-8) * 2) var(--spacing-3);
+  }
+  .account-history__open[data-game="Teamfight Tactics"] {
+    --tft-history-tile: var(--spacing-9);
+    --tft-history-item: calc(var(--spacing-3) - var(--border-width));
+    grid-template-columns: calc(var(--spacing-12) + var(--spacing-8)) minmax(0, 1fr) var(--spacing-24) var(--spacing-12) var(--spacing-3);
+  }
+  .account-history__open[data-game="Teamfight Tactics"] .account-history__heading strong { font-size: var(--font-size-base); }
+  .account-history__open:not([data-game="VALORANT"]) { column-gap: var(--spacing-3); }
+  .account-history__open:not([data-game="VALORANT"]) .account-history__line { display: flex; }
+  .account-history__open:not([data-game="VALORANT"]) > svg:last-child { display: block; }
+}
+@container account-detail (max-width: 44rem) {
+  .account-history__open[data-game="League of Legends"] {
+    grid-template-areas: "media match result rating open" "media line when when open";
+    grid-template-columns: calc(var(--spacing-8) * 2) minmax(0, 1fr) max-content auto var(--spacing-3);
+  }
+  .account-history__open[data-game="Teamfight Tactics"] {
+    grid-template-areas: "result match rating when open" "board board board board board" "line line line line line";
+    grid-template-columns: calc(var(--spacing-12) + var(--spacing-3)) minmax(0, 1fr) auto auto var(--spacing-3);
+  }
+  .account-history__open:not([data-game="VALORANT"]) { row-gap: var(--spacing-1); }
+  .account-history__open:not([data-game="VALORANT"]) .account-history__when { display: flex; gap: var(--spacing-1); justify-content: end; }
+  .account-history__open[data-game="Teamfight Tactics"] .account-history__match { align-self: center; margin: 0; }
+  .account-history__open[data-game="Teamfight Tactics"] .account-history__line { justify-content: start; text-align: start; }
 }
 @container account-detail (max-width: 36rem) {
-  .account-history__open { grid-template-columns: var(--spacing-10) minmax(0, 1fr) auto; row-gap: var(--spacing-1); }
-  .account-history__media { grid-row: span 2; }
-  .account-history__rating { grid-area: 2 / 3; justify-self: end; }
-  .account-outcome { justify-self: end; }
-  .account-history__when { grid-area: 2 / 2; display: flex; gap: var(--spacing-2); align-items: baseline; }
+  .account-history__open[data-game="VALORANT"] { grid-template-columns: var(--spacing-10) minmax(0, 1fr) auto; row-gap: var(--spacing-1); }
+  .account-history__open[data-game="VALORANT"] .account-history__media { grid-row: span 2; }
+  .account-history__open[data-game="VALORANT"] .account-history__rating { grid-area: 2 / 3; justify-self: end; }
+  .account-history__open[data-game="VALORANT"] .account-outcome { justify-self: end; }
+  .account-history__open[data-game="VALORANT"] .account-history__when { grid-area: 2 / 2; display: flex; gap: var(--spacing-2); align-items: baseline; }
+  .account-history__open[data-game="League of Legends"] {
+    grid-template-areas: "media match result" "media line rating" "media when when";
+    grid-template-columns: var(--spacing-10) minmax(0, 1fr) auto;
+  }
+  .account-history__open[data-game="Teamfight Tactics"] {
+    grid-template-areas: "result match rating" "board board board" "line line when";
+    grid-template-columns: calc(var(--spacing-12) + var(--spacing-3)) minmax(0, 1fr) auto;
+  }
+  .account-history__open:not([data-game="VALORANT"]) > svg:last-child { display: none; }
+  .account-history__open:not([data-game="VALORANT"]) .account-history__rating { justify-self: end; }
   .account-detail-tabs > .ant-tabs-nav { flex-wrap: wrap; }
 }

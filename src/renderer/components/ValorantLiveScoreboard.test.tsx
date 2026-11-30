@@ -27,7 +27,21 @@ describe('live Valorant scoreboard statistics', () => {
   it('defaults to recent per-game averages when the game has shared only player history', () => {
     const html = render([{name: 'Jett#EU', overallStats: {matchesPlayed: 5, kills: 64, deaths: 50, assists: 25}}])
     expect(displayedKda(html)).toEqual(['12.8 / 10 / 5'])
-    expect(html).toContain('Recent games')
+    // Riot shares no VALORANT stats during a match, so there is no empty "Match" view to pick.
+    expect(html).toContain('Averages from recent games')
+    expect(html).not.toContain('Statistics source')
+  })
+
+  it('shows recent history placeholders instead of match dashes while history loads', () => {
+    const html = render([{name: 'Jett#EU', statsLoading: true}, {name: 'Sage#EU'}])
+    expect(html).toContain('class="vls-loading"')
+    expect(html).not.toContain('Statistics source')
+  })
+
+  it('drops the statistics columns when neither the match nor any history has numbers', () => {
+    const html = render([{name: 'Jett#EU', currentRank: 'Gold 2'}, {name: 'Sage#EU'}])
+    expect(html).not.toContain('K/D/A')
+    expect(html).not.toContain('data-metric="ACS"')
   })
 
   it('keeps every player on the selected match scope even when one has only recent statistics', () => {

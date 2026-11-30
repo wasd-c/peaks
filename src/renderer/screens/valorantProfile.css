@@ -1,0 +1,274 @@
+/* VALORANT profile: three panes, the match history in the middle.
+   Angular cut corners, thin rules and tracked uppercase labels echo the
+   game's own interface; colours come from the VALORANT theme tokens. */
+
+.pd-val-profile {
+  --pd-val-cut: var(--spacing-3);
+  --pd-val-rail: minmax(calc(var(--spacing-12) * 5), calc(var(--spacing-12) * 5.5));
+  display: grid;
+  grid-template-columns: var(--pd-val-rail) minmax(0, 1fr) var(--pd-val-rail);
+  grid-template-areas: "start center end";
+  gap: var(--spacing-4);
+  align-items: start;
+}
+.pd-val-frame { min-width: 0; container: val-profile / inline-size; }
+.pd-val-rail--start { grid-area: start; }
+.pd-val-center { grid-area: center; container: val-history / inline-size; }
+.pd-val-rail--end { grid-area: end; }
+.pd-val-rail, .pd-val-center { display: grid; gap: var(--spacing-4); min-width: 0; }
+.pd-val-rail { position: sticky; top: 0; }
+
+/* Rails ---------------------------------------------------------------- */
+
+.pd-val-panel {
+  position: relative;
+  display: grid;
+  gap: var(--spacing-3);
+  padding: var(--spacing-4);
+  background: var(--color-background-muted);
+  clip-path: polygon(0 0, calc(100% - var(--pd-val-cut)) 0, 100% var(--pd-val-cut), 100% 100%, var(--pd-val-cut) 100%, 0 calc(100% - var(--pd-val-cut)));
+}
+.pd-val-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  inline-size: var(--spacing-8);
+  block-size: var(--spacing-0-5);
+  background: var(--color-accent);
+}
+.pd-val-panel__header { display: flex; align-items: center; justify-content: space-between; gap: var(--spacing-2); min-width: 0; }
+.pd-val-panel__header h3, .pd-val-stat dt, .pd-val-match small, .pd-val-list small {
+  margin: 0;
+  font-family: var(--font-family-heading);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--color-text-secondary);
+}
+.pd-val-panel__header h3 { color: var(--color-text-primary); }
+
+.pd-val-kpis, .pd-val-details { display: grid; margin: 0; }
+.pd-val-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-4) var(--spacing-3); }
+.pd-val-stat { display: grid; gap: var(--spacing-0-5); min-width: 0; }
+.pd-val-stat dt { display: flex; align-items: center; gap: var(--spacing-1); min-block-size: var(--spacing-6); }
+.pd-val-stat dd { display: grid; margin: 0; font-variant-numeric: tabular-nums; }
+.pd-val-kpis .pd-val-stat dd b { font-family: var(--font-family-heading); font-size: var(--font-size-3xl); font-weight: var(--font-weight-bold); line-height: 1.1; }
+.pd-val-stat dd small { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+.pd-val-details .pd-val-stat {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-block: var(--spacing-1);
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+.pd-val-details .pd-val-stat:last-child { border-block-end: 0; }
+.pd-val-details .pd-val-stat dd b { font-weight: var(--font-weight-semibold); }
+
+.pd-val-form { display: flex; gap: var(--spacing-0-5); margin: 0; padding: 0; list-style: none; }
+.pd-val-form li {
+  display: grid;
+  place-items: center;
+  inline-size: var(--spacing-4);
+  block-size: var(--spacing-5);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-on-accent);
+  background: var(--color-border-emphasized);
+}
+.pd-val-form li[data-result="Victory"] { background: var(--color-success); }
+.pd-val-form li[data-result="Defeat"] { background: var(--color-error); }
+
+/* Centre: match history ------------------------------------------------- */
+
+.pd-val-center__bar { display: grid; gap: var(--spacing-2); }
+/* Filters: a flat mode bar and three quiet pickers, no boxes. */
+.pd-val-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-2) var(--spacing-4);
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+.pd-val-modes { display: flex; flex-wrap: wrap; gap: var(--spacing-4); }
+.pd-val-modes button, .pd-val-picker .ant-select-content {
+  font-family: var(--font-family-heading);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+.pd-val-modes button {
+  position: relative;
+  padding: var(--spacing-2) 0;
+  color: var(--color-text-secondary);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.pd-val-modes button::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 calc(-1 * var(--border-width)) 0;
+  block-size: var(--spacing-0-5);
+  background: transparent;
+}
+.pd-val-modes button:hover { color: var(--color-text-primary); }
+.pd-val-modes button[aria-pressed="true"] { color: var(--color-text-primary); }
+.pd-val-modes button[aria-pressed="true"]::after { background: var(--color-accent); }
+.pd-val-modes button:focus-visible { outline: var(--focus-outline-width) solid var(--focus-outline-color); outline-offset: var(--spacing-0-5); }
+.pd-val-pickers { display: flex; flex-wrap: wrap; gap: var(--spacing-1); }
+.pd-val-picker .ant-select { color: var(--color-text-secondary); }
+.pd-val-picker .ant-select:is(:hover, .ant-select-focused) { color: var(--color-text-primary); }
+.pd-val-picker[data-active] .ant-select { color: var(--color-text-accent); }
+.pd-val-picker .ant-select-suffix { color: inherit; }
+
+.pd-val-history { display: grid; gap: var(--spacing-1); margin: 0; padding: 0; list-style: none; }
+.pd-val-match {
+  --pd-val-result: var(--color-border-emphasized);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  /* Agent · map · score · RR · K/D/A, then ACS and HS% when the centre is wide enough. */
+  grid-template-columns: var(--spacing-12) minmax(var(--spacing-24), 1fr) minmax(var(--spacing-12), auto) minmax(var(--spacing-12), auto) minmax(var(--spacing-12), auto) auto;
+  align-items: center;
+  column-gap: var(--spacing-3);
+  inline-size: 100%;
+  min-block-size: calc(var(--spacing-12) + var(--spacing-4));
+  padding: var(--spacing-2) var(--spacing-3) var(--spacing-2) var(--spacing-4);
+  overflow: hidden;
+  font: inherit;
+  text-align: start;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+  background: var(--color-background-muted);
+  border: 0;
+  cursor: pointer;
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--pd-val-cut)), calc(100% - var(--pd-val-cut)) 100%, 0 100%);
+}
+.pd-val-match[data-result="Victory"] { --pd-val-result: var(--color-success); }
+.pd-val-match[data-result="Defeat"] { --pd-val-result: var(--color-error); }
+/* Result edge, and a wash of the result colour that fades into the row. */
+.pd-val-match::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--pd-val-result) 22%, transparent), transparent 45%);
+  border-inline-start: var(--spacing-1) solid var(--pd-val-result);
+}
+.pd-val-match__map {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -2;
+  inline-size: 55%;
+  block-size: 100%;
+  object-fit: cover;
+  opacity: .4;
+  mask-image: linear-gradient(90deg, transparent, var(--color-text-primary) 70%);
+  transition: opacity var(--duration-fast, .15s) ease;
+}
+.pd-val-match:is(:hover, :focus-visible) .pd-val-match__map { opacity: .6; }
+.pd-val-match:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--color-background-muted) 80%, var(--color-text-primary)); }
+.pd-val-match:focus-visible { outline: var(--focus-outline-width) solid var(--focus-outline-color); outline-offset: calc(-1 * var(--focus-outline-width)); }
+
+.pd-val-match__agent {
+  display: grid;
+  place-items: center;
+  inline-size: var(--spacing-12);
+  block-size: var(--spacing-12);
+  background: var(--color-background-card);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--spacing-2)), calc(100% - var(--spacing-2)) 100%, 0 100%);
+}
+.pd-val-match__agent img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+.pd-val-match__where, .pd-val-match__line, .pd-val-match__stat, .pd-val-match__score { display: grid; gap: var(--spacing-0-5); min-width: 0; }
+.pd-val-match__where strong {
+  overflow: hidden;
+  font-family: var(--font-family-heading);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-val-match__where small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .04em; }
+.pd-val-match__score { grid-auto-flow: row; justify-items: start; }
+.pd-val-match__score:has(> i) { display: flex; align-items: baseline; gap: var(--spacing-1); }
+.pd-val-match__score b { font-family: var(--font-family-heading); font-size: var(--font-size-2xl); font-weight: var(--font-weight-bold); line-height: 1; color: var(--pd-val-result); }
+.pd-val-match__score b + i + b { color: var(--color-text-secondary); font-weight: var(--font-weight-medium); }
+.pd-val-match__score i { font-style: normal; color: var(--color-text-secondary); }
+.pd-val-match__score small { color: var(--pd-val-result); }
+.pd-val-match__rating { display: inline-flex; align-items: center; gap: var(--spacing-2); white-space: nowrap; }
+.pd-val-match__rating b { font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); }
+.pd-val-match__rating b small { font-size: var(--font-size-sm); color: inherit; }
+.pd-val-match__rating [data-direction="1"] { color: var(--color-success); }
+.pd-val-match__rating [data-direction="-1"] { color: var(--color-error); }
+.pd-val-match__line b, .pd-val-match__stat b { font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); }
+.pd-val-match > .pd-val-match__stat { display: none; }
+@container val-history (min-width: 44rem) {
+  .pd-val-match { grid-template-columns: var(--spacing-12) minmax(var(--spacing-24), 1.4fr) repeat(3, minmax(var(--spacing-12), .8fr)) repeat(2, minmax(var(--spacing-12), .5fr)) auto; }
+  .pd-val-match > .pd-val-match__stat { display: grid; }
+}
+@container val-history (max-width: 30rem) {
+  .pd-val-match { grid-template-columns: var(--spacing-10) minmax(0, 1fr) auto auto; row-gap: var(--spacing-1); }
+  .pd-val-match__agent { inline-size: var(--spacing-10); block-size: var(--spacing-10); grid-row: span 2; }
+  .pd-val-match > :is(.pd-val-match__line, svg) { display: none; }
+}
+.pd-val-match__line i { margin-inline: var(--spacing-0-5); font-style: normal; color: var(--color-text-secondary); }
+
+/* Right rail: compact ranked lists ------------------------------------- */
+
+.pd-val-list { display: grid; margin: 0; padding: 0; list-style: none; }
+.pd-val-list__row {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: var(--spacing-9) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--spacing-0-5) var(--spacing-3);
+  padding-block: var(--spacing-2);
+  overflow: hidden;
+}
+.pd-val-list__row + .pd-val-list__row { border-block-start: var(--border-width) solid var(--color-border); }
+.pd-val-list__row--map, .pd-val-list__row--plain { grid-template-columns: minmax(0, 1fr) auto; }
+.pd-val-list__agent { inline-size: var(--spacing-9); block-size: var(--spacing-9); object-fit: cover; background: var(--color-background-card); }
+.pd-val-list__art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  opacity: .35;
+  mask-image: linear-gradient(90deg, var(--color-text-primary), transparent 85%);
+}
+.pd-val-list__row--map .pd-val-list__name { padding-inline-start: var(--spacing-2); }
+.pd-val-list__name, .pd-val-list__value { display: grid; gap: var(--spacing-0-5); min-width: 0; }
+.pd-val-list__name strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-val-list__value { justify-items: end; font-variant-numeric: tabular-nums; }
+.pd-val-list__value b { font-weight: var(--font-weight-semibold); }
+.pd-val-share { grid-column: 1 / -1; block-size: var(--spacing-0-5); background: var(--color-border); }
+.pd-val-share > span { display: block; block-size: 100%; background: var(--color-accent); }
+
+/* Narrower windows: history first, then the two rails side by side, then stacked. */
+@container val-profile (max-width: 62rem) {
+  .pd-val-profile { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "center center" "start end"; }
+  .pd-val-rail { position: static; }
+}
+@container val-profile (max-width: 40rem) {
+  .pd-val-profile { grid-template-columns: minmax(0, 1fr); grid-template-areas: "center" "start" "end"; }
+}
+@media (prefers-reduced-motion: reduce) { .pd-val-match__map { transition: none; } }
+
+/* Rank card and RR history side by side, so the three panes start higher. */
+.pd-val-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: var(--spacing-4); align-items: stretch; }
+.pd-val-top > * { min-width: 0; }
+@container val-profile (max-width: 52rem) { .pd-val-top { grid-template-columns: minmax(0, 1fr); } }
+/* The rank card keeps the agent behind the text, in the same cut frame as the panes. */
+.pd-val-top .pd-riot-hero {
+  border-radius: 0;
+  clip-path: polygon(0 0, calc(100% - var(--spacing-4)) 0, 100% var(--spacing-4), 100% 100%, var(--spacing-4) 100%, 0 calc(100% - var(--spacing-4)));
+}
+.pd-val-top .pd-riot-hero__body { position: relative; z-index: 1; }
+.pd-val-top .pd-riot-hero--agent .pd-riot-hero__art { right: -22%; width: 58%; }

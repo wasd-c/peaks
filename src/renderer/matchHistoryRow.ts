@@ -1,17 +1,22 @@
-import {findAccountIcon} from './accountIcons'
+import {findAccountIcon, type AccountIconOption} from './accountIcons'
 import {profilePlayer} from './accountProfile'
 import {tftPositivePlacement, validTftPlacement} from './riotProfile'
-import type {Match, MatchPlayer} from './types'
+import type {Match, MatchPlayer, PlayerStats, TftComposition} from './types'
 
 export interface MatchHistoryRow {
-  character?: {name: string; image: string}
+  character?: AccountIconOption
+  role?: string
   result: 'Victory' | 'Defeat' | 'Draw' | 'Unknown'
   score?: string
   placement?: number
+  placementTarget?: 2 | 4
+  composition?: TftComposition
   rank?: string
   rankTier?: number
   delta?: number
   deltaUnit?: 'RR' | 'LP'
+  /** The selected player's own line, only once their identity is proven. */
+  stats?: PlayerStats
 }
 
 const identity = (value: string) => value.trim().toLocaleLowerCase('en')
@@ -31,7 +36,7 @@ function rankedMode(match: Match): boolean {
   if (match.freeForAll && match.game !== 'Teamfight Tactics') return false
   if (match.game === 'VALORANT') return mode === 'competitive'
   if (match.game === 'League of Legends') return new Set(['420', '440', 'ranked solo', 'ranked solo / duo', 'ranked solo/duo', 'ranked flex', 'ranked_solo_5x5', 'ranked_flex_sr']).has(mode)
-  return new Set(['1100', '1150', '1160', 'ranked', 'ranked_tft', 'pairs', 'double up', 'ranked_tft_double_up']).has(mode)
+  return new Set(['1100', '1150', '1160', 'ranked', 'ranked_tft', 'pairs', 'double up', 'ranked_tft_pairs', 'ranked_tft_double_up']).has(mode)
 }
 
 function resultName(value: string): MatchHistoryRow['result'] {
@@ -58,25 +63,33 @@ export function matchHistoryRow(match: Match, riotId?: string): MatchHistoryRow 
   const ownerBound = (selves.length === 1 && selves[0] === player) || (!riotId?.trim() && players.length === 0)
   const row: MatchHistoryRow = {result: ownerBound ? resultName(match.result) : 'Unknown'}
   const ownTeam = player ? match.teams?.find(team => team.players.includes(player)) : undefined
+  if (player?.stats) row.stats = player.stats
 
   if (match.game === 'Teamfight Tactics') {
-    const positivePlacement = tftPositivePlacement(match)
+    if (player?.composition) row.composition = player.composition
     const provided = player?.stats?.placement
     const summaryPlacement = ownerBound && /^#?[1-8]$/.test(match.score?.trim() ?? '') ? Number(match.score!.trim().replace('#', '')) : undefined
     const placement = provided ?? summaryPlacement
     if (validTftPlacement(placement)) {
       row.placement = placement
-      row.result = positivePlacement == null ? 'Unknown' : placement <= positivePlacement ? 'Victory' : 'Defeat'
+      const target = tftPositivePlacement(match)
+      if (target != null) row.placementTarget = target
+      row.result = target == null ? 'Unknown' : placement <= target ? 'Victory' : 'Defeat'
     }
   } else {
     const characterId = player?.agent || (ownerBound ? match.agent : undefined)
     const character = characterId ? findAccountIcon({game: match.game, characterId}) : undefined
-    if (character) row.character = {name: character.name, image: character.image}
+    if (character) row.character = character
 
     if (ownTeam?.won != null) row.result = ownTeam.won ? 'Victory' : 'Defeat'
     if (match.game === 'League of Legends') {
+      if (player?.role) row.role = player.role
       const stats = player?.stats
       if (count(stats?.kills) && count(stats?.deaths) && count(stats?.assists)) row.score = `${stats.kills}/${stats.deaths}/${stats.assists}`
+      else if (ownerBound && !players.length) {
+        const score = match.score?.trim().match(/^(\d+)\s*\/\s*(\d+)\s*\/\s*(\d+)$/)
+        if (score && score.slice(1).every(value => count(Number(value)))) row.score = score.slice(1).join('/')
+      }
     } else if (!match.freeForAll) {
       const opponent = match.teams?.length === 2 && ownTeam ? match.teams.find(team => team !== ownTeam) : undefined
       const ownScore = scoreValue(ownTeam?.score), opponentScore = scoreValue(opponent?.score)

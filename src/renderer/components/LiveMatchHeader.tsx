@@ -7,7 +7,7 @@ import {Heading, HStack, Icon, StatusDot, Text, Tooltip, VStack} from '../ui'
 import type {Game, MatchPlayer} from '../types'
 import './liveMatch.css'
 
-export function LiveMatchHeader({game, title, mode, elapsed, players, stale, score}: {
+export function LiveMatchHeader({game, title, mode, elapsed, players, stale, score, actions}: {
   game: Game
   title: string
   mode?: string
@@ -15,6 +15,8 @@ export function LiveMatchHeader({game, title, mode, elapsed, players, stale, sco
   players: MatchPlayer[]
   stale?: boolean
   score: ReactNode
+  /** Controls kept on the header line, after the live telemetry. */
+  actions?: ReactNode
 }) {
   const status = stale ? t('Awaiting update') : t('In game')
   const playerCount = players.length
@@ -38,6 +40,7 @@ export function LiveMatchHeader({game, title, mode, elapsed, players, stale, sco
         <StatusDot variant={stale ? 'neutral' : 'success'} label={status} />
         {stale ? <Text>{status}</Text> : null}
       </HStack>
+      {actions}
     </HStack>
   </HStack>
 }

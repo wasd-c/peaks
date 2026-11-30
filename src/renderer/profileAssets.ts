@@ -21,16 +21,21 @@ type Entry = {names: Record<string, string>; sprite: string; x: number; y: numbe
 const entry = (kind: TftAssetKind, id: string): Entry | undefined => (catalog[kind] as Record<string, Entry>)[id]
 type SetUnit = {names: Record<string, string | null>; cost?: number; set: number; image?: string}
 const setUnit = (id: string): SetUnit | undefined => (sets.units as Record<string, SetUnit>)[id]
-export const tftUnitCost = (id: string, setNumber?: number) => tftChampionEntry(id, setNumber)?.cost ?? (setNumber == null ? setUnit(id)?.cost : undefined)
+// A set without an archived catalog yet (PBE) is known only by its exact ID.
+const currentUnit = (id: string, setNumber?: number) => {
+  const unit = setUnit(id)
+  return unit && (setNumber == null || setNumber === unit.set) ? unit : undefined
+}
+export const tftUnitCost = (id: string, setNumber?: number) => tftChampionEntry(id, setNumber)?.cost ?? currentUnit(id, setNumber)?.cost
 export const tftAssetLabel = (kind: TftAssetKind, id: string, setNumber?: number) => {
-  const modern = kind === 'champion' ? tftChampionEntry(id, setNumber) ?? (setNumber == null ? setUnit(id) : undefined) : kind === 'trait' ? (sets.traits as Record<string, {names: Record<string, string>}>)[id] : undefined
+  const modern = kind === 'champion' ? tftChampionEntry(id, setNumber) ?? currentUnit(id, setNumber) : kind === 'trait' ? (sets.traits as Record<string, {names: Record<string, string>}>)[id] : undefined
   return modern?.names[getLanguage()] ?? modern?.names.en ?? entry(kind, id)?.names[getLanguage()] ?? entry(kind, id)?.names.en ?? id
 }
 export const tftProfileImage = (path?: string | null) => path ? images[`./assets/profiles/${path}`] ?? tftImages[`./assets/profiles/${path}`] : undefined
 export const tftUnitPortrait = (id: string, setNumber?: number) => {
   // Keep existing portraits at their original resolution when they belong to this set.
-  const unit = setUnit(id)
-  if (unit?.image && (setNumber == null || setNumber === unit.set)) return tftProfileImage(unit.image)
+  const unit = currentUnit(id, setNumber)
+  if (unit?.image) return tftProfileImage(unit.image)
   return tftProfileImage(tftChampionEntry(id, setNumber)?.portrait)
 }
 export function tftSpriteStyle(kind: TftAssetKind, id: string): CSSProperties | undefined {

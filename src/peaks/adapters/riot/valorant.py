@@ -7,7 +7,7 @@ import json
 import logging
 import re
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import quote, urlsplit
@@ -21,6 +21,7 @@ from .client import (
     requests_module,
 )
 from .match_analytics import parse_round_analytics
+from .round_timeline import PersonalRound, personal_round_timeline
 
 if TYPE_CHECKING:
     from .valorant_enrichment import ValorantEnrichmentCache
@@ -183,6 +184,7 @@ class ValorantMatchSummary:
     free_for_all: bool = False
     enrichment_pending: bool = False
     season_id: str | None = None
+    round_timeline: tuple[PersonalRound, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -942,6 +944,7 @@ def parse_match_details(
         teams=tuple(team_views),
         free_for_all=free_for_all,
         season_id=_bounded_season_id(_mapping_text(info, "seasonId", "SeasonID")),
+        round_timeline=() if free_for_all else personal_round_timeline(payload, puuid),
     )
 
 
@@ -1153,6 +1156,7 @@ class ValorantClient:
         self._missing_match_endpoints: set[str] = set()
         self.enrichment: ValorantEnrichmentCache | None = None
         self.priority_match_id: str | None = None
+        self.read_local_presence: Callable[[], object] | None = None
 
     def _get_json(self, service: str, endpoint: str) -> Any:
         if isinstance(self.http, ValorantRemoteHTTP):
@@ -1618,13 +1622,19 @@ class ValorantClient:
     def own_party(self, *, own_team_subjects: tuple[str, ...] = ()) -> ValorantParty | None:
         """Read only the authenticated player's actual party membership."""
 
-        from .valorant_presence import parse_party, party_identifier
+        from .valorant_presence import own_presence_party_id, parse_party, party_identifier
 
         try:
-            player = self._get_json("glz", f"/parties/v1/players/{quote(self.puuid, safe='')}")
-            party_id = party_identifier(player, subject=self.puuid)
+            try:
+                player = self._get_json("glz", f"/parties/v1/players/{quote(self.puuid, safe='')}")
+                party_id = party_identifier(player, subject=self.puuid)
+            except RiotClientError as exc:
+                if self.read_local_presence is None or not 500 <= (exc.status_code or 0) < 600:
+                    raise
+                party_id = own_presence_party_id(self.read_local_presence(), subject=self.puuid)
             if party_id is None:
                 return None
+            # The party response still has to confirm its ID and the player's membership.
             party = self._get_json("glz", f"/parties/v1/parties/{quote(party_id, safe='')}")
             return parse_party(party, subject=self.puuid, expected_id=party_id, own_team_subjects=_bounded_subjects(own_team_subjects))
         except RiotClientError as exc:

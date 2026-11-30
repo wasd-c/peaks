@@ -5,6 +5,7 @@ import {PlayerPrivacyProvider} from '../components/PlayerPrivacy'
 import type {Account, AppState} from '../types'
 import {AccountScreen, ProfileHero} from './AccountScreen'
 import {ValorantAccountProfile} from './ValorantAccountProfile'
+import {runningProfileGame} from '../riotProfile'
 
 const account: Account = {id: 'opaque', riotId: 'PrivateName#TEST', region: 'EUW', valorantRegion: 'EU', level: 900,
   ranks: [{game: 'VALORANT', tier: 'Ascendant', division: '3', rating: 70, peakTier: 'Immortal', peakDivision: '1', peakSeason: 'E7:A3'}],
@@ -20,6 +21,16 @@ function page(streamerMode = false, game: 'riot' | 'VALORANT' = 'VALORANT') {
 }
 
 describe('account profile presentation', () => {
+  it('opens on the game the signed-in account is playing', () => {
+    const state = {accounts: [account], followed: [], searchHistory: [], currentMatch: {}, settings: {streamerMode: false}} as unknown as AppState
+    const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={state}>
+      <AccountScreen account={account} isActive initialGame={runningProfileGame('TFT')} onSelectMatch={noop} />
+    </PlayerPrivacyProvider></LayerProvider>)
+    expect(html).toContain('data-profile-game="Teamfight Tactics"')
+    expect(runningProfileGame('League')).toBe('League of Legends')
+    expect(runningProfileGame('VALORANT')).toBe('VALORANT')
+    expect(runningProfileGame('')).toBeUndefined()
+  })
   it('opens on a neutral Riot profile and offers all three games including games without data', () => {
     const html = page(true, 'riot')
     expect(html).toContain('data-profile-game="riot"')

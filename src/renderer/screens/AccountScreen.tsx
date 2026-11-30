@@ -63,9 +63,11 @@ export function ProfileHero({account, game, isActive, owned = true, primary}: {a
   </div>
 }
 
-export function AccountScreen({account, isActive, isSynchronizing = false, onRefresh, onSelectMatch, onManage, onAdd, owned = true, actions, contextContent, activity: providedActivity}: {
+export function AccountScreen({account, isActive, initialGame = 'riot', isSynchronizing = false, onRefresh, onSelectMatch, onManage, onAdd, owned = true, actions, contextContent, activity: providedActivity}: {
   account?: Account
   isActive: boolean
+  /** The game profile shown on arrival, e.g. the game the account is playing. */
+  initialGame?: ProfileGame
   isSynchronizing?: boolean
   onRefresh?: () => Promise<void>
   onSelectMatch: (match: Match) => void
@@ -77,7 +79,7 @@ export function AccountScreen({account, isActive, isSynchronizing = false, onRef
   activity?: ProfileActivity
 }) {
   useLocale()
-  const [view, setView] = useState<{game: ProfileGame; arrival: number}>({game: 'riot', arrival: 0})
+  const [view, setView] = useState<{game: ProfileGame; arrival: number}>({game: initialGame, arrival: 0})
   const {refresh, revision, failed: refreshFailed} = useProfileRefresh(account?.id, onRefresh)
   const [tftMode, setTftMode] = useState('solo')
   const [reportError, setReportError] = useState(false)
@@ -155,9 +157,14 @@ export function AccountScreen({account, isActive, isSynchronizing = false, onRef
             <MatchList riotId={account.riotId} heading={t('Recent matches')} matches={[...(account.matches ?? [])].sort((a, b) => (b.playedAtTimestamp ?? 0) - (a.playedAtTimestamp ?? 0)).slice(0, 9)} onSelect={onSelectMatch} />
             {contextContent}
           </> : <>
-            <ProfileHero account={account} game={view.game} isActive={isActive} owned={owned}
-              primary={view.game === 'Teamfight Tactics' ? <TftRecentResults account={account} onSelectMatch={onSelectMatch} /> : undefined} />
-            <RankHistoryChart game={view.game} activity={activity} />
+            {view.game === 'VALORANT' ? <div className="pd-val-frame"><div className="pd-val-top">
+              <ProfileHero account={account} game={view.game} isActive={isActive} owned={owned} />
+              <RankHistoryChart game={view.game} activity={activity} />
+            </div></div> : <>
+              <ProfileHero account={account} game={view.game} isActive={isActive} owned={owned}
+                primary={view.game === 'Teamfight Tactics' ? <TftRecentResults account={account} onSelectMatch={onSelectMatch} /> : undefined} />
+              <RankHistoryChart game={view.game} activity={activity} />
+            </>}
             {view.game === 'VALORANT'
               ? <ValorantAccountProfile account={account} isSynchronizing={isSynchronizing} onSelectMatch={onSelectMatch} />
               : view.game === 'League of Legends'

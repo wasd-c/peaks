@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from peaks.adapters.riot.client import RiotClientUnavailable
+from peaks.adapters.riot.client import RiotClientError, RiotClientUnavailable
 from peaks.adapters.riot.valorant import ValorantClient, ValorantCoregame, ValorantPlayer
 from peaks.adapters.riot.valorant_presence import (
     ValorantParty,
@@ -268,6 +268,38 @@ def test_party_client_follows_only_current_subjects_returned_party() -> None:
     http.calls = []
     http.get_json = lambda path: {"Subject": "other", "CurrentPartyID": "not-authorized"}  # type: ignore[method-assign]
     assert client.own_party() is None
+
+
+@pytest.mark.parametrize(
+    ("presence_subject", "member_subject", "expected_paths", "shows_lobby"),
+    [
+        ("owned", "owned", ["/parties/v1/parties/own-party"], True),
+        ("friend", "owned", [], False),
+        ("owned", "friend", ["/parties/v1/parties/own-party"], False),
+    ],
+)
+def test_solo_lobby_recovers_from_party_player_server_error(
+    presence_subject: str, member_subject: str, expected_paths: list[str], shows_lobby: bool,
+) -> None:
+    calls = []
+
+    def get_json(path: str) -> dict[str, Any]:
+        calls.append(path)
+        if path == "/parties/v1/players/owned":
+            raise RiotClientError("party player lookup failed", status_code=500)
+        return party_payload(State="DEFAULT", Members=[{"Subject": member_subject, "IsOwner": True}])
+
+    client = ValorantClient(SimpleNamespace(get_json=get_json), "owned")  # type: ignore[arg-type]
+    client.read_local_presence = lambda: {"presences": [
+        row(private(partyPresenceData={"partyId": "own-party"}), puuid=presence_subject),
+    ]}
+    view = CurrentGameService()._valorant_lobby_view(client, "owned")
+    assert calls == ["/parties/v1/players/owned", *expected_paths]
+    if shows_lobby:
+        assert view is not None and view["phase"] == "lobby" and view["partySize"] == 1
+        assert view["teams"][0]["players"][0]["self"] is True
+    else:
+        assert view is None
 
 
 def test_presence_runtime_maps_score_by_self_team_and_keeps_kda_absent(

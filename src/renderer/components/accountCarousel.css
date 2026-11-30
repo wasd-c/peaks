@@ -1,0 +1,341 @@
+/* The track stays flat for native snapping. Only its contents recede from centre. */
+.pd-account-carousel {
+  --slide-width: min(clamp(calc(var(--spacing-12) * 6), 32cqw, calc(var(--spacing-12) * 7.5)), calc(100cqw - var(--spacing-4)));
+  --art-height: clamp(calc(var(--spacing-12) * 3.25), 26dvh, var(--spacing-12) * 5);
+  --action-height: var(--spacing-11);
+  position: relative;
+  container-type: inline-size;
+  isolation: isolate;
+  width: 100%;
+  max-width: calc(var(--spacing-12) * 24);
+  margin-inline: auto;
+  margin-block: clamp(var(--spacing-1), 8dvh - var(--spacing-12), var(--spacing-12));
+  background: radial-gradient(ellipse at 50% 46%, color-mix(in srgb, var(--color-accent-muted) 46%, transparent), transparent 64%);
+}
+
+.pd-account-carousel__track {
+  position: relative;
+  display: flex;
+  gap: var(--spacing-6);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  padding-inline: calc(50% - var(--slide-width) / 2);
+  padding-block: var(--spacing-6);
+}
+
+.pd-account-carousel[data-single='false'] .pd-account-carousel__track {
+  mask-image: linear-gradient(to right, transparent, var(--color-on-dark) 8% 92%, transparent);
+}
+
+.pd-account-carousel__slide {
+  --d: 0;
+  --ad: 0;
+  position: relative;
+  flex: none;
+  width: var(--slide-width);
+  scroll-snap-align: center;
+}
+
+.pd-account-carousel__slide[data-current='true'] { z-index: 1; }
+.pd-account-carousel__slide[data-current='false'] { cursor: pointer; }
+
+.pd-account-carousel__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-container);
+  background: var(--color-background-card);
+  transform: perspective(calc(var(--spacing-12) * 20)) translateX(calc(var(--d) * -11%))
+    translateY(calc(var(--ad) * var(--spacing-2))) rotateY(calc(var(--d) * -8deg)) scale(calc(1 - var(--ad) * .12));
+  opacity: max(0, calc(1 - var(--ad) * .3 - var(--ad) * var(--ad) * .085));
+  filter: saturate(max(.45, calc(1 - var(--ad) * .28)));
+  transition: border-color var(--duration-medium) var(--ease-standard), box-shadow var(--duration-medium) var(--ease-standard);
+}
+
+.pd-account-carousel__slide[data-current='true'] .pd-account-carousel__card {
+  border-color: color-mix(in srgb, var(--color-accent) 28%, transparent);
+  box-shadow: var(--shadow-med);
+}
+
+.pd-account-carousel__slide[data-active='true'][data-current='true'] .pd-account-carousel__card {
+  border-color: color-mix(in srgb, var(--color-success) 54%, transparent);
+}
+
+.pd-account-carousel__art {
+  position: relative;
+  flex: none;
+  height: var(--art-height);
+  background: radial-gradient(ellipse at 67% 34%, var(--color-background-gray), var(--color-background-card) 76%);
+}
+
+.pd-account-carousel__art[data-art='agent'] {
+  background: radial-gradient(ellipse at 64% 22%, var(--color-background-purple), var(--color-background-card) 82%);
+}
+
+.pd-account-carousel__art::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+  background: linear-gradient(0deg, var(--color-background-card), transparent 55%),
+    linear-gradient(120deg, color-mix(in srgb, var(--color-background-body) 44%, transparent), transparent 62%);
+}
+
+.pd-account-carousel .pd-account-carousel__portrait.ant-btn {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.pd-account-carousel .pd-account-carousel__portrait:focus-visible {
+  z-index: 1;
+  outline-offset: calc(-1 * var(--focus-outline-offset));
+}
+
+.pd-account-carousel__image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 62% 40%;
+  transition: scale var(--duration-slow) var(--ease-standard);
+}
+
+.pd-account-carousel__art[data-art='agent'] .pd-account-carousel__image {
+  inset: -16% -20% auto auto;
+  width: 128%;
+  height: auto;
+  transform-origin: 64% 23%;
+}
+
+.pd-account-carousel__art[data-art='icon'] .pd-account-carousel__image {
+  object-position: center 36%;
+}
+
+.pd-account-carousel__portrait:not(:disabled):hover .pd-account-carousel__image { scale: 1.045; }
+
+.pd-account-carousel__placeholder {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  translate: -50% -60%;
+  box-sizing: content-box;
+  width: var(--spacing-8);
+  height: var(--spacing-8);
+  padding: var(--spacing-7);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-background-muted) 72%, transparent);
+  color: var(--color-text-secondary);
+  stroke-width: 1.35;
+}
+
+.pd-account-carousel__open,
+.pd-account-carousel__badge {
+  position: absolute;
+  inset-block-start: var(--spacing-4);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.pd-account-carousel__open {
+  inset-inline-end: var(--spacing-4);
+  display: grid;
+  place-items: center;
+  width: var(--spacing-10);
+  height: var(--spacing-10);
+  border: var(--border-width) solid color-mix(in srgb, var(--color-on-dark) 30%, transparent);
+  border-radius: var(--radius-element);
+  background: color-mix(in srgb, var(--color-background-body) 78%, transparent);
+  color: var(--color-on-dark);
+  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.pd-account-carousel__portrait:not(:disabled):is(:hover, :focus-visible) .pd-account-carousel__open {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.pd-account-carousel__badge {
+  inset-inline-start: var(--spacing-4);
+  padding: var(--spacing-1) var(--spacing-2);
+  border: var(--border-width) solid color-mix(in srgb, var(--color-success) 32%, transparent);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-success-muted) 88%, var(--color-background-body));
+  color: var(--color-text-green);
+  font-size: var(--font-size-sm);
+  line-height: var(--text-body-leading);
+}
+
+.pd-account-carousel__content {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  margin-block-start: calc(-1 * var(--spacing-6));
+  padding: 0 var(--spacing-5) var(--spacing-5);
+}
+
+.pd-account-carousel__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pd-account-carousel__identity {
+  min-width: 0;
+  min-height: var(--spacing-5);
+  margin-block-start: calc(-1 * var(--spacing-2));
+  font-size: var(--font-size-base);
+}
+
+.pd-account-carousel__tag {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pd-account-carousel__region {
+  flex: none;
+  padding-inline: var(--spacing-1-5);
+  border-radius: var(--radius-inner);
+  background: var(--color-background-muted);
+}
+
+.pd-account-carousel__ranks {
+  flex-wrap: wrap;
+  min-height: var(--spacing-10);
+  border-top: var(--border-width) solid var(--color-border);
+  padding-block-start: var(--spacing-2);
+}
+.pd-account-carousel__ranks:empty { visibility: hidden; }
+
+.pd-account-carousel__rank { min-width: 0; }
+.pd-account-carousel__rank .account-rank-emblem img { width: var(--spacing-8); height: var(--spacing-8); }
+.pd-account-carousel__game {
+  flex: none;
+  width: var(--spacing-3);
+  height: var(--spacing-3);
+  object-fit: contain;
+  opacity: .64;
+}
+
+.pd-account-carousel__actions,
+.pd-account-carousel__status {
+  margin-block-start: auto;
+  min-height: var(--action-height);
+}
+
+.pd-account-carousel__status {
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-element);
+  background: var(--color-background-muted);
+  padding-inline: var(--spacing-2);
+  text-align: center;
+  font-size: var(--font-size-base);
+}
+
+.pd-account-carousel__actions .pd-account-carousel__use {
+  flex: 1;
+  height: var(--action-height);
+  font-weight: var(--font-weight-semibold);
+}
+
+.pd-account-carousel__actions .pd-account-carousel__edit {
+  width: var(--action-height);
+  height: var(--action-height);
+}
+
+.pd-account-carousel__slide[data-current='false'] :is(.pd-account-carousel__actions, .pd-account-carousel__open) {
+  visibility: hidden;
+}
+
+.pd-account-carousel__navigation { padding-block: var(--spacing-1); }
+
+.pd-account-carousel__navigation .pd-account-carousel__arrow {
+  width: var(--spacing-11);
+  height: var(--spacing-11);
+  background: var(--color-background-card);
+}
+
+.pd-account-carousel__position {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  gap: var(--spacing-0-5);
+  min-width: var(--spacing-24);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.2;
+}
+
+.pd-account-carousel__position > input {
+  display: block;
+  appearance: none;
+  width: var(--spacing-24);
+  height: var(--spacing-4);
+  margin: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  cursor: pointer;
+}
+
+.pd-account-carousel__position > input::-webkit-slider-runnable-track {
+  height: var(--spacing-1);
+  border-radius: var(--radius-full);
+  background: var(--color-track);
+}
+
+.pd-account-carousel__position > input::-webkit-slider-thumb {
+  appearance: none;
+  width: var(--spacing-3);
+  height: var(--spacing-3);
+  margin-block-start: calc(-1 * var(--spacing-1));
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.pd-account-carousel__position > input::-moz-range-track {
+  height: var(--spacing-1);
+  border-radius: var(--radius-full);
+  background: var(--color-track);
+}
+
+.pd-account-carousel__position > input::-moz-range-thumb {
+  width: var(--spacing-3);
+  height: var(--spacing-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.pd-account-carousel__position > input:focus-visible {
+  outline: var(--focus-outline-width) solid var(--focus-outline-color);
+  outline-offset: var(--focus-outline-offset);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pd-account-carousel__card { transform: scale(calc(1 - var(--ad) * .12)); }
+  .pd-account-carousel *, .pd-account-carousel *::after { transition: none !important; }
+}
+
+.reduce-motion .pd-account-carousel__card { transform: scale(calc(1 - var(--ad) * .12)); }
+.reduce-motion .pd-account-carousel *, .reduce-motion .pd-account-carousel *::after { transition: none !important; }
+
+@media (forced-colors: active) {
+  .pd-account-carousel__position > input { appearance: auto; }
+}

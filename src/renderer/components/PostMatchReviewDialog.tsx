@@ -11,6 +11,7 @@ import {TftBoard} from '../screens/TftAccountProfile'
 import {Button, Dialog, HStack, Icon, IconButton, VisuallyHidden} from '../ui'
 import {AccountRankEmblem} from './AccountRankEmblem'
 import {usePlayerPrivacy} from './PlayerPrivacy'
+import {ValorantRoundTimeline} from './ValorantRoundTimeline'
 import './postMatchRecap.css'
 
 interface PostMatchReviewDialogProps {
@@ -91,6 +92,7 @@ export function PostMatchReviewDialog({review, isOpen, onDismiss, onOpenReport, 
           {row.delta != null && <b data-direction={Math.sign(row.delta)}>{row.delta > 0 ? '+' : ''}{row.delta} <small>{row.deltaUnit}</small></b>}
         </HStack>}
       </section>}
+      {isValorant && !match.freeForAll && <ValorantRoundTimeline rounds={match.roundTimeline} mode={match.mode} pending={match.enrichmentPending} />}
       <footer className="match-recap__footer">
         <IconButton variant="ghost" label={t('Share this match')} icon={<Icon icon={Share2} />} onClick={onShare} />
         <Button variant="primary" label={t('Full match report')} endContent={<Icon icon={ArrowUpRight} size="sm" />} onClick={onOpenReport} />

@@ -1,77 +1,150 @@
-import {useMemo, useState} from 'react'
-import {Avatar, Button, Collapsible, EmptyState, Grid, Heading, HStack, Icon, IconButton, ProgressBar, Section, Selector, Tab, TabList, Table, proportional, Text, Token, Tooltip, VStack} from '../ui'
-import {ArrowUpRight, Info} from 'lucide-react'
+import {useMemo, useState, type ReactNode} from 'react'
+import {Button, EmptyState, Icon, IconButton, ProgressBar, Selector, Text, Tooltip, VStack, VisuallyHidden} from '../ui'
+import {ChevronRight, Info} from 'lucide-react'
 import {aggregateProfile, filterProfileMatches, profileAgent, profileBreakdown, profileMatches, profileMode, type ProfileFilters} from '../accountProfile'
-import {valorantAgentAsset, valorantMapName} from '../assets'
+import {knownValorantMapAsset, valorantAgentAsset, valorantMapName} from '../assets'
+import {AccountRankEmblem} from '../components/AccountRankEmblem'
 import {HitAccuracy} from '../components/HitAccuracy'
 import {displayText, formatNumber, t, useLocale} from '../i18n'
+import {matchHistoryRow} from '../matchHistoryRow'
 import type {Account, Match} from '../types'
-import {resultColor} from './shared'
+import './valorantProfile.css'
 
-type AccountSection = 'overview' | 'matches' | 'agents' | 'maps' | 'weapons' | 'roles'
-const sections: Array<{value: AccountSection; label: string}> = [
-  {value: 'overview', label: 'Overview'}, {value: 'matches', label: 'Matches'},
-  {value: 'agents', label: 'Agents'}, {value: 'maps', label: 'Maps'},
-  {value: 'weapons', label: 'Weapons'}, {value: 'roles', label: 'Roles'},
-]
 const number = (value?: number, digits = 1) => value == null ? '—' : formatNumber(value, {maximumFractionDigits: digits})
 const percent = (value?: number) => value == null ? '—' : `${number(value)}%`
 const evidence = (count: number) => t('{{count}} matches', {count})
+const FORM_LENGTH = 10
 
 export function ProfileMetric({label, value, detail, help, prominent = false}: {label: string; value: string; detail?: string; help?: string; prominent?: boolean}) {
   const explanation = [help, !prominent ? detail : undefined].filter(Boolean).join(' ')
   return <VStack gap={1} padding={4}>
-    <HStack gap={1} align="center" className="pd-profile-metric-heading">
+    <span className="pd-profile-metric-heading">
       <Text color="secondary" type="supporting">{label}</Text>
       {explanation ? <Tooltip content={explanation} focusTrigger="always" touchTrigger="tap" hasHoverIndication={false}>
         <IconButton label={t('About {{metric}}', {metric: label})} icon={<Icon icon={Info} />} variant="ghost" size="sm" />
       </Tooltip> : null}
-    </HStack>
+    </span>
     <Text className={prominent ? 'pd-profile-metric' : undefined} weight="semibold" hasTabularNumbers>{value}</Text>
     {prominent && detail ? <Text type="supporting" color="secondary">{detail}</Text> : null}
   </VStack>
 }
 
-function Breakdown({matches, riotId, by, limit}: {matches: Match[]; riotId: string; by: 'agent' | 'map' | 'role'; limit?: number}) {
-  const rows = profileBreakdown(matches, riotId, by).slice(0, limit)
-  return <Table aria-label={t(by === 'agent' ? 'Agent performance' : by === 'map' ? 'Map performance' : 'Role performance')}
-    data={rows} idKey="label" density="compact" columns={[
-      {key: 'label', header: t(by === 'agent' ? 'Agent' : by === 'map' ? 'Map' : 'Role'), width: proportional(2), renderCell: row => <HStack gap={2} align="center">
-        {by === 'agent' ? <Avatar src={valorantAgentAsset(row.label)} name={row.label} size="sm" shape="rounded" tooltip={false} /> : null}
-        <Text weight="semibold">{displayText(row.label)}</Text>
-      </HStack>},
-      {key: 'matches', header: t('Matches'), width: proportional(1)},
-      {key: 'winRate', header: t('Win rate'), width: proportional(1), renderCell: row => percent(row.winRate)},
-      {key: 'kd', header: 'K/D', width: proportional(1), renderCell: row => number(row.kd, 2)},
-      {key: 'adr', header: 'ADR', width: proportional(1), renderCell: row => number(row.adr)},
-      {key: 'acs', header: 'ACS', width: proportional(1), renderCell: row => number(row.acs)},
-      {key: 'damageDelta', header: t('DDA / round'), width: proportional(1), renderCell: row => number(row.damageDelta)},
-    ]} />
+/** A titled block of a side rail, in VALORANT's angular frame. */
+function Panel({title, aside, children}: {title: string; aside?: ReactNode; children: ReactNode}) {
+  return <section className="pd-val-panel" aria-label={title}>
+    <header className="pd-val-panel__header"><h3>{title}</h3>{aside}</header>
+    {children}
+  </section>
 }
 
+function Stat({label, value, detail, help}: {label: string; value: string; detail?: string; help?: string}) {
+  return <div className="pd-val-stat">
+    <dt>{label}{help ? <Tooltip content={help} focusTrigger="always" touchTrigger="tap" hasHoverIndication={false}>
+      <IconButton label={t('About {{metric}}', {metric: label})} icon={<Icon icon={Info} size="sm" />} variant="ghost" size="sm" />
+    </Tooltip> : null}</dt>
+    <dd><b>{value}</b>{detail ? <small>{detail}</small> : null}</dd>
+  </div>
+}
+
+/** Last results, newest first: the shape of the current streak at a glance. */
+function Form({matches, riotId}: {matches: Match[]; riotId: string}) {
+  const recent = matches.slice(0, FORM_LENGTH).map(match => matchHistoryRow(match, riotId).result)
+  if (!recent.length) return null
+  const letter = {Victory: t('W'), Defeat: t('L'), Draw: t('D'), Unknown: '?'}
+  return <ol className="pd-val-form" aria-label={t('Last {{count}} results', {count: recent.length})}>
+    {recent.map((result, index) => <li key={index} data-result={result} title={t(result === 'Unknown' ? 'Unknown result' : result)}>
+      <span aria-hidden>{letter[result]}</span><VisuallyHidden>{t(result === 'Unknown' ? 'Unknown result' : result)}</VisuallyHidden>
+    </li>)}
+  </ol>
+}
+
+/** The match history, the profile's centrepiece: score and RR first, then the player's own line. */
 function History({matches, riotId, onSelect}: {matches: Match[]; riotId: string; onSelect: (match: Match) => void}) {
-  const rows = matches.map((match, index) => ({...aggregateProfile([match], riotId), id: match.id ?? String(index), match}))
-  return <Table aria-label={t('VALORANT match history')} data={rows} idKey="id" density="balanced" hasHover columns={[
-    {key: 'match', header: t('Match'), width: proportional(2), renderCell: row => <HStack gap={2} align="center">
-      <Avatar name={profileAgent(row.match, riotId)} src={valorantAgentAsset(profileAgent(row.match, riotId))} size="md" shape="rounded" tooltip={false} />
-      <VStack gap={1} align="start">
-        <Text weight="semibold">{valorantMapName(row.match.map)}</Text>
-        <Text type="supporting" color="secondary">{displayText(row.match.playedAt)} · {displayText(row.match.mode)}</Text>
-        <Button label={t('View match')} aria-label={t('View match: {{name}} · {{playedAt}} · {{result}}', {name: valorantMapName(row.match.map), playedAt: displayText(row.match.playedAt), result: displayText(row.match.result)})} size="sm" variant="ghost" onClick={() => onSelect(row.match)} />
-      </VStack>
-    </HStack>},
-    {key: 'wins', header: t('Result'), width: proportional(1), renderCell: row => <VStack gap={1} align="start">
-      <Token label={displayText(row.match.result)} color={resultColor(row.match.result)} size="sm" />
-      <Text hasTabularNumbers>{row.match.score ?? '—'}</Text>
-    </VStack>},
-    {key: 'kills', header: 'K / D / A', width: proportional(1), renderCell: row => `${number(row.kills, 0)} / ${number(row.deaths, 0)} / ${number(row.assists, 0)}`},
-    {key: 'kd', header: 'K/D', width: proportional(1), renderCell: row => number(row.kd, 2)},
-    {key: 'acs', header: 'ACS', width: proportional(1), renderCell: row => number(row.acs)},
-    {key: 'adr', header: 'ADR', width: proportional(1), renderCell: row => number(row.adr)},
-    {key: 'headshotRate', header: 'HS%', width: proportional(1), renderCell: row => percent(row.headshotRate)},
-    {key: 'damageDelta', header: t('DDA / round'), width: proportional(1), renderCell: row => number(row.damageDelta)},
-    {key: 'kast', header: 'KAST', width: proportional(1), renderCell: row => percent(row.kast)},
-  ]} />
+  return <ol className="pd-val-history" aria-label={t('VALORANT match history')}>
+    {matches.map((match, index) => {
+      const row = matchHistoryRow(match, riotId)
+      const stats = aggregateProfile([match], riotId)
+      const agent = profileAgent(match, riotId)
+      const map = valorantMapName(match.map)
+      const art = knownValorantMapAsset(map)
+      const rounds = row.score?.match(/^(\d+)-(\d+)$/)
+      // A surrender can contradict the round count: say the verdict when it does.
+      const byScore = rounds ? Math.sign(Number(rounds[1]) - Number(rounds[2])) : undefined
+      const scoreExplains = byScore != null && row.result === (byScore === 0 ? 'Draw' : byScore > 0 ? 'Victory' : 'Defeat')
+      const result = row.result === 'Unknown' ? undefined : t(row.result)
+      const mode = displayText(profileMode(match))
+      return <li key={match.id ?? index}>
+        <button type="button" className="pd-val-match" data-result={row.result} onClick={() => onSelect(match)}
+          aria-label={t('View match: {{name}} · {{playedAt}} · {{result}}', {name: map, playedAt: displayText(match.playedAt), result: displayText(match.result)})}>
+          {art ? <img className="pd-val-match__map" src={art} alt="" loading="lazy" /> : null}
+          <span className="pd-val-match__agent">
+            <img src={valorantAgentAsset(agent)} alt={displayText(agent)} loading="lazy" />
+          </span>
+          <span className="pd-val-match__where">
+            <strong>{map}</strong>
+            <small>{[mode, match.playedAt && displayText(match.playedAt)].filter(Boolean).join(' · ')}</small>
+          </span>
+          <span className="pd-val-match__score" title={result}>
+            {rounds ? <><b>{rounds[1]}</b><i>:</i><b>{rounds[2]}</b></> : <b>{row.score ?? '—'}</b>}
+            {result ? scoreExplains ? <VisuallyHidden>{result}</VisuallyHidden> : <small>{result}</small> : null}
+          </span>
+          <span className="pd-val-match__rating">
+            <AccountRankEmblem game="VALORANT" rank={row.rank} tierId={row.rankTier} />
+            {row.delta != null ? <b data-direction={Math.sign(row.delta)}>{row.delta > 0 ? '+' : ''}{row.delta}<small> RR</small></b> : null}
+          </span>
+          <span className="pd-val-match__line">
+            <b>{number(stats.kills, 0)}<i>/</i>{number(stats.deaths, 0)}<i>/</i>{number(stats.assists, 0)}</b>
+            <small>K/D/A</small>
+          </span>
+          <span className="pd-val-match__stat"><b>{number(stats.acs, 0)}</b><small>ACS</small></span>
+          <span className="pd-val-match__stat"><b>{percent(stats.headshotRate)}</b><small>HS%</small></span>
+          <Icon icon={ChevronRight} size="sm" color="secondary" />
+        </button>
+      </li>
+    })}
+  </ol>
+}
+
+/** Win rate as a thin bar under the row, so lists stay scannable without a table. */
+function Share({value}: {value?: number}) {
+  return <span className="pd-val-share" aria-hidden><span style={{inlineSize: `${Math.max(0, Math.min(100, value ?? 0))}%`}} /></span>
+}
+
+function Agents({matches, riotId}: {matches: Match[]; riotId: string}) {
+  const rows = profileBreakdown(matches, riotId, 'agent').slice(0, 5)
+  return <ul className="pd-val-list">
+    {rows.map(row => <li key={row.label} className="pd-val-list__row">
+      <img className="pd-val-list__agent" src={valorantAgentAsset(row.label)} alt="" loading="lazy" />
+      <span className="pd-val-list__name"><strong>{displayText(row.label)}</strong><small>{evidence(row.matches)}</small></span>
+      <span className="pd-val-list__value"><b>{percent(row.winRate)}</b><small>{t('Win rate')}</small></span>
+      <Share value={row.winRate} />
+    </li>)}
+  </ul>
+}
+
+function Maps({matches, riotId}: {matches: Match[]; riotId: string}) {
+  const rows = profileBreakdown(matches, riotId, 'map').slice(0, 5)
+  return <ul className="pd-val-list">
+    {rows.map(row => {
+      const art = knownValorantMapAsset(row.label)
+      return <li key={row.label} className="pd-val-list__row pd-val-list__row--map">
+        {art ? <img className="pd-val-list__art" src={art} alt="" loading="lazy" /> : null}
+        <span className="pd-val-list__name"><strong>{displayText(row.label)}</strong><small>{evidence(row.matches)}</small></span>
+        <span className="pd-val-list__value"><b>{percent(row.winRate)}</b><small>{t('Win rate')}</small></span>
+        <Share value={row.winRate} />
+      </li>
+    })}
+  </ul>
+}
+
+function Weapons({weapons}: {weapons: {label: string; kills: number; share: number}[]}) {
+  return <ul className="pd-val-list">
+    {weapons.slice(0, 5).map(row => <li key={row.label} className="pd-val-list__row pd-val-list__row--plain">
+      <span className="pd-val-list__name"><strong>{displayText(row.label)}</strong></span>
+      <span className="pd-val-list__value"><b>{formatNumber(row.kills)}</b><small>{t('Kills')}</small></span>
+      <Share value={row.share} />
+    </li>)}
+  </ul>
 }
 
 export function ValorantAccountProfile({account, isSynchronizing = false, onSelectMatch}: {
@@ -80,82 +153,82 @@ export function ValorantAccountProfile({account, isSynchronizing = false, onSele
   onSelectMatch: (match: Match) => void
 }) {
   useLocale()
-  const [section, setSection] = useState<AccountSection>('overview')
   const [filters, setFilters] = useState<ProfileFilters>({mode: 'competitive', season: 'all', agent: 'all', map: 'all'})
   const all = useMemo(() => profileMatches(account.matches ?? []), [account.matches])
   const matches = useMemo(() => filterProfileMatches(all, account.riotId, filters), [all, account.riotId, filters])
   const stats = useMemo(() => aggregateProfile(matches, account.riotId), [matches, account.riotId])
   const selectFilter = (key: keyof ProfileFilters, value: string) => setFilters(previous => ({...previous, [key]: value}))
   const options = (values: string[], label: string) => [{value: 'all', label: t(label)}, ...[...new Set(values)].sort().map(value => ({value, label: displayText(value)}))]
-  const weapons = <VStack gap={3}>
-    <Text color="secondary" type="supporting">{t('Kills by weapon · {{count}} matches', {count: stats.weaponMatches})}</Text>
-    <Table aria-label={t('Weapon performance')} data={stats.weapons} idKey="label" density="compact" columns={[
-      {key: 'label', header: t('Weapon'), width: proportional(2)},
-      {key: 'kills', header: t('Kills'), width: proportional(1)},
-      {key: 'share', header: t('Kill share'), width: proportional(2), renderCell: row => <ProgressBar label={row.label} isLabelHidden hasValueLabel value={row.share} variant="neutral" />},
-    ]} />
-  </VStack>
+  const clear = () => setFilters({mode: 'all', season: 'all', agent: 'all', map: 'all'})
 
-  return <VStack gap={6}>
-      <TabList value={section} onChange={value => setSection(value as AccountSection)} hasDivider role="tablist" aria-label={t('Account statistics')}>
-        {sections.map(item => <Tab key={item.value} value={item.value} label={t(item.label)} panelId={`profile-${item.value}`} />)}
-      </TabList>
-      <Grid className="pd-profile-filters" gap={3}>
-        <Selector label={t('Game mode')} value={filters.mode} onChange={value => selectFilter('mode', value)} options={options(['competitive', ...all.map(profileMode)], 'All modes')} />
-        <Selector label={t('Act')} value={filters.season} onChange={value => selectFilter('season', value)} options={options([...(account.valorantAct ? [account.valorantAct] : []), ...all.flatMap(match => match.season ? [match.season] : [])], 'All acts')} />
-        <Selector label={t('Agent')} value={filters.agent} onChange={value => selectFilter('agent', value)} options={options(all.map(match => profileAgent(match, account.riotId)), 'All agents')} />
-        <Selector label={t('Map')} value={filters.map} onChange={value => selectFilter('map', value)} options={options(all.map(match => valorantMapName(match.map)), 'All maps')} />
-      </Grid>
-      <VStack gap={1}>
+  const modes = ['all', ...new Set(['competitive', ...all.map(profileMode)])]
+  // Act, agent and map stay compact pickers; one is accented once it narrows the history.
+  const picker = (key: 'season' | 'agent' | 'map', label: string, allLabel: string, values: string[]) =>
+    <span className="pd-val-picker" data-active={filters[key] !== 'all' || undefined}>
+      <Selector label={t(label)} isLabelHidden size="sm" variant="borderless" value={filters[key]} onChange={value => selectFilter(key, value)} options={options(values, allLabel)} />
+    </span>
+  const filterBar = <div className="pd-val-filters">
+    <div className="pd-val-modes" role="group" aria-label={t('Game mode')}>
+      {modes.map(mode => <button key={mode} type="button" aria-pressed={filters.mode === mode} onClick={() => selectFilter('mode', mode)}>
+        {mode === 'all' ? t('All modes') : displayText(mode)}
+      </button>)}
+    </div>
+    <div className="pd-val-pickers">
+      {picker('season', 'Act', 'All acts', [...(account.valorantAct ? [account.valorantAct] : []), ...all.flatMap(match => match.season ? [match.season] : [])])}
+      {picker('agent', 'Agent', 'All agents', all.map(match => profileAgent(match, account.riotId)))}
+      {picker('map', 'Map', 'All maps', all.map(match => valorantMapName(match.map)))}
+    </div>
+  </div>
+
+  // The wrapper is the size container: an element cannot query its own width.
+  return <div className="pd-val-frame"><div className="pd-val-profile">
+    <aside className="pd-val-rail pd-val-rail--start" aria-label={t('Performance')}>
+      <Panel title={t('Performance')} aside={<Form matches={matches} riotId={account.riotId} />}>
+        <dl className="pd-val-kpis">
+          <Stat label={t('Damage / round')} value={number(stats.adr)} detail={evidence(stats.coverage.adr)} />
+          <Stat label="K/D" value={number(stats.kd, 2)} detail={evidence(stats.detailed)} />
+          <Stat label={t('Headshot %')} value={percent(stats.headshotRate)} detail={evidence(stats.coverage.shots)} />
+          <Stat label={t('Win rate')} value={percent(stats.winRate)} detail={t('{{wins}} W · {{losses}} L · {{draws}} D', stats)} />
+        </dl>
+      </Panel>
+      <Panel title={t('Advanced statistics')}>
+        <dl className="pd-val-details">
+          <Stat label="ACS" value={number(stats.acs)} help={t('Average combat score per round.')} />
+          <Stat label="KAST" value={percent(stats.kast)} help={t('Rounds with a kill, assist, survival or a trade within 5 seconds. {{coverage}}', {coverage: evidence(stats.coverage.kast)})} />
+          <Stat label={t('DDA / round')} value={number(stats.damageDelta)} help={t('Damage dealt minus damage received, per round.')} />
+          <Stat label={t('Round win %')} value={percent(stats.roundWinRate)} />
+          <Stat label="(K + A) / D" value={number(stats.kad, 2)} />
+          <Stat label={t('Kills / round')} value={number(stats.killsPerRound, 2)} />
+          <Stat label={t('First kills')} value={number(stats.firstKills, 0)} />
+          <Stat label={t('First deaths')} value={number(stats.firstDeaths, 0)} />
+          <Stat label={t('Flawless rounds')} value={number(stats.flawless, 0)} />
+          <Stat label={t('Aces')} value={number(stats.aces, 0)} />
+          <Stat label={t('Playtime')} value={stats.seconds != null ? `${number(stats.seconds / 3600)} h` : '—'} />
+        </dl>
+      </Panel>
+      <HitAccuracy head={stats.headshots} body={stats.bodyshots} legs={stats.legshots} />
+    </aside>
+
+    <main className="pd-val-center" aria-label={t('Matches')}>
+      <div className="pd-val-center__bar">
+        {filterBar}
         <Text color="secondary" type="supporting" role="status">{t('Detailed statistics · {{detailed}} / {{count}} matches', {detailed: stats.detailed, count: stats.matches})}</Text>
-        {matches.length ? <Text color="secondary" type="supporting">{t('Each metric uses the available match details. — means unavailable.')}</Text> : null}
-      </VStack>
+      </div>
       {isSynchronizing ? <ProgressBar label={t('Synchronizing match details…')} isIndeterminate variant="neutral" />
         : matches.some(match => match.enrichmentPending) ? <Text type="supporting" color="secondary">{t('Some match details are unavailable. Refresh to retry.')}</Text> : null}
+      {matches.length ? <History matches={matches} riotId={account.riotId} onSelect={onSelectMatch} />
+        : <EmptyState title={t('No matches in this selection')} description={t('Refresh with VALORANT running, or select another mode or act.')}
+          actions={<Button label={t('Clear filters')} onClick={clear} />} />}
+    </main>
 
-      <VStack gap={6} role="tabpanel" id={`profile-${section}`} aria-label={t(sections.find(item => item.value === section)!.label)}>
-        {!matches.length ? <EmptyState title={t('No matches in this selection')} description={t('Refresh with VALORANT running, or select another mode or act.')}
-          actions={<Button label={t('Clear filters')} onClick={() => setFilters({mode: 'all', season: 'all', agent: 'all', map: 'all'})} />} /> : <>
-          {section === 'overview' ? <>
-            <Section padding={0} variant="muted">
-              <Grid className="pd-profile-kpis">
-                <ProfileMetric prominent label={t('Damage / round')} value={number(stats.adr)} detail={evidence(stats.coverage.adr)} />
-                <ProfileMetric prominent label="K/D" value={number(stats.kd, 2)} detail={evidence(stats.detailed)} />
-                <ProfileMetric prominent label={t('Headshot %')} value={percent(stats.headshotRate)} detail={evidence(stats.coverage.shots)} />
-                <ProfileMetric prominent label={t('Win rate')} value={percent(stats.winRate)} detail={t('{{wins}} W · {{losses}} L · {{draws}} D', stats)} />
-              </Grid>
-            </Section>
-            <VStack gap={3}>
-              <HStack justify="between" align="center" gap={3} wrap="wrap"><Heading level={3}>{t('Recent matches')}</Heading><Button label={t('All matches')} icon={<Icon icon={ArrowUpRight} />} onClick={() => setSection('matches')} variant="ghost" size="sm" /></HStack>
-              <History matches={matches.slice(0, 5)} riotId={account.riotId} onSelect={onSelectMatch} />
-            </VStack>
-            <Collapsible defaultIsOpen={false} trigger={<Text weight="semibold">{t('Advanced statistics')}</Text>}>
-              <VStack gap={5} paddingBlockStart={3}>
-                <Grid className="pd-profile-metrics" gap={2}>
-                  <ProfileMetric label="ACS" value={number(stats.acs)} help={t('Average combat score per round.')} detail={evidence(stats.coverage.acs)} />
-                  <ProfileMetric label="KAST" value={percent(stats.kast)} detail={t('Rounds with a kill, assist, survival or a trade within 5 seconds. {{coverage}}', {coverage: evidence(stats.coverage.kast)})} />
-                  <ProfileMetric label={t('DDA / round')} value={number(stats.damageDelta)} help={t('Damage dealt minus damage received, per round.')} detail={evidence(stats.coverage.damageDelta)} />
-                  <ProfileMetric label={t('Round win %')} value={percent(stats.roundWinRate)} detail={evidence(stats.coverage.rounds)} />
-                  <ProfileMetric label={t('Kills')} value={number(stats.kills, 0)} detail={evidence(stats.detailed)} />
-                  <ProfileMetric label={t('Deaths')} value={number(stats.deaths, 0)} detail={evidence(stats.detailed)} />
-                  <ProfileMetric label={t('Assists')} value={number(stats.assists, 0)} detail={evidence(stats.detailed)} />
-                  <ProfileMetric label="(K + A) / D" value={number(stats.kad, 2)} />
-                  <ProfileMetric label={t('Kills / round')} value={number(stats.killsPerRound, 2)} />
-                  <ProfileMetric label={t('First kills')} value={number(stats.firstKills, 0)} detail={evidence(stats.coverage.firstKills)} />
-                  <ProfileMetric label={t('First deaths')} value={number(stats.firstDeaths, 0)} detail={evidence(stats.coverage.firstDeaths)} />
-                  <ProfileMetric label={t('Flawless rounds')} value={number(stats.flawless, 0)} detail={evidence(stats.coverage.flawless)} />
-                  <ProfileMetric label={t('Aces')} value={number(stats.aces, 0)} detail={evidence(stats.coverage.aces)} />
-                  <ProfileMetric label={t('Playtime')} value={stats.seconds != null ? `${number(stats.seconds / 3600)} h` : '—'} detail={evidence(stats.coverage.duration)} />
-                </Grid>
-                <HitAccuracy head={stats.headshots} body={stats.bodyshots} legs={stats.legshots} />
-              </VStack>
-            </Collapsible>
-            <VStack gap={3}><Heading level={3}>{t('Top agents')}</Heading><Breakdown matches={matches} riotId={account.riotId} by="agent" limit={3} /></VStack>
-          </> : null}
-          {section === 'matches' ? <History matches={matches} riotId={account.riotId} onSelect={onSelectMatch} /> : null}
-          {section === 'agents' || section === 'maps' || section === 'roles' ? <Breakdown matches={matches} riotId={account.riotId} by={section === 'agents' ? 'agent' : section === 'maps' ? 'map' : 'role'} /> : null}
-          {section === 'weapons' ? weapons : null}
-        </>}
-      </VStack>
-  </VStack>
+    <aside className="pd-val-rail pd-val-rail--end" aria-label={t('Breakdown')}>
+      {matches.length ? <>
+        <Panel title={t('Agents')}><Agents matches={matches} riotId={account.riotId} /></Panel>
+        <Panel title={t('Maps')}><Maps matches={matches} riotId={account.riotId} /></Panel>
+        {stats.weapons.length ? <Panel title={t('Weapons')} aside={<Text type="supporting" color="secondary">{evidence(stats.weaponMatches)}</Text>}>
+          <Weapons weapons={stats.weapons} />
+        </Panel> : null}
+      </> : null}
+    </aside>
+  </div></div>
 }

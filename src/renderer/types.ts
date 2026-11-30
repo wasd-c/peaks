@@ -105,6 +105,13 @@ export interface MatchTeam {
   players: MatchPlayer[]
 }
 
+export type ValorantRoundEvent = 'kill' | 'headshot' | 'plant' | 'defuse'
+
+export interface ValorantRound {
+  won: boolean | null
+  events: ValorantRoundEvent[]
+}
+
 export interface Match {
   id?: string
   game: Game
@@ -125,6 +132,8 @@ export interface Match {
   freeForAll?: boolean
   teamMode?: 'duos'
   enrichmentPending?: boolean
+  /** Chronological, relative to the account player for this completed report. */
+  roundTimeline?: ValorantRound[]
   teams?: MatchTeam[]
 }
 
@@ -261,6 +270,8 @@ export interface AppState {
   settings: Settings
   riotClient: {detected: boolean; label: string; game?: string; sessionState?: 'active' | 'signed_out' | 'unavailable'}
   operationNotice?: string
+  /** The command needs the user's go-ahead first, e.g. closing a running game to sign out. */
+  confirmationRequired?: 'close_game'
   operationWarning?: string
   /** Opaque local handle bound to the verified Riot Client identity. */
   activeAccountId?: string | null

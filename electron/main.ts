@@ -18,6 +18,7 @@ import {createSensitiveClipboard} from './sensitiveClipboard'
 import {DiscordPresence} from './discordPresence'
 import {DiscordActivityHeartbeat} from './discordActivityHeartbeat'
 import {Telemetry} from './telemetry'
+import {typedError} from './telemetryErrorTypes'
 import {CancellationToken, NsisUpdater} from 'electron-updater'
 import {PEAKS_RELEASE_PROVIDER, PeaksUpdater} from './appUpdater'
 import {ReleaseHistory} from './releaseHistory'
@@ -33,6 +34,10 @@ let quitting = false
 let minimizeOnClose = true
 let windowBehaviorFile = ''
 const quitSwitch = '--quit-peaks'
+// Electron reports a renamed executable as packaged even when it loads the app from source.
+const isPackaged = app.isPackaged && !process.defaultApp
+const windowsAppId = isPackaged ? 'local.peaks.desktop' : 'local.peaks.desktop.dev'
+if (process.platform === 'win32') app.setAppUserModelId(windowsAppId)
 const singleInstance = app.requestSingleInstanceLock()
 let backend: ChildProcessWithoutNullStreams | null = null
 let serial = 0
@@ -53,12 +58,12 @@ function startBackend() {
   const launch = resolveBackendLaunch({
     appPath: app.getAppPath(),
     environment: process.env,
-    isPackaged: app.isPackaged,
+    isPackaged,
     platform: process.platform,
     resourcesPath: process.resourcesPath,
     virtualenvExists: existsSync,
   })
-  if (app.isPackaged && !existsSync(launch.command)) {
+  if (isPackaged && !existsSync(launch.command)) {
     throw new Error('The packaged Peaks service is missing')
   }
   const child = spawn(launch.command, launch.args, {
@@ -73,7 +78,8 @@ function startBackend() {
       const request = pending.get(response.id)
       if (!request) return
       pending.delete(response.id)
-      if (response.error) request.reject(new Error(response.error))
+      // The backend names its failure from reviewed exception types; telemetry re-validates it.
+      if (response.error) request.reject(typedError(String(response.error), typeof response.errorType === 'string' ? response.errorType : 'Unclassified'))
       else {
         // Resolve callers normally, but a reply dispatched before a privacy
         // clear must never restore the old Discord activity.
@@ -87,18 +93,18 @@ function startBackend() {
   // Python writes sanitized diagnostics to its rotating peaks.log. Do not copy
   // arbitrary library stderr/tracebacks (which can contain credentials) to Electron.
   child.stderr.resume()
-  child.on('error', () => {
-    telemetry?.track('backend.failed')
+  child.on('error', error => {
+    telemetry?.track('backend.failed', {reason: (error as NodeJS.ErrnoException).code})
     discordPresence?.clear()
     console.error('[backend] launch failed')
     if (backend === child) backend = null
-    rejectPendingBackendRequests(pending, new Error('Peaks service could not start'))
+    rejectPendingBackendRequests(pending, typedError('Peaks service could not start', 'BackendUnavailable'))
   })
-  child.on('exit', () => {
-    telemetry?.track('backend.stopped')
+  child.on('exit', code => {
+    telemetry?.track('backend.stopped', {reason: quitting ? 'quit' : code === 0 ? 'clean' : 'error'})
     discordPresence?.clear()
     if (backend === child) backend = null
-    rejectPendingBackendRequests(pending, new Error('Peaks service stopped'))
+    rejectPendingBackendRequests(pending, typedError('Peaks service stopped', 'BackendStopped'))
   })
 }
 
@@ -173,7 +179,7 @@ function packagedRendererUrl() {
 function trustedRendererUrl(candidate: string) {
   return isAllowedRendererUrl(
     candidate,
-    developmentServerUrl(app.isPackaged, process.env.VITE_DEV_SERVER_URL),
+    developmentServerUrl(isPackaged, process.env.VITE_DEV_SERVER_URL),
     packagedRendererUrl(),
   )
 }
@@ -187,13 +193,28 @@ function isTrustedSender(event: IpcMainInvokeEvent) {
   )
 }
 
+function brandIcon(extension: 'png' | 'ico') {
+  const directory = isPackaged
+    ? path.join(process.resourcesPath, 'brand')
+    : path.join(app.getAppPath(), 'src', 'renderer', 'assets')
+  return path.join(directory, `peaks-mark.${extension}`)
+}
+
 function createWindow() {
   nativeTheme.themeSource = 'dark'
-  const icon = app.isPackaged
-    ? path.join(process.resourcesPath, 'brand', 'peaks-mark.png')
-    : path.join(app.getAppPath(), 'src', 'renderer', 'assets', 'peaks-mark.png')
+  const icon = brandIcon('png')
   window = new BrowserWindow({width: 1440, height: 900, minWidth: 1080, minHeight: 680, icon, backgroundColor: '#090909', titleBarStyle: 'hiddenInset', show: false, webPreferences: {preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true}})
-  window.once('ready-to-show', () => window?.show())
+  if (process.platform === 'win32' && !isPackaged) {
+    window.setAppDetails({
+      appId: windowsAppId,
+      appIconPath: brandIcon('ico'),
+      relaunchCommand: `"${process.execPath}" "${app.getAppPath()}"`,
+      relaunchDisplayName: 'Peaks',
+    })
+  }
+  // show() alone can leave the page without keyboard focus on Windows, so the
+  // lock screen's passcode field would not take typing until clicked.
+  window.once('ready-to-show', () => focusWindow())
   window.on('close', event => {
     if (quitting) return
     if (minimizeOnClose) {
@@ -205,7 +226,7 @@ function createWindow() {
     app.quit()
   })
   window.once('closed', () => { discordPresence?.clear(); window = null })
-  window.webContents.on('render-process-gone', () => { discordPresence?.clear(); telemetry?.track('renderer.failed') })
+  window.webContents.on('render-process-gone', (_event, details) => { discordPresence?.clear(); telemetry?.track('renderer.failed', {reason: details.reason}) })
   window.webContents.session.setPermissionCheckHandler(() => false)
   window.webContents.session.setPermissionRequestHandler((_webContents, _permission, callback) => callback(false))
   window.webContents.on('will-attach-webview', event => event.preventDefault())
@@ -217,7 +238,7 @@ function createWindow() {
     if (!trustedRendererUrl(url)) event.preventDefault()
   })
   const devUrl = developmentRendererUrl(
-    developmentServerUrl(app.isPackaged, process.env.VITE_DEV_SERVER_URL),
+    developmentServerUrl(isPackaged, process.env.VITE_DEV_SERVER_URL),
     process.env.PEAKS_ONBOARD_PREVIEW === '1',
   )
   void (devUrl ? window.loadURL(devUrl) : window.loadFile(path.join(app.getAppPath(), 'dist', 'index.html')))
@@ -230,9 +251,15 @@ function createWindow() {
 
 function showWindow() {
   if (!window || window.isDestroyed()) { createWindow(); return }
+  focusWindow()
+}
+
+function focusWindow() {
+  if (!window || window.isDestroyed()) return
   if (window.isMinimized()) window.restore()
   window.show()
   window.focus()
+  window.webContents.focus()
 }
 
 function nativeWindowLabels() {
@@ -244,21 +271,22 @@ function nativeWindowLabels() {
 
 /** Relaunch arguments for a taskbar shortcut; development builds also name the app folder. */
 function shortcutArguments(argument: string) {
-  return app.isPackaged ? argument : `"${app.getAppPath()}" ${argument}`
+  return isPackaged ? argument : `"${app.getAppPath()}" ${argument}`
 }
 
 function updateJumpList(shortcuts: RecentAccountShortcut[]) {
   recentAccounts = shortcuts
-  if (process.platform !== 'win32') return
+  if (process.platform !== 'win32' || !singleInstance) return
   const signature = shortcutsSignature(shortcuts)
   if (signature === jumpListSignature) return
   jumpListSignature = signature
   const labels = nativeWindowLabels()
+  const iconPath = brandIcon('ico')
   const accounts = shortcuts.map(({accountId, title}) => ({
     type: 'task' as const,
     program: process.execPath,
     args: shortcutArguments(`${connectAccountSwitch}=${accountId}`),
-    iconPath: process.execPath,
+    iconPath,
     iconIndex: 0,
     title,
     description: labels.connect,
@@ -267,7 +295,7 @@ function updateJumpList(shortcuts: RecentAccountShortcut[]) {
     type: 'task' as const,
     program: process.execPath,
     args: shortcutArguments(quitSwitch),
-    iconPath: process.execPath,
+    iconPath,
     iconIndex: 0,
     title: labels.quit,
     description: labels.quitDescription,
@@ -306,11 +334,7 @@ function reportTaskbarConnectionFailure(error: unknown) {
 
 function createTray() {
   const labels = nativeWindowLabels()
-  const image = process.platform === 'win32' ? 'peaks-mark.ico' : 'peaks-mark.png'
-  const icon = app.isPackaged
-    ? path.join(process.resourcesPath, 'brand', image)
-    : path.join(app.getAppPath(), 'src', 'renderer', 'assets', image)
-  tray = new Tray(icon)
+  tray = new Tray(brandIcon(process.platform === 'win32' ? 'ico' : 'png'))
   tray.setToolTip('Peaks')
   tray.setContextMenu(Menu.buildFromTemplate([
     {label: labels.open, click: showWindow},
@@ -336,14 +360,13 @@ app.whenReady().then(() => {
   // services or renderer create preferences. Inspect file existence only.
   const existingInstallation = ['discord-presence.json', 'telemetry.json', path.join('Local Storage', 'leveldb', 'CURRENT')]
     .some(filename => existsSync(path.join(userData, filename)))
-  releaseHistory = new ReleaseHistory(path.join(userData, 'release-history.json'), app.getVersion(), app.isPackaged && process.env.PEAKS_DEMO !== '1', existingInstallation)
-  telemetry = new Telemetry({filename: path.join(app.getPath('userData'), 'telemetry.json'), version: app.getVersion(), platform: process.platform, available: app.isPackaged && process.env.PEAKS_DEMO !== '1'})
-  appUpdater = new PeaksUpdater(app.isPackaged && process.platform === 'win32' ? new NsisUpdater(PEAKS_RELEASE_PROVIDER) : null, app.getVersion(), () => new CancellationToken(), phase => telemetry?.track('update.state', {state: phase === 'ready' ? 'downloaded' : phase}))
+  releaseHistory = new ReleaseHistory(path.join(userData, 'release-history.json'), app.getVersion(), isPackaged && process.env.PEAKS_DEMO !== '1', existingInstallation)
+  telemetry = new Telemetry({filename: path.join(app.getPath('userData'), 'telemetry.json'), version: app.getVersion(), platform: process.platform, available: isPackaged && process.env.PEAKS_DEMO !== '1'})
+  appUpdater = new PeaksUpdater(isPackaged && process.platform === 'win32' ? new NsisUpdater(PEAKS_RELEASE_PROVIDER) : null, app.getVersion(), () => new CancellationToken(), phase => telemetry?.track('update.state', {state: phase === 'ready' ? 'downloaded' : phase}))
   appUpdater.start()
   discordPresence = new DiscordPresence(path.join(app.getPath('userData'), 'discord-presence.json'), process.env.PEAKS_DEMO === '1', process.env.PEAKS_DISCORD_APPLICATION_ID)
   createTray()
   if (process.platform === 'win32') {
-    if (app.isPackaged) app.setAppUserModelId('local.peaks.desktop')
     // Accounts appear once the vault is unlocked and the first state arrives.
     updateJumpList([])
   }
@@ -379,7 +402,7 @@ app.whenReady().then(() => {
     return {copied: true}
   }
   if (!isBackendCommand(command)) {
-    throw new Error('Peaks rejected an unsupported request')
+    throw typedError('Peaks rejected an unsupported request', 'UnsupportedRequest')
   }
   if (command === 'lock' || command === 'reset_application'
     || (command === 'settings' && payload && typeof payload === 'object' && 'streamerMode' in payload && payload.streamerMode === true)) {

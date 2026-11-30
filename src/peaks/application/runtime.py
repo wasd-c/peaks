@@ -1595,6 +1595,8 @@ class CurrentGameService:
                         ),
                         "teams": team_views,
                         "freeForAll": match.free_for_all,
+                        **({"roundTimeline": [{"won": row.won, "events": list(row.events)} for row in match.round_timeline]}
+                           if match.round_timeline else {}),
                         **({"enrichmentPending": True} if match.enrichment_pending else {}),
                     },
                 }
@@ -2008,6 +2010,7 @@ class CurrentGameService:
                 self._valorant_enrichment = ValorantEnrichmentCache(catalog_fallback=public_season_catalog)
             client = ValorantClient(remote, subject_text)
             client.enrichment = self._valorant_enrichment
+            client.read_local_presence = lambda: self._read_valorant_local_presence(discovery)
             yield client, subject_text
         finally:
             remote.close()
@@ -2296,21 +2299,23 @@ class CurrentGameService:
                 pass
         return result
 
-    def _own_valorant_presence(self, discovery: Any, puuid: str, match: ValorantCoregame | ValorantPregame, party_owner_in_own_team: bool = False) -> ValorantPresence:
+    @staticmethod
+    def _read_valorant_local_presence(discovery: Any) -> object:
         from peaks.adapters.riot.client import RiotClientHTTP
-        from peaks.adapters.riot.valorant_presence import ValorantPresence, parse_own_presence
 
         lockfile = getattr(discovery, "lockfile", None)
         if lockfile is None:
-            return ValorantPresence()
+            return None
+        # Discovery verified the lockfile's PID and executable.
+        with RiotClientHTTP(lockfile, timeout=2.0) as local:
+            return local.get_json("/chat/v4/presences")
+
+    def _own_valorant_presence(self, discovery: Any, puuid: str, match: ValorantCoregame | ValorantPregame, party_owner_in_own_team: bool = False) -> ValorantPresence:
+        from peaks.adapters.riot.valorant_presence import ValorantPresence, parse_own_presence
+
         try:
-            # discovery already verified PID/executable, and puuid came from
-            # this lockfile's entitlement session. Friend rows are discarded by
-            # the parser; raw presence/private JWTs never leave this read.
-            with RiotClientHTTP(lockfile, timeout=2.0) as local:
-                payload = local.get_json("/chat/v4/presences")
             return parse_own_presence(
-                payload,
+                self._read_valorant_local_presence(discovery),
                 subject=puuid,
                 match_id=match.match_id,
                 map_id=match.map_id,

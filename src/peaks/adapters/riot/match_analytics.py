@@ -92,6 +92,41 @@ def _event_empty_round(raw_round: Mapping[str, Any]) -> bool:
     return True
 
 
+def ordered_rounds(payload: Mapping[str, Any]) -> list[Mapping[str, Any]]:
+    """Accept a contiguous round sequence, including any recorded surrender awards."""
+    rounds = _get(payload, "roundResults")
+    if not isinstance(rounds, list) or not 1 <= len(rounds) <= 128:
+        return []
+    seen_rounds: set[int] = set()
+    indexed_rounds: list[tuple[int, Mapping[str, Any]]] = []
+    for index, raw_round in enumerate(rounds):
+        if not isinstance(raw_round, Mapping):
+            return []
+        round_index = _get(raw_round, "roundNum")
+        if round_index is None:
+            round_index = index
+        elif not _count(round_index, 1000):
+            return []
+        if round_index in seen_rounds:
+            return []
+        seen_rounds.add(round_index)
+        indexed_rounds.append((round_index, raw_round))
+    first_round = min(seen_rounds)
+    if first_round not in {0, 1} or sorted(seen_rounds) != list(range(first_round, first_round + len(rounds))):
+        return []
+    return [row for _, row in sorted(indexed_rounds, key=lambda item: item[0])]
+
+
+def kill_key(event: Mapping[str, Any], subject: str) -> tuple[str, int] | None:
+    killer, victim = _get(event, "killer"), _get(event, "victim")
+    time = _get(event, "timeSinceRoundStartMillis")
+    if time is None:
+        time = _get(event, "roundTime")
+    if killer != subject or not isinstance(victim, str) or not victim or victim == subject or not _count(time, 86_400_000):
+        return None
+    return victim, time
+
+
 def parse_round_analytics(payload: Mapping[str, Any]) -> dict[str, RoundAnalytics]:
     """Aggregate complete per-player event windows; absence never becomes zero.
 
@@ -99,32 +134,15 @@ def parse_round_analytics(payload: Mapping[str, Any]) -> dict[str, RoundAnalytic
     A round's weapon is the killing weapon in finishingDamage, never the
     purchased/equipped weapon (which would misattribute ability and sidearm kills).
     """
-    rounds = _get(payload, "roundResults")
-    if not isinstance(rounds, list) or not 1 <= len(rounds) <= 128:
+    rounds = ordered_rounds(payload)
+    if not rounds:
         return {}
     by_subject: dict[str, list[Mapping[str, Any]]] = {}
-    seen_rounds: set[int] = set()
-    indexed_rounds: list[tuple[int, Mapping[str, Any]]] = []
-    for index, raw_round in enumerate(rounds):
-        if not isinstance(raw_round, Mapping):
-            return {}
-        round_index = _get(raw_round, "roundNum")
-        if round_index is None:
-            round_index = index
-        elif not _count(round_index, 1000):
-            return {}
-        if round_index in seen_rounds:
-            return {}
-        seen_rounds.add(round_index)
-        indexed_rounds.append((round_index, raw_round))
-    first_round = min(seen_rounds)
-    if first_round not in {0, 1} or sorted(seen_rounds) != list(range(first_round, first_round + len(rounds))):
-        return {}
     played_rounds: list[Mapping[str, Any]] = []
     surrendered_rounds = 0
     info = _get(payload, "matchInfo")
     completion = _get(info, "completionState") if isinstance(info, Mapping) else None
-    for _round_index, raw_round in sorted(indexed_rounds, key=lambda item: item[0]):
+    for raw_round in rounds:
         surrender = _surrender_marker(raw_round)
         if surrender is None:
             return {}
@@ -194,17 +212,10 @@ def parse_round_analytics(payload: Mapping[str, Any]) -> dict[str, RoundAnalytic
                 if not isinstance(event, Mapping):
                     complete_kills = False
                     continue
-                killer, victim = _get(event, "killer"), _get(event, "victim")
-                time = _get(event, "timeSinceRoundStartMillis")
-                if time is None:
-                    time = _get(event, "roundTime")
-                if killer != subject or not isinstance(victim, str) or not victim or victim == subject:
+                key = kill_key(event, subject)
+                if key is None:
                     complete_kills = False
                     continue
-                if not _count(time, 86_400_000):
-                    complete_kills = False
-                    continue
-                key = (victim, time)
                 if key in seen_events:
                     continue
                 seen_events.add(key)

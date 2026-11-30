@@ -4,6 +4,12 @@ import type {Account, Game, Match, PlayerStats} from './types'
 
 export type ProfileGame = 'riot' | Game
 export const PROFILE_GAMES: Game[] = ['VALORANT', 'League of Legends', 'Teamfight Tactics']
+const RUNNING_GAMES: Record<string, Game> = {VALORANT: 'VALORANT', League: 'League of Legends', TFT: 'Teamfight Tactics'}
+
+/** The profile for the game Riot Client has open (lobby, queue or match), if any. */
+export function runningProfileGame(clientGame: string | undefined): Game | undefined {
+  return clientGame ? RUNNING_GAMES[clientGame] : undefined
+}
 const numeric = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0)
 const mean = (values: number[]) => values.length ? sum(values) / values.length : undefined
@@ -37,7 +43,16 @@ export function gameMode(match: Match): string {
     '1090': 'Normal', '1100': 'Ranked', '1130': 'Hyper Roll', '1150': 'Double Up', '1160': 'Double Up',
     standard: 'Normal', ranked: 'Ranked', pairs: 'Double Up', turbo: 'Hyper Roll',
   }
-  return names[(match.mode ?? '').toLowerCase()] ?? match.mode ?? 'Unknown queue'
+  const mode = match.mode?.trim().toLowerCase()
+  if (match.game === 'Teamfight Tactics') {
+    if (mode === 'ranked_tft') return 'Ranked'
+    if (mode === 'ranked_tft_pairs' || mode === 'ranked_tft_double_up') return 'Double Up'
+  }
+  if (match.game === 'League of Legends') {
+    if (mode === 'ranked solo' || mode === 'ranked solo/duo' || mode === 'ranked_solo_5x5') return 'Ranked solo / duo'
+    if (mode === 'ranked flex' || mode === 'ranked_flex_sr') return 'Ranked flex'
+  }
+  return names[mode ?? ''] ?? match.mode ?? 'Unknown queue'
 }
 
 export const validTftPlacement = (value: unknown): value is number => typeof value === 'number'

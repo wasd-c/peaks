@@ -5,6 +5,7 @@
   font-variant-numeric: tabular-nums;
 }
 .vls-toolbar { margin-bottom: var(--spacing-4); }
+.vls-source { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
 .vls h2, .vls h3, .vls p { margin: 0; }
 .vls h2 {
   font-family: var(--font-family-heading);
@@ -229,11 +230,14 @@ button.vls-identity:is(:hover, :focus-visible) .vls-name strong {
 .vls-tags p { margin: 0; }
 .vls-tags b { margin-inline-end: var(--spacing-1); }
 
+/* Narrow tables fold columns to zero width rather than removing them: the
+   expanded detail row spans every column, and with a fixed layout a missing
+   cell would turn that span into an empty extra column. */
 @container vls-team (max-width: 39rem) {
-  .vls-table > :is(thead, tbody) > tr > [data-metric="HS%"] { display: none; }
+  .vls-table > :is(thead, tbody) > tr > [data-metric="HS%"] { width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
 }
 @container vls-team (max-width: 34rem) {
-  .vls-table > :is(thead, tbody) > tr > [data-metric="ADR"] { display: none; }
+  .vls-table > :is(thead, tbody) > tr > [data-metric="ADR"] { width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
   .vls-identity { gap: var(--spacing-2); }
   .vls-portrait { flex-basis: var(--spacing-12); min-height: calc(var(--spacing-12) + var(--spacing-2)); }
   .vls-name small { display: none; }
@@ -246,7 +250,7 @@ button.vls-identity:is(:hover, :focus-visible) .vls-name strong {
   .vls-portrait { flex-basis: var(--spacing-10); }
 }
 @container vls-team (max-width: 23rem) {
-  .vls-table .vls-rank-cell { display: none; }
+  .vls-table .vls-rank-cell { width: 0; overflow: hidden; visibility: hidden; }
   .vls-team-head { padding-inline: var(--spacing-2); }
   .vls-kda { font-size: var(--font-size-lg); }
 }

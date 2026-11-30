@@ -286,8 +286,37 @@ ERROR_TYPES = frozenset(
         "Exception",
         "CancelledError",
         "BrokenPipeError",
+        # Bridge outcomes that are not exceptions of their own.
+        "OperationInProgress",
     ]
 )
+
+# Builtin types too broad to explain a failure on their own; a reviewed cause
+# further down the exception chain is reported instead when there is one.
+_GENERIC_ERROR_TYPES = frozenset(["Exception", "RuntimeError", "ValueError", "TypeError", "OSError"])
+
+
+def failure_type(error: BaseException) -> str:
+    """Name a failure for diagnostics from reviewed exception types only.
+
+    Walks the cause chain (also through ``raise ... from None``) so a wrapped
+    Riot or vault error keeps its type. Messages are never read, except to
+    recognize the fixed cancellation text.
+    """
+    if str(error) == "Connection cancelled":
+        return "CancelledError"
+    fallback = ""
+    seen: set[int] = set()
+    current: BaseException | None = error
+    while current is not None and id(current) not in seen and len(seen) < 8:
+        seen.add(id(current))
+        name = type(current).__name__
+        if name in ERROR_TYPES:
+            if name not in _GENERIC_ERROR_TYPES:
+                return name
+            fallback = fallback or name
+        current = current.__cause__ or current.__context__
+    return fallback or "Exception"
 
 _ENUM_FIELDS = {
     "command": frozenset(

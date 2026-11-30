@@ -4,6 +4,7 @@ import path from 'node:path'
 import {afterEach, describe, expect, it, vi} from 'vitest'
 import {safeTelemetryEvent, TELEMETRY_ENDPOINT, Telemetry} from './telemetry'
 import {BACKEND_COMMANDS} from './security'
+import {typedError} from './telemetryErrorTypes'
 
 const cleanups: (() => void)[] = []
 afterEach(() => {for (const cleanup of cleanups.splice(0)) cleanup()})
@@ -34,7 +35,7 @@ describe('optional bounded app diagnostics', () => {
     const [url, init] = send.mock.calls[0]
     expect(url).toBe(TELEMETRY_ENDPOINT)
     expect(init).toMatchObject({redirect: 'error', credentials: 'omit', headers: {'Content-Type': 'application/json'}})
-    expect(JSON.parse(init!.body as string)).toEqual({schema: 1, events: [
+    expect(JSON.parse(init!.body as string)).toEqual({schema: 2, events: [
       {event: 'app.started', version: '0.3.0', platform: 'win32'},
       {event: 'command.completed', version: '0.3.0', platform: 'win32', command: 'search', outcome: 'success', duration_ms: 1200},
     ]})
@@ -48,8 +49,6 @@ describe('optional bounded app diagnostics', () => {
   })
   it('covers tracked backend operations without copying sensitive fields', () => {
     for (const command of BACKEND_COMMANDS) {
-      // Not yet accepted by the relay, so these are never reported.
-      if (command === 'launch_favorite_game' || command === 'sign_out_riot') continue
       expect(safeTelemetryEvent('command.completed', {
         command, outcome: 'failure', duration_ms: 149,
         accountId: 'private-account', riotId: 'Private#EU', pin: '1234', code: '123456',
@@ -58,14 +57,46 @@ describe('optional bounded app diagnostics', () => {
       }, '0.3.0', 'win32')).toEqual({
         event: 'command.completed', version: '0.3.0', platform: 'win32',
         command: command === 'account_activity' ? 'account' : command === 'account_match' ? 'match' : command, outcome: 'failure', duration_ms: 100,
+        error_type: 'Unclassified',
       })
     }
   })
-  it.each(['success', 'failure'])('omits favorite-game launch %s until the relay supports its category', outcome => {
+  it('reports favorite-game launches without the game or account', () => {
     expect(safeTelemetryEvent('command.completed', {
-      command: 'launch_favorite_game', outcome, duration_ms: 149,
+      command: 'launch_favorite_game', outcome: 'success', duration_ms: 149,
       game: 'VALORANT', accountId: 'private-account',
-    }, '0.3.0', 'win32')).toBeNull()
+    }, '0.3.0', 'win32')).toEqual({event: 'command.completed', version: '0.3.0', platform: 'win32', command: 'launch_favorite_game', outcome: 'success', duration_ms: 100})
+  })
+  it('names a failure only by a reviewed type, never by its message', async () => {
+    const {service, send, tick} = create()
+    service.handle({enabled: true})
+    const riot = typedError('Riot Client is not responding. Private#EU', 'RiotClientUnavailable')
+    await expect(service.runCommand('sign_out_riot', () => Promise.reject(riot))).rejects.toBe(riot)
+    tick()
+    const forged = typedError('Private#EU', 'Private#EU C:/Users/Private')
+    await expect(service.runCommand('sign_out_riot', () => Promise.reject(forged))).rejects.toBe(forged)
+    await service.flush()
+    const events = JSON.parse(send.mock.calls[0][1]!.body as string).events
+    expect(events.slice(1).map((event: {error_type?: string}) => event.error_type)).toEqual(['RiotClientUnavailable', 'Unclassified'])
+    expect(JSON.stringify(events)).not.toMatch(/Private|responding/)
+    expect(safeTelemetryEvent('command.completed', {command: 'state', outcome: 'success', error_type: 'VaultLockedError'}, '0.3.0', 'win32')).not.toHaveProperty('error_type')
+  })
+  it('counts each failure type once a minute, so one noisy cause does not hide another', async () => {
+    const {service, send} = create()
+    service.handle({enabled: true})
+    for (const errorType of ['RiotClientUnavailable', 'RiotClientUnavailable', 'CancelledError']) {
+      service.track('command.completed', {command: 'connect_riot_client', outcome: 'failure', error_type: errorType})
+    }
+    await service.flush()
+    expect(JSON.parse(send.mock.calls[0][1]!.body as string).events.slice(1).map((event: {error_type?: string}) => event.error_type))
+      .toEqual(['RiotClientUnavailable', 'CancelledError'])
+  })
+  it.each([
+    ['backend.failed', 'ENOENT', 'ENOENT'], ['backend.failed', 'C:/private', 'UNKNOWN'],
+    ['backend.stopped', 'error', 'error'], ['backend.stopped', 'Traceback', undefined],
+    ['renderer.failed', 'oom', 'oom'], ['renderer.failed', 'private', undefined],
+  ])('reports %s reason %s only from a fixed vocabulary', (name, reason, expected) => {
+    expect(safeTelemetryEvent(name, {reason}, '0.3.0', 'win32')?.reason).toBe(expected)
   })
   it('records icon saves without collecting the account or icon preference', async () => {
     const {service, send} = create()
@@ -81,7 +112,7 @@ describe('optional bounded app diagnostics', () => {
     const events = JSON.parse(send.mock.calls[0][1]!.body as string).events
     expect(events.slice(1)).toEqual([
       {event: 'command.completed', version: '0.3.0', platform: 'win32', command: 'set_account_icon', outcome: 'success', duration_ms: 0},
-      {event: 'command.completed', version: '0.3.0', platform: 'win32', command: 'set_account_icon', outcome: 'failure'},
+      {event: 'command.completed', version: '0.3.0', platform: 'win32', command: 'set_account_icon', outcome: 'failure', error_type: 'Unclassified'},
     ])
     expect(JSON.stringify(events)).not.toMatch(/private-account|private-character|Private#EU|VALORANT|accountIcon/)
   })
@@ -101,8 +132,8 @@ describe('optional bounded app diagnostics', () => {
     await service.flush()
     const events = JSON.parse(send.mock.calls[0][1]!.body as string).events
     expect(events.slice(1)).toEqual([
-      {event: 'command.completed', version: '0.3.0', platform: 'win32', command: 'connect_riot_qr_image', outcome: 'failure', duration_ms: 0},
-      {event: 'command.completed', version: '0.3.0', platform: 'win32', command: 'import_session', outcome: 'failure', duration_ms: 0},
+      {event: 'command.completed', version: '0.3.0', platform: 'win32', command: 'connect_riot_qr_image', outcome: 'failure', duration_ms: 0, error_type: 'Unclassified'},
+      {event: 'command.completed', version: '0.3.0', platform: 'win32', command: 'import_session', outcome: 'failure', duration_ms: 0, error_type: 'Unclassified'},
       {event: 'command.completed', version: '0.3.0', platform: 'win32', command: 'copy_totp', outcome: 'success', duration_ms: 0},
     ])
     expect(JSON.stringify(events)).not.toMatch(/Private|private-token|123456/)

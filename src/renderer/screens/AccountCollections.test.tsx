@@ -45,6 +45,24 @@ describe('account and watched-player collections', () => {
     expect(html).not.toContain('role="tab"')
   })
 
+  it('loops the carousel around the signed-in account and offers both arrows', () => {
+    const carouselState = {...state, activeAccountId: 'account-1'}
+    const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={carouselState}>
+      <OverviewScreen state={carouselState} view="carousel" onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+    </PlayerPrivacyProvider></LayerProvider>)
+    expect(html).toContain('pd-account-carousel__track')
+    // Repeats on either side make the loop; only one copy is exposed to assistive technology.
+    expect(html.match(/role="listitem"/g)).toHaveLength(state.accounts.length)
+    expect(html.match(/pd-account-carousel__slide/g)!.length).toBeGreaterThan(state.accounts.length * 2)
+    const current = html.match(/<div[^>]*aria-current="true"[^>]*>/)?.[0] ?? ''
+    expect(current).toContain('aria-label="Account1#TEST"')
+    expect(current).toContain('data-active="true"')
+    expect(html).toContain('Signed in')
+    expect(html).toContain('aria-label="Previous account"')
+    expect(html).toContain('aria-label="Next account"')
+    expect(html).toContain('Carousel view')
+  })
+
   it('keeps all watched players available without a game picker', () => {
     const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={state}>
       <WatchlistScreen state={state} action={async () => undefined} onSelectPlayer={noop} />

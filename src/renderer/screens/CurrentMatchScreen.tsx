@@ -10,6 +10,7 @@ import {fitsValorantRoster, resolveMatchLayout} from '../matchLayout'
 import {PlayerMatchCards} from '../components/PlayerMatchCards'
 import {TftLiveStandings} from '../components/TftLiveStandings'
 import {ValorantLiveScoreboard} from '../components/ValorantLiveScoreboard'
+import {StreamerModeToggle} from '../components/StreamerModeToggle'
 import {LiveMatchHeader} from '../components/LiveMatchHeader'
 import type {AppState, Game, Player, SessionPhase} from '../types'
 import {AuthenticatedScreen, titleCase} from './shared'
@@ -43,13 +44,16 @@ const phaseDescription: Record<SessionPhase, string> = {
 export interface CurrentMatchScreenProps {
   state: AppState
   onSelectPlayer: (player: Player) => void
+  /** Receives the state after Streamer Mode is switched from the header. */
+  onStateChange?: (state: AppState) => void
 }
 
-export function CurrentMatchScreen({state, onSelectPlayer}: CurrentMatchScreenProps) {
+export function CurrentMatchScreen({state, onSelectPlayer, onStateChange}: CurrentMatchScreenProps) {
   useLocale()
   const match = state.currentMatch
+  const streamerToggle = onStateChange ? <StreamerModeToggle state={state} onStateChange={onStateChange} /> : null
   if (!state.gameDetected) {
-    return <AuthenticatedScreen screen="current-match" title={t("Current match")}>
+    return <AuthenticatedScreen screen="current-match" title={t("Current match")} actions={streamerToggle}>
       <Result className="pd-live-standby" icon={<Radar size={56} aria-hidden className="pd-live-standby__icon" />} title={t("No active session")}
         extra={<Flex gap={20} justify="center" aria-label={t("Join a lobby or start a game in VALORANT, League of Legends, or Teamfight Tactics.")} role="img">
           {PROFILE_GAMES.map(game => <Tooltip key={game} title={game}><img className="pd-riot-game-icon pd-riot-game-icon--standby" src={gameProfileIcon(game)} alt="" /></Tooltip>)}
@@ -83,16 +87,17 @@ export function CurrentMatchScreen({state, onSelectPlayer}: CurrentMatchScreenPr
   // Match the roster's order: your team first, regardless of the provider's order.
   const scoreTeams = [...teams].sort((left, right) => Number(right.players.some(player => player.self)) - Number(left.players.some(player => player.self)))
   const ownTeam = scoreTeams.find(team => team.players.some(player => player.self))
-  const score = hasScore ? <Text className="pmc-match-banner__score" hasTabularNumbers weight="bold">
+  // A plain span: Text would pin the body size inline and override the header's display size.
+  const score = hasScore ? <span className="pmc-match-banner__score">
     <Text type="inherit" className={`pmc-score--${ownTeam ? 'ally' : 'neutral'}`}>{scoreTeams[0].score}</Text>
     <Text type="inherit" color="secondary">{' : '}</Text>
     <Text type="inherit" className={`pmc-score--${ownTeam ? 'enemy' : 'neutral'}`}>{scoreTeams[1].score}</Text>
-  </Text> : null
+  </span> : null
   const pulsing = !match.isStale && (phase === 'matchmaking' || phase === 'readycheck' || isLive)
   if (isLive && playerCount > 0 && (match.game === 'VALORANT' || match.game === 'Teamfight Tactics')) {
     const liveTitle = (map && map !== match.game ? map : mode) || match.game
     return <AuthenticatedScreen screen="current-match" title={liveTitle}
-      heading={<LiveMatchHeader game={match.game} title={liveTitle} mode={mode} elapsed={match.elapsed} players={teams.flatMap(team => team.players)} score={score} stale={match.isStale} />}>
+      heading={<LiveMatchHeader game={match.game} title={liveTitle} mode={mode} elapsed={match.elapsed} players={teams.flatMap(team => team.players)} score={score} stale={match.isStale} actions={streamerToggle} />}>
       {match.game === 'VALORANT'
         ? <ValorantLiveScoreboard key={match.id} match={match} onSelectPlayer={onSelectPlayer} />
         : <TftLiveStandings key={match.id} match={match} onSelectPlayer={onSelectPlayer} />}
@@ -107,6 +112,7 @@ export function CurrentMatchScreen({state, onSelectPlayer}: CurrentMatchScreenPr
       {mode && mode !== title ? <Tag className="pd-live-mode">{mode}</Tag> : null}
     </Flex>}
     actions={<>
+      {streamerToggle}
       {score}
       {match.elapsed && phase !== 'lobby' ? <Tooltip title={t('Elapsed time')}><Typography.Text className="pd-live-stat"><Clock3 size={14} aria-hidden /> {match.elapsed}</Typography.Text></Tooltip> : null}
       {playerCount > 0 ? <Tooltip title={rosterLabel}><Typography.Text className="pd-live-stat" aria-label={rosterLabel}><UsersRound size={14} aria-hidden /> {isParty && match.partyMax ? `${partyCount}/${match.partyMax}` : playerCount}</Typography.Text></Tooltip> : null}

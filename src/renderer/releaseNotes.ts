@@ -2,8 +2,10 @@
  * Update this content as part of preparing a release, before changing its version.
  */
 export const releaseNotes = {
-  summary: "Sign out of Riot from Peaks, choose a game at each sign-in, and play League and TFT on PBE.",
+  summary: "Review VALORANT rounds, see more detail in match history, and manage Riot sign-ins from Peaks.",
   added: [
+    "Review kills and spike plants on a round timeline in supported VALORANT matches.",
+    "See final TFT lineups, with unit artwork for Set 19 on PBE.",
     "Sign out of the Riot account Peaks follows from the sidebar, closing a running game only after you confirm.",
     "Choose what signing in does: launch your favorite game, pick a game each time, or launch none.",
     "Sign in to your three most recent accounts from the Windows taskbar.",
@@ -12,11 +14,14 @@ export const releaseNotes = {
     "Add Hush and the Gauntlet map to the VALORANT catalog.",
   ],
   fixed: [
+    "Wait for Riot Client to finish signing out after a game closes, and confirm before closing a running game.",
     "Show TFT and League matches after a finished VALORANT match, instead of hiding them until Peaks restarts.",
     "Keep the map name and art in Discord activity for maps Riot reports by codename.",
     "Keep waiting when Riot Client delays quitting during a game launch, instead of reporting it as not ready.",
   ],
   changed: [
+    "Browse match history by day, with results, rating changes, and stats for each game.",
+    "Browse saved accounts in a carousel and toggle Streamer Mode during a live match.",
     "Redesign live TFT and VALORANT rosters, the saved account detail and each game’s post-match recap.",
     "Show match outcomes through scores and the recorded rank emblems.",
     "Move the followed Riot account from the header to the sidebar.",

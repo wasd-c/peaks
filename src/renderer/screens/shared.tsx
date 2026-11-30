@@ -9,7 +9,7 @@ import {hasExactValorantRankAsset, rankAsset} from '../assets'
 import type {Account, Game, Player, Rank} from '../types'
 import {usePlayerPrivacy} from '../components/PlayerPrivacy'
 
-export type AuthenticatedView = 'grid' | 'list'
+export type AuthenticatedView = 'grid' | 'list' | 'carousel'
 export type ActionCallback = (command: string, payload?: unknown, propagateError?: boolean) => Promise<void>
 export type InvokeCallback = <T>(command: string, payload?: unknown) => Promise<T>
 

@@ -1,15 +1,17 @@
 import {mkdirSync, readFileSync, renameSync, statSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
+import {ERROR_TYPES, errorTypeOf} from './telemetryErrorTypes'
 
 export const TELEMETRY_ENDPOINT = 'https://metrics.gemstud.io/peaks/v1/events'
 const EVENTS = new Set(['app.started', 'backend.started', 'backend.failed', 'backend.stopped', 'renderer.failed', 'command.completed', 'update.state'])
 // Only operation names are collected, including for account/security actions.
-// Their arguments, results, errors and clipboard contents never enter the event.
-// Favorite-game launches are intentionally omitted until the relay supports
-// their own category; do not send unknown names or label them as another action.
+// Their arguments, results, error messages and clipboard contents never enter
+// the event. The relay must accept a name before a client sends it: an older
+// relay drops the whole batch. Never label an operation as another one.
 const COMMANDS = new Set([
   'state', 'activity', 'refresh', 'search', 'settings',
   'add_account', 'remove_account', 'set_account_icon', 'import_session', 'connect_riot_client', 'connect_riot_qr_image', 'cancel_connection',
+  'sign_out_riot', 'launch_favorite_game',
   'pin', 'lock', 'change_pin', 'reset_application', 'api_key',
   'prepare_totp_setup', 'confirm_totp_setup', 'cancel_totp_setup', 'copy_totp', 'enable_riot_mfa',
   'toggle_follow', 'toggle_watchlist', 'copy_match_image', 'discord_presence',
@@ -19,6 +21,14 @@ const COMMANDS = new Set([
 ])
 const UPDATE_STATES = new Set(['checking', 'available', 'downloading', 'downloaded', 'installing', 'error', 'idle', 'up-to-date'])
 const PLATFORMS = new Set(['win32', 'darwin', 'linux'])
+// Why a process ended, from fixed Electron and Node vocabularies only.
+const STOP_REASONS: Record<string, ReadonlySet<string>> = {
+  // Node spawn error codes: a missing, blocked or quarantined service executable.
+  'backend.failed': new Set(['ENOENT', 'EACCES', 'EPERM', 'EBUSY', 'UNKNOWN']),
+  'backend.stopped': new Set(['quit', 'clean', 'error']),
+  // Electron's RenderProcessGoneDetails.reason.
+  'renderer.failed': new Set(['clean-exit', 'abnormal-exit', 'killed', 'crashed', 'oom', 'launch-failed', 'integrity-failure', 'memory-eviction']),
+}
 const record = (value: unknown): Record<string, unknown> | undefined => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
 
 export interface TelemetryEvent {
@@ -28,6 +38,9 @@ export interface TelemetryEvent {
   command?: string
   outcome?: 'success' | 'failure'
   duration_ms?: number
+  /** A reviewed failure type (an exception class name), only on failures. */
+  error_type?: string
+  reason?: string
   state?: string
 }
 
@@ -45,6 +58,14 @@ export function safeTelemetryEvent(name: unknown, fields: unknown, version: stri
     event.command = command
     event.outcome = input.outcome
     if (typeof input.duration_ms === 'number' && Number.isFinite(input.duration_ms) && input.duration_ms >= 0) event.duration_ms = Math.min(300_000, Math.round(input.duration_ms / 100) * 100)
+    if (input.outcome === 'failure') event.error_type = typeof input.error_type === 'string' && ERROR_TYPES.has(input.error_type) ? input.error_type : 'Unclassified'
+  }
+  const reasons = STOP_REASONS[name]
+  if (reasons) {
+    const reason = typeof input.reason === 'string' && reasons.has(input.reason) ? input.reason : undefined
+    // An unknown spawn code is still a spawn failure; other unknown reasons are withheld.
+    if (reason) event.reason = reason
+    else if (name === 'backend.failed') event.reason = 'UNKNOWN'
   }
   if (name === 'update.state') {
     if (typeof input.state !== 'string' || !UPDATE_STATES.has(input.state)) return null
@@ -94,12 +115,17 @@ export class Telemetry {
     const consentEpoch = this.captureConsentEpoch()
     const startedAt = (this.options.now ?? Date.now)()
     let outcome: 'success' | 'failure' = 'failure'
+    let errorType: string | undefined
     try {
       const result = await action()
       outcome = 'success'
       return result
+    } catch (error) {
+      // Only the reviewed type travels; the error itself is rethrown untouched.
+      errorType = errorTypeOf(error)
+      throw error
     } finally {
-      this.track('command.completed', {command, outcome, duration_ms: (this.options.now ?? Date.now)() - startedAt}, consentEpoch)
+      this.track('command.completed', {command, outcome, error_type: errorType, duration_ms: (this.options.now ?? Date.now)() - startedAt}, consentEpoch)
     }
   }
 
@@ -127,7 +153,7 @@ export class Telemetry {
     if (consentEpoch === null || consentEpoch !== this.epoch) return
     const event = safeTelemetryEvent(name, fields, this.options.version, this.options.platform)
     if (!event) return
-    const key = `${event.event}:${event.command ?? ''}:${event.outcome ?? ''}:${event.state ?? ''}`
+    const key = `${event.event}:${event.command ?? ''}:${event.outcome ?? ''}:${event.error_type ?? ''}:${event.reason ?? ''}:${event.state ?? ''}`
     const now = (this.options.now ?? Date.now)()
     // Polls and repeated failures contribute at most one record per category/minute.
     const previous = this.lastEvent.get(key)
@@ -147,7 +173,7 @@ export class Telemetry {
     try {
       const response = await (this.options.send ?? fetch)(TELEMETRY_ENDPOINT, {
         method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({schema: 1, events: batch}), signal: controller.signal,
+        body: JSON.stringify({schema: 2, events: batch}), signal: controller.signal,
         redirect: 'error', credentials: 'omit',
       })
       // No response data is needed. Failed delivery is deliberately not persisted/replayed.

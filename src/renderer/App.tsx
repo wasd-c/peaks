@@ -25,6 +25,7 @@ import {
   WatchlistScreen,
   type AuthenticatedView,
 } from './screens'
+import {persistAccountView, readAccountView} from './accountView'
 import {
   clearOnboardingCompletion,
   getOnboardingStorage,
@@ -59,6 +60,7 @@ import {accountConnectionError} from './accountConnection'
 import {useAccountConnection} from './useAccountConnection'
 import {approvedProfileAccount, profileAccount} from './accountProfile'
 import {AccountScreen} from './screens/AccountScreen'
+import {runningProfileGame} from './riotProfile'
 import {AccountArrival} from './components/AccountArrival'
 import {WorkspaceHistory} from './components/WorkspaceHistory'
 import {initialWorkspaceNavigation, workspaceNavigation} from './workspaceNavigation'
@@ -165,7 +167,11 @@ function AuthenticatedApp({state, setState}: AuthenticatedAppProps) {
   const [accountArrival, setAccountArrival] = useState(0)
   const seenActiveAccount = useRef<string | null>(null)
   const awaitingActiveAccount = useRef<{id: string; until: number} | null>(null)
-  const [view, setView] = useState<AuthenticatedView>('grid')
+  const [view, setStoredView] = useState<AuthenticatedView>(() => readAccountView())
+  const setView = useCallback((next: AuthenticatedView) => {
+    setStoredView(next)
+    persistAccountView(next)
+  }, [])
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null)
   const [navigation, navigate] = useReducer(workspaceNavigation, initialWorkspaceNavigation)
   const activeRoute = navigation.routes.at(-1)
@@ -324,9 +330,14 @@ function AuthenticatedApp({state, setState}: AuthenticatedAppProps) {
     () => state.accounts.find(account => account.id === connectAccountId) ?? null,
     [connectAccountId, state.accounts],
   )
-  const postMatchReview = postMatchReviews.find(review => state.accounts.some(account => (
+  const queuedReview = postMatchReviews.find(review => state.accounts.some(account => (
     account.id === review.account.id && account.owned !== false
   )))
+  const latestReviewMatch = queuedReview && state.accounts.find(account => account.id === queuedReview.account.id)
+    ?.matches?.find(match => match.id === queuedReview.match.id && match.game === queuedReview.match.game)
+  const postMatchReview = queuedReview && latestReviewMatch && (latestReviewMatch.roundTimeline?.length
+    || (queuedReview.match.enrichmentPending && !latestReviewMatch.enrichmentPending))
+    ? {...queuedReview, match: latestReviewMatch} : queuedReview
   const isShareMatchOpen = Boolean(postMatchReview && sharedReviewKey === postMatchReview.key)
   const canShowPostMatch = !isAddOpen && !connectAccount && !release.pending
 
@@ -493,6 +504,10 @@ function Workspace({
   const editingAccount = state.accounts.find(account => account.id === editingAccountId)
   const signingOutAccount = state.accounts.find(account => account.id === signingOutAccountId)
   const [isSigningOut, setSigningOut] = useState(false)
+  // Set when the backend finds a game open outside a live match (e.g. in its menus).
+  const [mustCloseGame, setMustCloseGame] = useState(false)
+  const closesGame = state.gameDetected || mustCloseGame
+  const closeSignOut = () => { setSigningOutAccountId(null); setMustCloseGame(false) }
   const pendingMfa = useRef(new Map<string, Promise<TotpSetupResult>>())
   const [enablingMfaAccounts, setEnablingMfaAccounts] = useState<ReadonlySet<string>>(new Set())
   const [stoppedReport, setStoppedReport] = useState<string | null>(null)
@@ -516,17 +531,18 @@ function Workspace({
   const lookup = profileLookup?.riotId === profileRiotId ? profileLookup : null
   const riotProfile = selectedPlayer ? mergeRiotProfile(selectedPlayer, state.accounts, state.followed, lookup?.players) : null
 
-  const action = useCallback(async (
+  /** Runs a backend command and applies its state; resolves to that state, if any. */
+  const runAction = useCallback(async (
     command: string,
     payload: unknown = {},
     propagateError = false,
     quiet = false,
-  ) => {
-    const execute = async () => {
+  ): Promise<AppState | undefined> => {
+    const execute = async (): Promise<AppState | undefined> => {
       try {
         if (command === 'lock') {
           await onRequestLock()
-          return
+          return undefined
         }
 
         const next = await invoke<AppState>(command, payload)
@@ -552,6 +568,7 @@ function Workspace({
             uniqueID: command,
           })
         }
+        return next
       } catch (error) {
         if (command === 'change_pin') {
           // A failed vault write may lock the service; mirror that state.
@@ -562,15 +579,13 @@ function Workspace({
         if (propagateError) {
           throw error instanceof Error ? error : new Error(message)
         }
+        return undefined
       }
     }
 
-    if (pausesAutoLock(command)) {
-      await runWithAutoLockPaused(execute)
-      return
-    }
-    await execute()
+    return pausesAutoLock(command) ? runWithAutoLockPaused(execute) : execute()
   }, [onRequestLock, onOpenAccountProfile, redact, runWithAutoLockPaused, setState, showToast])
+  const action = useCallback(async (...args: Parameters<typeof runAction>) => { await runAction(...args) }, [runAction])
 
   // In "ask" mode, Use first shows the game chooser; the pick rides along with the sign-in.
   const launchChoice = useRef(new Map<string, Game>())
@@ -716,6 +731,8 @@ function Workspace({
     <AccountScreen key={currentProfile?.id ?? 'empty'} account={currentProfile}
       isSynchronizing={profileLoading}
       isActive={Boolean(currentProfile && state.activeAccountId === currentProfile.id)}
+      // Signed in and playing: open on that game's profile instead of the Riot overview.
+      initialGame={currentProfile && state.activeAccountId === currentProfile.id ? runningProfileGame(state.riotClient.game) : undefined}
       onRefresh={() => action('refresh', {accountId: currentProfile?.id}, true)}
       onSelectMatch={match => onSelectMatch({match, region: currentProfile ? accountRegionForGame(currentProfile, match.game) : '', accountId: currentProfile?.id})}
       onManage={() => { if (currentProfile) onSelectAccount(currentProfile) }}
@@ -737,7 +754,7 @@ function Workspace({
   ) : page === 'watchlist' ? (
     <WatchlistScreen action={action} onSelectPlayer={onSelectPlayer} state={state} />
   ) : page === 'current' ? (
-    <CurrentMatchScreen onSelectPlayer={onSelectPlayer} state={state} />
+    <CurrentMatchScreen onSelectPlayer={onSelectPlayer} state={state} onStateChange={setState} />
   ) : (
     <SettingsScreen action={action} state={state} />
   )
@@ -767,18 +784,24 @@ function Workspace({
         onClose={() => setEditingAccountId(null)}
         onSave={async preferences => { await action('set_account_icon', {accountId: editingAccount.id, ...preferences}, true) }}
         onDelete={async () => { await action('remove_account', {accountId: editingAccount.id}, true) }} />}
-      <AlertDialog isOpen={Boolean(signingOutAccount)} onOpenChange={isOpen => { if (!isOpen && !isSigningOut) setSigningOutAccountId(null) }}
+      <AlertDialog isOpen={Boolean(signingOutAccount)} onOpenChange={isOpen => { if (!isOpen && !isSigningOut) closeSignOut() }}
         title={t('Sign out of Riot?')}
         description={t('{{name}} will be signed out of Riot Client. Connect it again from Accounts when you want to play.', {name: signingOutAccount ? displayName(signingOutAccount.riotId) : ''})}
-        warning={state.gameDetected ? t('Important: you seem to be in a game. Signing out will close it.') : undefined}
-        cancelLabel={t('Cancel')} actionLabel={state.gameDetected ? t('Close game and sign out') : t('Sign out')}
-        actionVariant={state.gameDetected ? 'destructive' : 'primary'} isActionLoading={isSigningOut}
+        warning={closesGame ? t('Important: you seem to be in a game. Signing out will close it.') : undefined}
+        cancelLabel={t('Cancel')} actionLabel={closesGame ? t('Close game and sign out') : t('Sign out')}
+        actionVariant={closesGame ? 'destructive' : 'primary'} isActionLoading={isSigningOut}
         onAction={async () => {
           if (!signingOutAccount) return
           setSigningOut(true)
-          try { await action('sign_out_riot', {accountId: signingOutAccount.id, closeGame: state.gameDetected}) } finally {
+          let keepOpen = false
+          try {
+            const next = await runAction('sign_out_riot', {accountId: signingOutAccount.id, closeGame: closesGame})
+            // A game is open (even in its menus): ask again, now to close it.
+            keepOpen = next?.confirmationRequired === 'close_game' && !closesGame
+            if (keepOpen) setMustCloseGame(true)
+          } finally {
             setSigningOut(false)
-            setSigningOutAccountId(null)
+            if (!keepOpen) closeSignOut()
           }
         }} />
       <ConnectDialog

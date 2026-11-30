@@ -1,6 +1,9 @@
 import {renderToStaticMarkup} from 'react-dom/server'
 import {expect, it} from 'vitest'
 import {valorantAgentPortraitAsset, valorantRankAsset} from '../assets'
+import spike from '../assets/valorant-timeline/tx_icon_bomb_v2.png'
+import kill from '../assets/valorant-timeline/tx_icon_kill.png'
+import headshot from '../assets/valorant-timeline/tx_kilfeed_headshot.png'
 import type {Match} from '../types'
 import {PostMatchReviewDialog} from './PostMatchReviewDialog'
 
@@ -37,4 +40,37 @@ it('preserves an older account result when no roster arrived, without borrowing 
   expect(html).toContain('+17')
   expect(html).not.toContain('account-rank-emblem')
   expect(html).not.toContain('K/D/A')
+  expect(html).toContain('Round timeline unavailable')
+})
+
+it('renders one outcome per round and one event marker per kill or objective', () => {
+  const html = render({game: 'VALORANT', result: 'Win', mode: 'Competitive', roundTimeline: [
+    {won: true, events: ['plant']},
+    ...Array.from({length: 12}, (_, i) => ({won: i % 2 !== 0, events: []})),
+    {won: true, events: ['headshot', 'kill', 'kill', 'defuse']},
+  ]})
+  expect(html.match(/class="round-timeline__round"/g)).toHaveLength(14)
+  expect(html).toMatch(/data-round="2"[^>]*>[\s\S]*?data-result="loss"/)
+  const last = html.split('data-round="14"')[1].split('</li>')[0]
+  expect([...last.matchAll(/data-event="([^"]+)"/g)].map(match => match[1])).toEqual(['headshot', 'kill', 'kill', 'defuse'])
+  expect(last).toContain('Round 14 · Win · Headshot · Kill · Kill · Spike defused')
+  expect(html).not.toContain('round-timeline__legend')
+  const spikeImages = [...html.matchAll(/data-event="(?:plant|defuse)"[^>]*><img src="([^"]+)"/g)].map(match => match[1])
+  expect(spikeImages).toEqual([spike, spike])
+  expect(last).toContain(kill)
+  expect(last).toContain(headshot)
+})
+
+it.each([
+  ['Competitive', 28, [13, 25, 26, 27, 28]],
+  ['Premier', 26, [13, 25, 26]],
+  ['Unrated', 12, []],
+  ['Unrated', 25, [13, 25]],
+  ['Swiftplay', 9, [5, 9]],
+  ['Spike Rush', 6, [4]],
+  ['Escalation', 13, []],
+] as const)('marks side switches and overtime for %s with %d rounds', (mode, count, expected) => {
+  const html = render({game: 'VALORANT', result: 'Win', mode,
+    roundTimeline: Array.from({length: count}, () => ({won: true, events: []}))})
+  expect([...html.matchAll(/data-switch-before="(\d+)"/g)].map(match => Number(match[1]))).toEqual(expected)
 })

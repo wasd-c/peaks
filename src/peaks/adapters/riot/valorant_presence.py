@@ -207,6 +207,35 @@ def _private_presence(value: object) -> Mapping[str, Any] | None:
     return payload if isinstance(payload, Mapping) else None
 
 
+def _own_presence_candidates(payload: object, subject: str) -> list[Mapping[str, Any]]:
+    rows = payload.get("presences") if isinstance(payload, Mapping) else None
+    if not isinstance(rows, list):
+        return []
+    candidates = [
+        row
+        for row in rows[:512]
+        if isinstance(row, Mapping)
+        and row.get("puuid") == subject
+        and row.get("product") == "valorant"
+    ]
+    candidates.sort(key=lambda row: _integer(row.get("time"), maximum=10**15) or 0, reverse=True)
+    return candidates
+
+
+def own_presence_party_id(payload: object, *, subject: str) -> str | None:
+    """Read a lookup hint from the newest authenticated player's presence."""
+    row = next(iter(_own_presence_candidates(payload, subject)), None)
+    private = _private_presence(row.get("private")) if row is not None else None
+    if private is None or private.get("isValid") is False:
+        return None
+    nested = private.get("partyPresenceData")
+    party = nested if isinstance(nested, Mapping) else private
+    if party.get("isValid") is False:
+        return None
+    value = party.get("partyId")
+    return value if isinstance(value, str) and _IDENTIFIER.fullmatch(value) else None
+
+
 def parse_own_presence(
     payload: object,
     *,
@@ -226,20 +255,9 @@ def parse_own_presence(
     in a new game on the same map merely because it was the last presence.
     """
 
-    rows = payload.get("presences") if isinstance(payload, Mapping) else None
-    if not isinstance(rows, list):
-        return ValorantPresence()
-    candidates = [
-        row
-        for row in rows[:512]
-        if isinstance(row, Mapping)
-        and row.get("puuid") == subject
-        and row.get("product") == "valorant"
-    ]
-    candidates.sort(key=lambda row: _integer(row.get("time"), maximum=10**15) or 0, reverse=True)
     # The newest own presence is authoritative. An older INGAME row must not
     # outlive a newer MENUS or different-map row merely because it parses.
-    for row in candidates[:1]:
+    for row in _own_presence_candidates(payload, subject)[:1]:
         private = _private_presence(row.get("private"))
         if private is None or private.get("isValid") is False:
             continue

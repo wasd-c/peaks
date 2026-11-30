@@ -10,6 +10,7 @@ import platform
 from collections.abc import Callable
 from contextlib import ExitStack, suppress
 from time import sleep
+from typing import Any
 
 from .client import RiotClientError, RiotClientHTTP, RiotClientUnavailable
 from .discovery import RiotLockfile, discover_riot_client
@@ -109,14 +110,20 @@ _GAME_PROCESSES = frozenset({
 })
 
 
-def close_running_games() -> int:
-    """Close running Riot games for an explicitly confirmed sign-out.
+GAME_CLOSE_CONFIRMATION = "Signing out will close your current game. Confirm to sign out anyway."
 
-    Asks each game to exit, then forces any that remain. Returns how many
-    game processes were closed.
-    """
+
+class GameCloseConfirmationRequired(RuntimeError):
+    """Not a failure: signing out would close a running game, so ask first."""
+
+    def __init__(self) -> None:
+        super().__init__(GAME_CLOSE_CONFIRMATION)
+
+
+def _running_game_processes() -> list[Any]:
+    """Running Riot game processes, from the menus to a live match."""
     if platform.system() != "Windows":
-        return 0
+        return []
     import psutil  # type: ignore[import-untyped]
 
     targets = []
@@ -124,6 +131,20 @@ def close_running_games() -> int:
         name = process.info.get("name") if isinstance(process.info, dict) else None
         if isinstance(name, str) and name.casefold() in _GAME_PROCESSES:
             targets.append(process)
+    return targets
+
+
+def close_running_games() -> int:
+    """Close running Riot games for an explicitly confirmed sign-out.
+
+    Asks each game to exit, then forces any that remain. Returns how many
+    game processes were closed.
+    """
+    targets = _running_game_processes()
+    if not targets:
+        return 0
+    import psutil
+
     for process in targets:
         with suppress(psutil.NoSuchProcess, psutil.AccessDenied):
             process.terminate()
@@ -135,6 +156,48 @@ def close_running_games() -> int:
     if remaining:
         raise RuntimeError("Peaks could not close the running game. Close it, then try again.")
     return len(targets)
+
+
+# About 20 seconds for Riot to end the session, e.g. while a game exits.
+_SIGN_OUT_POLLS = 40
+# Riot can ignore a sign-out it receives while it still tracks a game; ask again.
+_SIGN_OUT_RETRY_POLLS = 6
+_UNREACHABLE_POLLS = 4
+_GAMES_RELEASE_POLLS = 20
+_EXTERNAL_SESSIONS = "/product-session/v1/external-sessions"
+_GAME_PRODUCTS = frozenset({"valorant", "league_of_legends", "teamfighttactics"})
+
+
+def _tracks_a_game(client: RiotClientHTTP) -> bool:
+    """Whether Riot Client still holds a game session (it outlives the process briefly)."""
+    try:
+        sessions = client.get_json(_EXTERNAL_SESSIONS)
+    except RiotClientError:
+        return False
+    if not isinstance(sessions, dict):
+        return False
+    return any(
+        isinstance(session, dict) and session.get("productId") in _GAME_PRODUCTS
+        for session in list(sessions.values())[:32]
+    )
+
+
+def _wait_for_games_released(client: RiotClientHTTP) -> None:
+    for attempt in range(_GAMES_RELEASE_POLLS):
+        if not _tracks_a_game(client):
+            return
+        if attempt < _GAMES_RELEASE_POLLS - 1:
+            sleep(0.5)
+
+
+def _request_sign_out(client: RiotClientHTTP) -> None:
+    try:
+        response = client.request("DELETE", _SESSION)
+    except RiotClientUnavailable:
+        # Riot holds the request open while it winds the session down,
+        # e.g. while a game exits. Wait for the sign-out instead.
+        return
+    _require_success(response.status_code, "Riot Client could not sign out. Finish the current game, then try again.")
 
 
 def sign_out_local_riot(expected_puuid: str, *, close_games: bool = False) -> bool:
@@ -158,13 +221,28 @@ def sign_out_local_riot(expected_puuid: str, *, close_games: bool = False) -> bo
             if subject != expected_puuid:
                 raise RuntimeError("Riot Client is signed in to a different account.")
             if close_games:
-                close_running_games()
-            response = client.request("DELETE", _SESSION)
-            _require_success(response.status_code, "Riot Client could not sign out. Finish the current game, then try again.")
-            for attempt in range(10):
-                if _subject(client) is None:
-                    return True
-                if attempt < 9:
+                if close_running_games():
+                    # Riot keeps the game's session a moment after the process
+                    # exits and ignores a sign-out meanwhile.
+                    _wait_for_games_released(client)
+            elif _running_game_processes():
+                # Riot ends a running game itself on sign-out, even in its menus.
+                raise GameCloseConfirmationRequired
+            _request_sign_out(client)
+            unreachable = 0
+            for attempt in range(1, _SIGN_OUT_POLLS + 1):
+                try:
+                    if _subject(client) is None:
+                        return True
+                    unreachable = 0
+                    if attempt % _SIGN_OUT_RETRY_POLLS == 0:
+                        _request_sign_out(client)
+                except RiotClientUnavailable:
+                    # Busy while the session ends; give up once it stays silent.
+                    unreachable += 1
+                    if unreachable >= _UNREACHABLE_POLLS:
+                        raise
+                if attempt < _SIGN_OUT_POLLS:
                     sleep(0.5)
     except RiotClientUnavailable:
         raise RuntimeError("Riot Client is not responding. Try again shortly.") from None

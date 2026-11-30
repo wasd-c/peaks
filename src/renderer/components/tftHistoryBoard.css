@@ -1,0 +1,114 @@
+.tft-history-board {
+  grid-area: board;
+  display: grid;
+  gap: var(--spacing-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.tft-history-board__traits,
+.tft-history-board__units {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--spacing-1-5);
+}
+
+.tft-history-board__trait {
+  --pd-tft-icon-size: var(--spacing-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-0-5);
+  min-height: var(--spacing-6);
+  padding-inline: var(--spacing-1);
+  border: var(--border-width) solid color-mix(in srgb, var(--color-tft-metal-gold-light) 25%, transparent);
+  border-radius: var(--radius-inner);
+  background: color-mix(in srgb, var(--color-tft-metal-gold-light) 9%, var(--color-background-surface));
+  color: var(--color-tft-metal-gold-light);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.tft-history-board__trait-icon {
+  flex: none;
+  width: var(--pd-tft-icon-size);
+  height: var(--pd-tft-icon-size);
+  background-repeat: no-repeat;
+}
+
+.tft-history-board__units { row-gap: var(--spacing-3); }
+
+.tft-history-board__unit {
+  --unit-row-gap: var(--spacing-0-5);
+  display: grid;
+  gap: var(--unit-row-gap);
+  width: var(--tft-history-tile, var(--spacing-11));
+}
+
+.tft-history-board__stars {
+  display: flex;
+  justify-content: center;
+  height: var(--spacing-3);
+  color: var(--color-tft-metal-bronze-light);
+}
+
+.tft-history-board__stars[data-stars="2"] { color: var(--color-tft-metal-silver-light); }
+.tft-history-board__stars:is([data-stars="3"], [data-stars="4"]) { color: var(--color-tft-metal-gold-light); }
+.tft-history-board__stars svg { width: min(var(--spacing-3), 25%); height: 100%; fill: currentColor; stroke-width: 1.25; }
+
+.tft-history-board__portrait {
+  --pd-tft-icon-size: calc(var(--tft-history-tile, var(--spacing-11)) - var(--border-width) * 2);
+  --unit-border: var(--color-border-emphasized);
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border: var(--border-width) solid var(--unit-border);
+  border-radius: var(--radius-inner);
+  background-color: var(--color-background-card);
+  background-repeat: no-repeat;
+  color: var(--color-text-secondary);
+}
+
+.tft-history-board__portrait[data-cost="1"] { --unit-border: var(--color-tft-cost-1); }
+.tft-history-board__portrait[data-cost="2"] { --unit-border: var(--color-tft-cost-2); }
+.tft-history-board__portrait[data-cost="3"] { --unit-border: var(--color-tft-cost-3); }
+.tft-history-board__portrait[data-cost="4"] { --unit-border: var(--color-tft-cost-4); }
+.tft-history-board__portrait[data-cost="5"] { --unit-border: var(--color-tft-cost-5); }
+.tft-history-board__portrait img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+.tft-history-board__items {
+  --pd-tft-icon-size: var(--tft-history-item, calc(var(--spacing-3) + var(--spacing-0-5)));
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: var(--border-width);
+  min-height: var(--pd-tft-icon-size);
+  margin-block-start: calc(-1 * (var(--pd-tft-icon-size) / 2 + var(--unit-row-gap)));
+  pointer-events: none;
+}
+
+.tft-history-board__item {
+  display: grid;
+  place-items: center;
+  width: var(--pd-tft-icon-size);
+  height: var(--pd-tft-icon-size);
+  border-radius: var(--spacing-0-5);
+  background-color: var(--color-background-card);
+  background-repeat: no-repeat;
+  color: var(--color-text-secondary);
+  pointer-events: auto;
+}
+
+.tft-history-board__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: center;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.2;
+}
+
+.tft-history-board--empty { color: var(--color-text-secondary); }

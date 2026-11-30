@@ -30,6 +30,8 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Mock:
     factory.return_value.__enter__ = Mock(return_value=transport)
     factory.return_value.__exit__ = Mock(return_value=False)
     monkeypatch.setattr(qr_session, "RiotClientHTTP", factory)
+    # Never read this machine's real processes; tests opt in to a running game.
+    monkeypatch.setattr(qr_session, "_running_game_processes", Mock(return_value=[]))
     return transport
 
 
@@ -274,10 +276,44 @@ def test_confirmed_sign_out_closes_games_only_after_identity_check(
         qr_session.sign_out_local_riot("selected", close_games=True)
     closer.assert_not_called()
 
-    client.get_json.side_effect = [{"subject": "selected"}, {}]
+    client.get_json.side_effect = [{"subject": "selected"}, {}, {}]
     assert qr_session.sign_out_local_riot("selected", close_games=True) is True
     closer.assert_called_once_with()
     client.request.assert_called_once_with("DELETE", qr_session._SESSION)
+
+
+def _riot_replies(sessions: list[object], subjects: list[object]):
+    """Answer each route from its own queue, in the order Riot would."""
+    queues = {qr_session._EXTERNAL_SESSIONS: list(sessions), qr_session._AUTHORIZATION: list(subjects)}
+
+    def reply(path: str) -> object:
+        value = queues[path].pop(0) if len(queues[path]) > 1 else queues[path][0]
+        if isinstance(value, Exception):
+            raise value
+        return value
+    return reply
+
+
+def test_sign_out_after_closing_a_game_waits_for_riot_to_release_it(
+    client: Mock, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(qr_session, "close_running_games", Mock(return_value=1))
+    game = {"valorant": {"productId": "valorant"}}
+    order: list[str] = []
+    client.request.side_effect = lambda *_args: order.append("sign-out") or SimpleNamespace(status_code=204)
+    replies = _riot_replies([game, game, {}], [{"subject": "selected"}, {}])
+    client.get_json.side_effect = lambda path: order.append(path) or replies(path)
+
+    assert qr_session.sign_out_local_riot("selected", close_games=True) is True
+    # The sign-out is sent only once Riot no longer tracks the closed game.
+    assert order.index("sign-out") > max(i for i, path in enumerate(order) if path == qr_session._EXTERNAL_SESSIONS)
+
+
+def test_sign_out_asks_again_when_riot_ignores_the_first_request(client: Mock) -> None:
+    signed_in = {"subject": "selected"}
+    client.get_json.side_effect = _riot_replies([{}], [signed_in] * 7 + [{}])
+    assert qr_session.sign_out_local_riot("selected") is True
+    assert client.request.call_count == 2
 
 
 def test_unconfirmed_sign_out_never_closes_games(client: Mock, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -286,6 +322,32 @@ def test_unconfirmed_sign_out_never_closes_games(client: Mock, monkeypatch: pyte
     client.get_json.side_effect = [{"subject": "selected"}, {}]
     assert qr_session.sign_out_local_riot("selected") is True
     closer.assert_not_called()
+
+
+def test_sign_out_asks_to_close_a_game_open_outside_a_match(client: Mock) -> None:
+    qr_session._running_game_processes.return_value = [object()]
+    client.get_json.side_effect = None
+    client.get_json.return_value = {"subject": "selected"}
+    with pytest.raises(qr_session.GameCloseConfirmationRequired, match="Confirm to sign out anyway"):
+        qr_session.sign_out_local_riot("selected")
+    client.request.assert_not_called()
+
+
+def test_sign_out_waits_while_riot_holds_the_request_open(client: Mock) -> None:
+    client.request.side_effect = RiotClientUnavailable("held open")
+    client.get_json.side_effect = [
+        {"subject": "selected"}, RiotClientUnavailable("busy"), {"subject": "selected"}, {},
+    ]
+    assert qr_session.sign_out_local_riot("selected", close_games=True) is True
+    client.request.assert_called_once_with("DELETE", qr_session._SESSION)
+
+
+def test_sign_out_reports_riot_that_stays_unreachable(client: Mock) -> None:
+    client.request.side_effect = RiotClientUnavailable("held open")
+    client.get_json.side_effect = [{"subject": "selected"}, *[RiotClientUnavailable("gone")] * 4]
+    with pytest.raises(RuntimeError, match="not responding"):
+        qr_session.sign_out_local_riot("selected")
+    assert client.get_json.call_count == 5
 
 
 class _FakeProcess:

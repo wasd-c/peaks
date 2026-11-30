@@ -1,4 +1,4 @@
-import type {Account, AccountIconSelection, AppState, Game, MatchPlayer, MatchTeam, Player, PlayerStats, TotpSetupProposal, TotpSetupResult} from './types'
+import type {Account, AccountIconSelection, AppState, Game, Match, MatchPlayer, MatchTeam, Player, PlayerStats, TotpSetupProposal, TotpSetupResult, ValorantRoundEvent} from './types'
 import {samePlayerIdentity} from './playerProfiles'
 
 export const RESET_APPLICATION_CONFIRMATION = 'clear-encrypted-data'
@@ -389,7 +389,15 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
   if (command === 'activity' && webPostMatchPreview && !webState.locked && webState.currentMatch.id) {
     const fixture = accounts[0].matches?.find(match => match.game === webState.currentMatch.game)
     if (!fixture) return clone(webState) as T
-    const completed = {...fixture, id: webState.currentMatch.id, playedAt: 'just now'}
+    const completed: Match = {...fixture, id: webState.currentMatch.id, playedAt: 'just now'}
+    if (fixture.game === 'VALORANT') {
+      const lost = new Set([2, 5, 6, 9, 12, 15, 17, 19])
+      const actions: ValorantRoundEvent[][] = [
+        ['headshot'], [], ['kill', 'headshot'], ['plant', 'kill'], ['kill'], [], ['headshot'], ['kill', 'kill'], [], ['headshot', 'kill'],
+        ['plant', 'kill'], ['kill'], ['headshot'], ['headshot', 'kill', 'kill', 'defuse'], ['kill'], ['headshot'], ['kill'], ['kill', 'headshot'], [], ['kill'], ['headshot', 'kill'],
+      ]
+      completed.roundTimeline = actions.map((events, index) => ({won: !lost.has(index + 1), events}))
+    }
     webState = {
       ...webState,
       accounts: webState.accounts.map(account => account.id === accounts[0].id
@@ -551,7 +559,7 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
     return {...clone(webState), openedAccountId: String(payload.accountId)} as T
   }
   if (command === 'sign_out_riot') {
-    if (webState.gameDetected && payload.closeGame !== true) throw new Error('Signing out will close your current game. Confirm to sign out anyway.')
+    if (webState.gameDetected && payload.closeGame !== true) return {...clone(webState), confirmationRequired: 'close_game'} as T
     webState = {...webState, activeAccountId: null, gameDetected: false}
     return {...clone(webState), operationNotice: 'Signed out of Riot Client'} as T
   }

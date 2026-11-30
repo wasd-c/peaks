@@ -986,6 +986,481 @@
         66
       ],
       "color": "#bd9218"
+    },
+    {
+      "path": "tft-units/DA_Ahri19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/ahri/ui/t_19_ahri_teamplanner_portrait.png",
+      "sha256": "d0111ac287880c4b2b07eeb894a46ff7241bc30f218d48065cffd0a0ee4c8ba0"
+    },
+    {
+      "path": "tft-units/DA_AkaliKDA19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/akali_truedamage/ui/t_set19_akali_portrait_128x128.png",
+      "sha256": "b07143dbdeaf02b4b71f1189ec04dcbc243b9a781149203b23a9f0607869da64"
+    },
+    {
+      "path": "tft-units/DA_Akali_TrueDamage19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/akali_truedamage/ui/t_set19_akali_portrait_128x128.png",
+      "sha256": "5d6d474e2308d72068b7a88fceb73d508dd8ee1557dd7ec4fc80d6e606b8a9a9"
+    },
+    {
+      "path": "tft-units/DA_Alistar19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/alistar/ui/t_19_alistar_teamplanner_portrait.png",
+      "sha256": "25a0a5bd797e17369016621e5ecf280083770d2ffb426303d65cb28ae9d243f0"
+    },
+    {
+      "path": "tft-units/DA_Alune19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/alune/ui/t_19_alune_teamplanner_portrait.png",
+      "sha256": "f135966cf3fe9592ae77dca54ef4de720320a9aeed2dc023aab2874d4dc05c69"
+    },
+    {
+      "path": "tft-units/DA_Amumu19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/amumu/ui/t_19_amumu_teamplanner_portrait.png",
+      "sha256": "9f940b81e23f6349591259da4e2a611aaefbb7edfbe346e1ed9848e6203365ad"
+    },
+    {
+      "path": "tft-units/DA_Annie19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/annie/ui/t_19_annie_teamplanner_portrait.png",
+      "sha256": "4fcf71434c2d8635bf04076511caa6bd12f3e9858cd7961f9374348b12f28139"
+    },
+    {
+      "path": "tft-units/DA_Aphelios19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/aphelios/ui/t_19_aphelios_teamplanner_portrait.png",
+      "sha256": "7b7944f80524f18b8e431f9622d2962c136e778b8b6c9d7165d15a25eace2740"
+    },
+    {
+      "path": "tft-units/DA_Ashe19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/ashe/ui/t_19_ashe_teamplanner_portrait.png",
+      "sha256": "b2bde88e85d51a5177c90655d2db26f49c9c86e43646eff233b51da04cfb099e"
+    },
+    {
+      "path": "tft-units/DA_Aurora19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/aurora/ui/t_19_aurora_teamplanner_portrait.png",
+      "sha256": "4be19199af2f18124861e7286f0db5c877cf07381dc1dd02d7796f9fce521d94"
+    },
+    {
+      "path": "tft-units/DA_Bard19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/bard/ui/t_19_bard_teamplanner_portrait.png",
+      "sha256": "ab2e9cd1ce3169b397e5dd0fcdd247a42b3947c5f9858c37aff378007ebd009b"
+    },
+    {
+      "path": "tft-units/DA_BaronNashor19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/baronnashor/baronnashor/textures/t_baronnashor19_faceicon.png",
+      "sha256": "b6f02a1d1314aca8028780db28fd6115f84c4230c9c9f47251e76390c1e325fd"
+    },
+    {
+      "path": "tft-units/DA_Braum19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/braum/ui/t_19_braum_teamplanner_portrait.png",
+      "sha256": "33789e2a4ca0692df56c0c706c321ef07d0dce4595f2091fb0cbad076fcbd064"
+    },
+    {
+      "path": "tft-units/DA_Briar19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/briar/ui/t_19_briar_teamplanner_portrait.png",
+      "sha256": "2382509f7a274e8d170e75dd1ef6e108ff993412fa9c17f7a4cedb2b0ebfe2d3"
+    },
+    {
+      "path": "tft-units/DA_Camille19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/camille_/ui/t_19_camille_teamplanner_portrait.png",
+      "sha256": "085031bc219c1981ec848700c1bd45557e8143273044df095b6864f761e38ff2"
+    },
+    {
+      "path": "tft-units/DA_Draven19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/draven/ui/t_19_draven_teamplanner_portrait.png",
+      "sha256": "ac02dcaa96312ae3ff2da08775eeaad7247dde9e9da7fe84a1d331d6f8d2a473"
+    },
+    {
+      "path": "tft-units/DA_DrMundo19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/drmundo/ui/t_19_drmundo_teamplanner_portrait.png",
+      "sha256": "e5c430e6c80cf13effb66b66aa877d1733f6faac2b1163276587d0cc8dc3a0c8"
+    },
+    {
+      "path": "tft-units/DA_Ekko19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/ekko/ui/t_19_ekko_teamplanner_portrait.png",
+      "sha256": "0da4cf9215a932a42b644af4621afcfdf7f345e78a3f861a256637672a1490ec"
+    },
+    {
+      "path": "tft-units/DA_Elise19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/elise/ui/t_19_elise_teamplanner_portrait.png",
+      "sha256": "b4ef6e29dbf706b8683beb5f3650d409ea2f6be0351800a9e8808af3f9717706"
+    },
+    {
+      "path": "tft-units/DA_Evelynn19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/evelynn/ui/t_19_evelynn_teamplanner_portrait.png",
+      "sha256": "17f7756204ae9986214ff781cea185d0cf5732eefb778caea469497cee879dd7"
+    },
+    {
+      "path": "tft-units/DA_Ezreal19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/ezreal/ui/t_19_ezreal_teamplanner_portrait.png",
+      "sha256": "0f7b03bf3640ceb81604941bc93207b570beadb685c94a33eca698dc8fc5a735"
+    },
+    {
+      "path": "tft-units/DA_Galio19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/galio/ui/t_19_galio_teamplanner_portrait.png",
+      "sha256": "bd4c4b8d1418111f3e0040b88cf98033d28c7cf946d6a9b55cbe99d3ae6d0766"
+    },
+    {
+      "path": "tft-units/DA_Garen19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/garen/ui/t_19_garen_teamplanner_portrait.png",
+      "sha256": "b0c10ab98a19ccbdd6a196889247293eec5be7f5c0cba40fdd06f4c17dc80765"
+    },
+    {
+      "path": "tft-units/DA_Gnar19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/gnar/ui/t_19_gnar_teamplanner_portrait.png",
+      "sha256": "4e8c71217a7f82e0f154a808188407b80f6e4573b9875868b30f77aaa5241427"
+    },
+    {
+      "path": "tft-units/DA_Gragas19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/gragas/ui/t_19_gragas_teamplanner_portrait.png",
+      "sha256": "f0a99720b7071a6375c01b8f7c73490110206d89d2028128b1eccd69875769c1"
+    },
+    {
+      "path": "tft-units/DA_Graves19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/graves/ui/t_19_graves_teamplanner_portrait.png",
+      "sha256": "c127c905552561d12b73e050c183758289d5d0e148fc223fa38c4cda59e90108"
+    },
+    {
+      "path": "tft-units/DA_Gwen19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/gwen/ui/t_19_gwen_teamplanner_portrait.png",
+      "sha256": "38d531a68e5038c989f929d3ac5955034fe65fa9c3a06deab645998d79fc1649"
+    },
+    {
+      "path": "tft-units/DA_Illaoi19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/illaoi/ui/t_19_illaoi_teamplanner_portrait.png",
+      "sha256": "51a8086aefbc7e685d130f99767c24146cc6bb55ca1d6dcb120a3a07c82d7661"
+    },
+    {
+      "path": "tft-units/DA_Janna19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/janna/ui/t_19_janna_teamplanner_portrait.png",
+      "sha256": "ce6ac468a8db448d7b48c83b16412040ad3ea657332d898980f5e96cfa8c9810"
+    },
+    {
+      "path": "tft-units/DA_Jax19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/jax/ui/t_19_jax_teamplanner_portrait.png",
+      "sha256": "db894550016726a77d31ef9baa8459c749369321411d4e7e54f78cf5327d1791"
+    },
+    {
+      "path": "tft-units/DA_Jhin19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/jhin/ui/t_19_jhin_teamplanner_portrait.png",
+      "sha256": "179c1204b6ae4534e28c7bbffe01449c3f55a7add602366721b30a2aeac42b37"
+    },
+    {
+      "path": "tft-units/DA_Jinx19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/jinx/ui/t_19_jinx_teamplanner_portrait.png",
+      "sha256": "403c18f3062febb1c7c2e9c48a6c553d7d4db4a8f6e99ea99706340d2eeac592"
+    },
+    {
+      "path": "tft-units/DA_Kaisa19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/kaisa/ui/t_19_kaisa_teamplanner_portrait.png",
+      "sha256": "ffcea327f139f00ad3676faa969a051dc73cad5ee2f8b8c445120955c59b64d0"
+    },
+    {
+      "path": "tft-units/DA_Karthus19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/karthus/ui/t_19_karthus_teamplanner_portrait.png",
+      "sha256": "6eced0e6996a39fc909aed65f0c6040ba67a16f5b397251fb817448548f3049d"
+    },
+    {
+      "path": "tft-units/DA_Katarina19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/katarina/ui/t_19_katarina_teamplanner_portrait.png",
+      "sha256": "67926c82f155ae8bd75d1811546a2d59aeb7b1db24ebf0d57bf646f7e946e00f"
+    },
+    {
+      "path": "tft-units/DA_Kayle19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/kayle/ui/t_19_kayle_teamplanner_portrait.png",
+      "sha256": "53704bb646f94a3a639fc36da9660617c3058d10f90ca4f07f3c610d7ec814a8"
+    },
+    {
+      "path": "tft-units/DA_Kayn19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/kayn/ui/t_19_kayn_teamplanner_portrait.png",
+      "sha256": "b710396f7739a67521dce2a1972f444a34ed81cb2f5ac8584d77d5718a9ed446"
+    },
+    {
+      "path": "tft-units/DA_Kennen19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/kennen/ui/t_19_kennen_teamplanner_portrait.png",
+      "sha256": "bbbd059abfcee4b9f831cf7c68f5a25822203cb306b27c18916abdfd38bed1c2"
+    },
+    {
+      "path": "tft-units/DA_Kobuko19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/kobuko/ui/t_19_kobuko_teamplanner_portrait.png",
+      "sha256": "800fb8567562a98534c68d5b49c7a60e131b2581af1e6f840bbfe35271f62313"
+    },
+    {
+      "path": "tft-units/DA_KSante19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/ksante/ui/t_19_ksante_teamplanner_portrait.png",
+      "sha256": "6a9f93807791dbf2d30275a26b281fa7ee267b773dea44755989ee3377f4febd"
+    },
+    {
+      "path": "tft-units/DA_LeeSin19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/leesin/ui/t_19_leesin_teamplanner_portrait.png",
+      "sha256": "b82eef25340fcea4f2d9add18b29ecf452d952b69e5ce8a01989739b5c481cce"
+    },
+    {
+      "path": "tft-units/DA_Leona19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/leona/ui/t_19_leona_teamplanner_portrait.png",
+      "sha256": "49c00f65a5148344d8cd956949e68a9385ed5e4c32a1f059e755b01b1b3e7b54"
+    },
+    {
+      "path": "tft-units/DA_Lillia19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/lillia/ui/t_19_lillia_teamplanner_portrait.png",
+      "sha256": "c745fe1fa02910471261f92300ff3422043787a8df9bf834047ebde59d7c9943"
+    },
+    {
+      "path": "tft-units/DA_Locke19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/locke/ui/t_19_locke_teamplanner_portrait.png",
+      "sha256": "b7f4827e6a4ba588044fe753801e2db449e7d6515806fb6760f3c89750acef61"
+    },
+    {
+      "path": "tft-units/DA_Lucian19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/lucian/ui/t_19_lucian_teamplanner_portrait.png",
+      "sha256": "c3828545e18802d407974bb6799c88c98c5bee60797c5539e382e16a50351219"
+    },
+    {
+      "path": "tft-units/DA_Lulu19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/lulu/ui/t_19_lulu_teamplanner_portrait.png",
+      "sha256": "ed4017b4517a76bc81dd9b0f0c681bb2b84a774137fb2b0edc9ea51d5c6698a9"
+    },
+    {
+      "path": "tft-units/DA_Lux19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/lux/ui/t_19_lux_teamplanner_portrait.png",
+      "sha256": "2617ceaca15a4bda97036066f2b3dbbf3fcd1b1f1e459be6c3337f9d76bd0bc0"
+    },
+    {
+      "path": "tft-units/DA_Malzahar19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/malzahar/ui/t_19_malzahar_teamplanner_portrait.png",
+      "sha256": "5378c5a415e3cb65e5257480d696a02bb7625234b4e9f4bf03a9776717a9472f"
+    },
+    {
+      "path": "tft-units/DA_Mel19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/mel/ui/t_19_mel_teamplanner_portrait.png",
+      "sha256": "cd48e44dbb5cb12dcb96bbcd1638eec667189d4fc8617c1a809aa46d316c9313"
+    },
+    {
+      "path": "tft-units/DA_MissFortune19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/missfortune/ui/t_19_missfortune_teamplanner_portrait.png",
+      "sha256": "61ddc4067f15e715566fb31a9b535fac9946dc1224fff323400ae07c17e16ada"
+    },
+    {
+      "path": "tft-units/DA_Mordekaiser19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/mordekaiser/ui/t_19_mordekaiser_teamplanner_portrait.png",
+      "sha256": "514ee9ba2ce03e8a57e91a0a0f273c624ffec5ee20efb2ce3cf0b0b49e5c6d59"
+    },
+    {
+      "path": "tft-units/DA_Nasus19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/nasus/ui/t_19_nasus_teamplanner_portrait.png",
+      "sha256": "769b51ee359259ada7c3a8afa70292e7823984d9abc0215f42d2750da300d527"
+    },
+    {
+      "path": "tft-units/DA_Neeko19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/neeko/ui/t_19_neeko_teamplanner_portrait.png",
+      "sha256": "e158a160374cb797f0a62d43b9eeeeb0632c301d1e267eae2cef4fcc69ee1b6a"
+    },
+    {
+      "path": "tft-units/DA_Nidalee19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/nidalee/ui/t_19_nidalee_teamplanner_portrait.png",
+      "sha256": "cc74b19b77c206bc20ebd14fd9e6c44fb1db39916563cef1b42a13c36edea129"
+    },
+    {
+      "path": "tft-units/DA_Nunu19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/nunu/ui/t_19_nunu_teamplanner_portrait.png",
+      "sha256": "07f40f35827f226decd735f951fd31c32ddd11ba6d0b1a52c028fa2dbdade0aa"
+    },
+    {
+      "path": "tft-units/DA_Olaf19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/olaf/ui/t_19_olaf_teamplanner_portrait.png",
+      "sha256": "a32a0741fce67a7a9bcd21f9611aa90743ca76bcb98dbdfdc54a9f00f7304c71"
+    },
+    {
+      "path": "tft-units/DA_Pyke19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/pyke/ui/t_19_pyke_teamplanner_portrait.png",
+      "sha256": "134b518f9fc302d8d9c5744684eeb066a1970da35dd166f67f9bd8b06f36fbcd"
+    },
+    {
+      "path": "tft-units/DA_Qiyana19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/qiyana/ui/t_19_qiyana_teamplanner_portrait.png",
+      "sha256": "cb2c67af91543fea593c6768ed56da4d74110393f4d930a473976e6a524d3c9c"
+    },
+    {
+      "path": "tft-units/DA_Rakan19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/rakan/ui/t_19_rakan_teamplanner_portrait.png",
+      "sha256": "954620e1b096dfe32e704d6c3eb14eceac4ef1c99d799c587388990989a530f0"
+    },
+    {
+      "path": "tft-units/DA_Rell19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/rell/ui/t_19_rell_teamplanner_portrait.png",
+      "sha256": "c8869866b4190dac55e4d006285b577685a8b61041df8d5b375b0a7dc8f58a11"
+    },
+    {
+      "path": "tft-units/DA_RenataGlasc19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/renataglasc/ui/adjusted/t_set19_renata_portrait_adj_128x128.png",
+      "sha256": "7004ce4865d06a382148e00501ec42167909be3a97a67d084324d543d600a045"
+    },
+    {
+      "path": "tft-units/DA_Renekton19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/renekton/ui/t_19_renekton_teamplanner_portrait.png",
+      "sha256": "892808cefd3a3c179fe99190eaa6217c4f2e020ee8291fe1c5811be88433ff4d"
+    },
+    {
+      "path": "tft-units/DA_Samira19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/samira/ui/adjusted/t_set19_samira_portrait_adj_128x128.png",
+      "sha256": "bd0032937a241971a7596caed8c35abac427dd08a37034258ec92e919a218ae9"
+    },
+    {
+      "path": "tft-units/DA_Senna19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/senna/ui/t_19_senna_teamplanner_portrait.png",
+      "sha256": "9f9f84b555bb138e33e760c1cec11e383c2d16e6f63780e46457ecd2d8435f4b"
+    },
+    {
+      "path": "tft-units/DA_SeraphineIndie19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/seraphine/ui/t_set19_seraphinef1_portrait_128x128.png",
+      "sha256": "2cd340be150e50488bfdbc54d783ebc2eb1002c34a9b9d3cd925457056a6c5d1"
+    },
+    {
+      "path": "tft-units/DA_Sett19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/sett/ui/t_set19_sett_teamplanner_256x256.png",
+      "sha256": "1c0fd116046d26e3e1cc0c75e8502fb76f1c41a3c9988f1b8eeddf55e02c014f"
+    },
+    {
+      "path": "tft-units/DA_Shyvana19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/shyvana/ui/t_19_shyvana_teamplanner_portrait.png",
+      "sha256": "c56c634dfdc3c905d6b3902982b8a066c389b534094817713cbd541926e000df"
+    },
+    {
+      "path": "tft-units/DA_Smeech19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/smeech/ui/t_19_smeech_teamplanner_portrait.png",
+      "sha256": "80b125a6d38f3ed19e82c1ae92415f52fa60091ac939f9805e0addcbbf54fe1d"
+    },
+    {
+      "path": "tft-units/DA_Sona19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/sona/ui/t_sona19_base_teamplannerportait.png",
+      "sha256": "8e365bf112f40da43cdf6b332b8f230dc2cd2923dffdb65010194fc0696833d4"
+    },
+    {
+      "path": "tft-units/DA_Swain19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/swain/ui/t_19_swain_teamplanner_portrait.png",
+      "sha256": "eed00b07026195b78c45b2558d7116485e690b5f9142d686e2ad1df6019abb15"
+    },
+    {
+      "path": "tft-units/DA_Syndra19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/syndra/ui/t_19_syndra_teamplanner_portrait.png",
+      "sha256": "591de99df6c243460f52ad70cef90a0ecb57a2e7be11883f02cca0613fc637fd"
+    },
+    {
+      "path": "tft-units/DA_Taliyah19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/taliyah/ui/t_19_taliyah_teamplanner_portrait.png",
+      "sha256": "9e6cdb527707c6670f7da4205f5797d75b8e75e6c12e0e64daef3046020f9a0d"
+    },
+    {
+      "path": "tft-units/DA_Taric19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/taric/ui/t_19_taric_teamplanner_portrait.png",
+      "sha256": "ef16d41843712c9a9b0c2e591724bd768fa1105ddb9e96923d7869881e8a4b56"
+    },
+    {
+      "path": "tft-units/DA_Teemo19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/teemo/ui/t_19_teemo_teamplanner_portrait.png",
+      "sha256": "91802a9e49b31717f5249dad8eacf897bbeca1d12291acb4d48f5f7fc1fb53ac"
+    },
+    {
+      "path": "tft-units/DA_Thresh19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/thresh/ui/t_19_thresh_teamplanner_portrait.png",
+      "sha256": "29eea4415eb3cf0d809e0a6ea7d8501c410d31581bc9dcc1bbb016e7a9e493cd"
+    },
+    {
+      "path": "tft-units/DA_Tibbers19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/tibbers/ui/t_19_tibbers_teamplanner_portrait.png",
+      "sha256": "45a85532c1e0c5f2f3a185932d0b87de71894da3a90f2957af22bc2716e924d3"
+    },
+    {
+      "path": "tft-units/DA_Tristana19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/tristana/ui/t_19_tristana_teamplanner_portrait.png",
+      "sha256": "80fb941d0525ce3a103bc3360262356818b01f76b92ac6700bd7e5470daa3b33"
+    },
+    {
+      "path": "tft-units/DA_TwistedFate19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/twisted_fate/ui/t_19_twistedfate_teamplanner_portrait.png",
+      "sha256": "84bf582f4a9640fe6d39419b3c55900e4aad013bf57af6960bb5fd2d8f2044a6"
+    },
+    {
+      "path": "tft-units/DA_Varus19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/varus/ui/t_19_varus_teamplanner_portrait.png",
+      "sha256": "3f9b90bab955befb06aa47d607a6fbb1529769c8769384c84834f20a23fa81b4"
+    },
+    {
+      "path": "tft-units/DA_Vayne19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/vayne/ui/t_set19_vayne_portrait_128x128.png",
+      "sha256": "0a9910bc3c342fdecb928fc3489653e5a53959626ccc3e2df305a2432610d6a2"
+    },
+    {
+      "path": "tft-units/DA_Vi19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/vi/ui/t_19_vi_teamplanner_portrait.png",
+      "sha256": "0da20d007e9a68e47437a5847abc45d59580e5954ea2a9b67b5b27c40dfbfa67"
+    },
+    {
+      "path": "tft-units/DA_Viego19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/viego/ui/t_19_viego_teamplanner_portrait.png",
+      "sha256": "46fda1e6097b6dfe79fe41b88f16a17d30ca6eae5bdfff43bb9aec3f2bdd132f"
+    },
+    {
+      "path": "tft-units/DA_Vladimir19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/vladimir/ui/t_19_vladimir_teamplanner_portrait.png",
+      "sha256": "0b19fc8f4dcc1cd79e3d62d95a31ec1c26248e3beb086d662f5c15e35cf8b2ff"
+    },
+    {
+      "path": "tft-units/DA_Wukong19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/wukong/ui/t_19_wukong_teamplanner_portrait.png",
+      "sha256": "7f3fbabf563726a866f6df6cb3c45c6f65a15c21a849260a2b28a24f73815b4a"
+    },
+    {
+      "path": "tft-units/DA_Xayah19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/xayah/ui/t_19_xayah_teamplanner_portrait.png",
+      "sha256": "d34522567fbf6d8670a397ed4d705c14b2fb13fb5c0d7656e0e263d5c6d0684d"
+    },
+    {
+      "path": "tft-units/DA_Yasuo19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/yasuo/ui/t_19_yasuo_teamplanner_portrait.png",
+      "sha256": "3307d30f5659dd9bf901e2976288cd2aaadda6754abcf03bf18a5080c026f998"
+    },
+    {
+      "path": "tft-units/DA_Yone19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/yone/ui/t_19_yone_teamplanner_portrait.png",
+      "sha256": "2cf1bab62d261232b591b66d4d444fb775031fd13730d66e58268d095774fb9f"
+    },
+    {
+      "path": "tft-units/DA_Yorick19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/yorick/ui/t_19_yorick_teamplanner_portrait.png",
+      "sha256": "4d7448806e0b31364b498b6cbe36433d2728971ac4bea32a6d2f152b89acff1c"
+    },
+    {
+      "path": "tft-units/DA_Yunara19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/yunara/ui/t_19_yunara_teamplanner_portrait.png",
+      "sha256": "b9416c4bd84ecb0ad2e2cad2f95674a5b813523f4cc47ed1510f276233fd2ab3"
+    },
+    {
+      "path": "tft-units/DA_Yuumi19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/yuumi/ui/t_19_yuumi_teamplanner_portrait.png",
+      "sha256": "893c6273eb2aa4c17bbcc2b32f6fba12143d604fbfa57de2ed8036243fc5f061"
+    },
+    {
+      "path": "tft-units/DA_Zac19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/zac/ui/t_19_zac_teamplanner_portrait.png",
+      "sha256": "52b7faa542a79c6ac48b0204766377413dea74cf07daa98aa92f51ffc16b354e"
+    },
+    {
+      "path": "tft-units/DA_Zeri19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/zeri/ui/t_19_zeri_teamplanner_portrait.png",
+      "sha256": "10316d57bb11702b6641ed3660016088704b2e4df87aa9d0ec424c61e49f0164"
+    },
+    {
+      "path": "tft-units/DA_Ziggs19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/ziggs/ui/t_19_ziggs_teamplanner_portrait.png",
+      "sha256": "c9a7489e846f7d1a5553f950f54bc94a4eb328a76f7b3155122c4ca08010f5c8"
+    },
+    {
+      "path": "tft-units/DA_Zoe19.png",
+      "source": "https://explore.communitydragon.org/tft/pbe/tft/plugins/gamefeatures/set_19/content/champions/zoe/ui/t_19_zoe_teamplanner_portrait.png",
+      "sha256": "bc1d855b36b46b3068fa9ba31de32dee76ed245d08b59af1fa14bccda3c6a5db"
     }
-  ]
+  ],
+  "pbeSet19": {
+    "lookup": "https://data.metatft.com/lookups/TFTSet19_latest_en_us.json",
+    "release": "rls-19.1.0.6045507.Set19.Shipping.pbe",
+    "generated": "2026-11-28T00:37:04.046Z"
+  }
 }

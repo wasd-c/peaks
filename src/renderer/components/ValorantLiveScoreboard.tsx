@@ -55,7 +55,7 @@ function PlayerBreakdown({row, stats, source}: {row: LiveRosterRow; stats: StatR
   </VStack>
 }
 
-function PlayerRow({row, source}: {row: LiveRosterRow; source: StatSource}) {
+function PlayerRow({row, source, showStats}: {row: LiveRosterRow; source: StatSource; showStats: boolean}) {
   const {player, name, onSelect, party, rowProps, reorderHandle} = row
   const [expanded, setExpanded] = useState(false)
   const detailsId = useId()
@@ -88,14 +88,16 @@ function PlayerRow({row, source}: {row: LiveRosterRow; source: StatSource}) {
         ? <button type="button" className="vls-identity" aria-label={name} title={name} onClick={onSelect}>{identity}</button>
         : <span className="vls-identity" title={name}>{identity}</span>}</th>
       <td className="vls-rank-cell"><AccountRankEmblem game="VALORANT" rank={rank} tierId={hasCurrentRank ? player.currentRankTier : player.rankTier} /></td>
-      <td className="vls-kda-cell"><span className="vls-kda">{kda.map((stat, index) => <span key={kdaFields[index]}>{index > 0 && <i> / </i>}{cellValue(stat)}</span>)}</span></td>
-      {metrics.map(metric => <td key={metric.label} className="vls-metric" data-metric={metric.label}>{cellValue(value(metric.label))}</td>)}
+      {showStats ? <>
+        <td className="vls-kda-cell"><span className="vls-kda">{kda.map((stat, index) => <span key={kdaFields[index]}>{index > 0 && <i> / </i>}{cellValue(stat)}</span>)}</span></td>
+        {metrics.map(metric => <td key={metric.label} className="vls-metric" data-metric={metric.label}>{cellValue(value(metric.label))}</td>)}
+      </> : null}
       <td className="vls-controls"><HStack justify="end" align="center">
         {reorderHandle}
         <IconButton icon={<Icon icon={ChevronDown} size="sm" />} label={t('{{name}} statistics', {name})} aria-expanded={expanded} aria-controls={expanded ? detailsId : undefined} size="sm" variant="ghost" onClick={() => setExpanded(!expanded)} />
       </HStack></td>
     </tr>
-    {expanded && <tr className="vls-detail-row"><td colSpan={7} id={detailsId}><PlayerBreakdown row={row} stats={stats} source={source} /></td></tr>}
+    {expanded && <tr className="vls-detail-row"><td colSpan={showStats ? 7 : 3} id={detailsId}><PlayerBreakdown row={row} stats={stats} source={source} /></td></tr>}
   </>
 }
 
@@ -105,15 +107,19 @@ export function ValorantLiveScoreboard({match, onSelectPlayer}: LiveGameProps) {
   const players = match.teams?.flatMap(team => team.players) ?? []
   const hasMatchStats = players.some(player => hasNumbers(player.stats) || Boolean(player.score && player.score !== '—'))
   const hasHistory = players.some(player => hasNumbers(player.overallStats) || (!player.hidden && player.statsLoading))
-  const source = hasHistory ? preferred ?? (hasMatchStats ? 'match' : 'overall') : 'match'
+  // Riot does not expose VALORANT stats during a match: until the match report
+  // exists, the only numbers are each player's recent games, so show those.
+  const canCompare = hasMatchStats && hasHistory
+  const source: StatSource = canCompare ? preferred ?? 'match' : hasMatchStats ? 'match' : 'overall'
+  const showStats = hasMatchStats || hasHistory
 
   return <LiveRoster match={match} onSelectPlayer={onSelectPlayer}>{({groups, resetOrder}) =>
     <section className="vls" aria-label={t('Scoreboard')}>
-      {resetOrder || hasHistory ? <HStack className="vls-toolbar" justify="end" align="center" gap={3} wrap>
-        <HStack align="center" gap={2} wrap>{resetOrder}{hasHistory && <SegmentedControl value={source} onChange={next => setPreferred(next === 'overall' ? 'overall' : 'match')} label={t('Statistics source')}>
+      {resetOrder || showStats ? <HStack className="vls-toolbar" justify="end" align="center" gap={3} wrap>
+        <HStack align="center" gap={2} wrap>{resetOrder}{canCompare ? <SegmentedControl value={source} onChange={next => setPreferred(next === 'overall' ? 'overall' : 'match')} label={t('Statistics source')}>
           <SegmentedControlItem value="match" label={t('Match')} />
           <SegmentedControlItem value="overall" label={t('Recent games')} />
-        </SegmentedControl>}</HStack>
+        </SegmentedControl> : source === 'overall' ? <span className="vls-source">{t('Averages from recent games')}</span> : null}</HStack>
       </HStack> : null}
       <section className="vls-teams" data-multiple={groups.length > 1 || undefined}>
         {groups.map((group, index) => <section key={`${group.team.name}-${index}`} className="vls-team" data-side={group.tone}>
@@ -124,11 +130,13 @@ export function ValorantLiveScoreboard({match, onSelectPlayer}: LiveGameProps) {
           <table className="vls-table" aria-label={group.heading}>
             <thead><tr>
               <th scope="col"><VisuallyHidden>{t('Player')}</VisuallyHidden></th><th scope="col" className="vls-rank-cell"><VisuallyHidden>{t('Rank')}</VisuallyHidden></th>
-              <th scope="col" className="vls-kda-cell" title={kdaFields.map(key => t(key)).join(' / ')}>K/D/A</th>
-              {metrics.map(metric => <th scope="col" key={metric.label} className="vls-metric" data-metric={metric.label} title={t(metric.help)}>{metric.label}</th>)}
+              {showStats ? <>
+                <th scope="col" className="vls-kda-cell" title={kdaFields.map(key => t(key)).join(' / ')}>K/D/A</th>
+                {metrics.map(metric => <th scope="col" key={metric.label} className="vls-metric" data-metric={metric.label} title={t(metric.help)}>{metric.label}</th>)}
+              </> : null}
               <th scope="col" className="vls-controls"><VisuallyHidden>{t('Actions')}</VisuallyHidden></th>
             </tr></thead>
-            <tbody>{group.rows.map(row => <PlayerRow key={row.key} row={row} source={source} />)}</tbody>
+            <tbody>{group.rows.map(row => <PlayerRow key={row.key} row={row} source={source} showStats={showStats} />)}</tbody>
           </table>
         </section>)}
       </section>

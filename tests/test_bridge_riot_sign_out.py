@@ -56,10 +56,12 @@ def test_sign_out_during_a_game_needs_confirmation_to_close_it(
     bridge._game_detected = True
     bridge._current_match = {"game": "VALORANT"}
     account_id = _renderer_id(bridge, "owner")
-    with pytest.raises(RuntimeError, match="will close your current game"):
-        bridge.handle("sign_out_riot", {"accountId": account_id})
-    with pytest.raises(RuntimeError, match="will close your current game"):
-        bridge.handle("sign_out_riot", {"accountId": account_id, "closeGame": "yes"})
+    # Asking to close the game is a reply, not an error.
+    for payload in ({"accountId": account_id}, {"accountId": account_id, "closeGame": "yes"}):
+        asked = bridge.handle("sign_out_riot", payload)
+        assert asked["confirmationRequired"] == "close_game"
+        assert "operationNotice" not in asked
+        assert asked["activeAccountId"] == account_id
     sign_out.assert_not_called()
 
     state = bridge.handle("sign_out_riot", {"accountId": account_id, "closeGame": True})

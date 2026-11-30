@@ -1,6 +1,9 @@
 from copy import deepcopy
 
 from peaks.adapters.riot.match_analytics import parse_round_analytics
+from peaks.adapters.riot.valorant import ValorantMatchSummary, parse_match_details
+from peaks.application.runtime import CurrentGameService
+from peaks.bridge import Bridge, _match
 
 VANDAL = "9c82e19d-4575-0200-1a81-3eacf00cf872"
 
@@ -91,3 +94,45 @@ def test_round_events_are_ordered_by_round_number():
     data = payload()
     data["roundResults"].reverse()
     assert parse_round_analytics(data)["own"].round_kills == (3, 0)
+
+
+def test_personal_round_timeline_survives_match_projection_and_sparse_refresh():
+    data = payload()
+    data["players"] = [{"subject": "own", "teamId": "Blue"}, {"subject": "other", "teamId": "Red"}]
+    first, second = data["roundResults"]
+    first.update(winningTeam="Blue", bombDefuser="own", defuseRoundTime=4000)
+    record = first["playerStats"][0]
+    record["kills"].append(deepcopy(record["kills"][0]))
+    record["damage"] = [
+        {"receiver": "a", "headshots": 1, "bodyshots": 0, "legshots": 0},
+        {"receiver": "b", "headshots": 1, "bodyshots": 3, "legshots": 0},
+    ]
+    first["playerStats"].append({"subject": "other", "kills": [{**kill("own", 3500), "killer": "other"}]})
+    second.update(winningTeam="Red", bombPlanter="own", plantRoundTime=2000, bombDefuser="other")
+    data["roundResults"].reverse()
+
+    fallback = ValorantMatchSummary(match_id="match", queue_id="competitive")
+    parsed = parse_match_details(data, puuid="own", fallback=fallback)
+    snapshot = CurrentGameService()._valorant_snapshot_view(None, None, (parsed,))
+    match = _match(snapshot["matches"][0])
+    timeline = [
+        {"won": True, "events": ["headshot", "kill", "kill", "defuse"]},
+        {"won": False, "events": ["plant"]},
+    ]
+    assert match["roundTimeline"] == timeline
+    account = {"matches": [match]}
+    Bridge._merge_account_snapshot(account, {"matches": [{"id": "match", "game": "VALORANT"}]})
+    assert account["matches"][0]["roundTimeline"] == timeline
+    assert not parse_match_details(data, puuid="missing", fallback=fallback).round_timeline
+
+
+def test_unrecognized_round_winner_is_neutral_and_untrusted_fields_are_removed():
+    data = payload()
+    data["players"] = [{"subject": "own", "teamId": "Blue"}, {"subject": "other", "teamId": "Red"}]
+    data["roundResults"][0]["winningTeam"] = "unrecognized"
+    parsed = parse_match_details(data, puuid="own", fallback=ValorantMatchSummary(match_id="match"))
+    assert parsed.round_timeline[0].won is None
+    assert parsed.round_timeline[0].events == ("kill", "kill", "kill")
+    safe = _match({"game": "VALORANT", "roundTimeline": [{"won": None, "events": ["kill"], "subject": "private"}]})
+    assert safe["roundTimeline"] == [{"won": None, "events": ["kill"]}]
+    assert "roundTimeline" not in _match({"game": "VALORANT", "roundTimeline": [{"won": True, "events": ["private"]}]})

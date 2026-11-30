@@ -1,6 +1,5 @@
 import {Button, FullscreenOverlay} from '../ui'
 import {t, useLocale} from '../i18n'
-import {gameArtwork} from '../assets'
 import {gameProfileIcon} from '../profileAssets'
 import type {Game} from '../types'
 
@@ -21,7 +20,6 @@ export function GameChooser({isOpen, onChoose, onCancel}: {
     <div className="pd-game-chooser">
       {games.map(game => <Button key={game} className="pd-game-chooser__game" variant="ghost"
         label={t('Launch {{game}}', {game})} onClick={() => onChoose(game)} hasTooltip={false}>
-        <img className="pd-game-chooser__art" src={gameArtwork(game)} alt="" />
         <img className="pd-game-chooser__logo" src={gameProfileIcon(game)} alt="" />
         <span className="pd-game-chooser__name">{game}</span>
       </Button>)}

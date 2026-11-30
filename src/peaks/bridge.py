@@ -25,6 +25,7 @@ from typing import Any
 from platformdirs import user_data_path
 
 from peaks.adapters.riot.qr import QRLoginPayload
+from peaks.adapters.riot.round_timeline import round_timeline_view
 from peaks.adapters.riot.tft_composition import composition_view
 from peaks.application.demo_data import (
     DEMO_PIN,
@@ -35,6 +36,7 @@ from peaks.application.demo_data import (
     demo_search_history,
     search_demo,
 )
+from peaks.diagnostic_policy import failure_type
 from peaks.domain.regions import normalize_league_region, normalize_valorant_region
 
 # Electron starts this module with -m, where __name__ is __main__. Keep its
@@ -402,6 +404,7 @@ def _match(value: Any) -> dict[str, Any]:
     duos = data.get("teamMode") == "duos" or metadata.get("teamMode") == "duos"
     free_for_all = bool(data.get("freeForAll") or metadata.get("freeForAll"))
     teams = data.get("teams") or metadata.get("teams")
+    timeline = round_timeline_view(metadata.get("roundTimeline", data.get("roundTimeline"))) if game == "VALORANT" and not free_for_all else []
     if game == "Teamfight Tactics":
         from peaks.adapters.riot.league import is_tft_double_up
         from peaks.adapters.riot.tft_damage import clear_empty_lobby_damage
@@ -426,6 +429,7 @@ def _match(value: Any) -> dict[str, Any]:
         "performance": data.get("performance"),
         "positive": data.get("positive"),
         "teams": _match_teams(teams),
+        **({"roundTimeline": timeline} if timeline else {}),
         "freeForAll": free_for_all,
         **({"teamMode": "duos"} if duos else {}),
         **({"enrichmentPending": True} if data.get("enrichmentPending") is True or metadata.get("enrichmentPending") is True else {}),
@@ -1756,6 +1760,9 @@ class Bridge:
                 or not _has_final_tft_placement(view)
             ):
                 continue
+            if (previous and previous.get("game") == view.get("game") == "VALORANT"
+                    and not view.get("freeForAll") and previous.get("roundTimeline") and not view.get("roundTimeline")):
+                view["roundTimeline"] = previous["roundTimeline"]
             incoming_ids.add(match_id)
             incoming.append(view)
         # Each provider page is newest-first within one game only. Retain the
@@ -2964,7 +2971,9 @@ class Bridge:
             raise ValueError("Only owned accounts can sign out of Riot Client")
         in_game = bool(getattr(self, "_game_detected", False))
         if in_game and not close_game:
-            raise RuntimeError("Signing out will close your current game. Confirm to sign out anyway.")
+            from peaks.adapters.riot.qr_session import GameCloseConfirmationRequired
+
+            raise GameCloseConfirmationRequired
         if self.demo:
             self._demo_signed_out = True
         else:
@@ -3250,10 +3259,17 @@ class Bridge:
             if removed:
                 self._dismissed_active_subject = removed.get("puuid")
         elif command == "sign_out_riot":
-            self._sign_out_riot(
-                self._internal_account_id(str(payload.get("accountId", ""))),
-                close_game=payload.get("closeGame") is True,
-            )
+            from peaks.adapters.riot.qr_session import GameCloseConfirmationRequired
+
+            try:
+                self._sign_out_riot(
+                    self._internal_account_id(str(payload.get("accountId", ""))),
+                    close_game=payload.get("closeGame") is True,
+                )
+            except GameCloseConfirmationRequired:
+                # An expected question, not a failure: answer it as a state so
+                # it is neither logged as an error nor reported as one.
+                return {**self.state(), "confirmationRequired": "close_game"}
             return {**self.state(), "operationNotice": "Signed out of Riot Client"}
         elif command == "set_account_icon":
             if "icon" not in payload:
@@ -3535,7 +3551,7 @@ def _execute_bridge_request(bridge: Bridge, request: object) -> dict[str, Any]:
             diagnostic_command,
             type(exc).__name__,
         )
-        return {"id": request_id, "error": str(exc) or type(exc).__name__}
+        return {"id": request_id, "error": str(exc) or type(exc).__name__, "errorType": failure_type(exc)}
 
 
 class _BridgeRequestDispatcher:
@@ -3570,7 +3586,7 @@ class _BridgeRequestDispatcher:
         try:
             response = _execute_bridge_request(self._bridge, request)
             if cancel_event.is_set():
-                response = {"id": response["id"], "error": "Connection cancelled"}
+                response = {"id": response["id"], "error": "Connection cancelled", "errorType": "CancelledError"}
             self._write(response)
         finally:
             worker = threading.current_thread()
@@ -3600,6 +3616,7 @@ class _BridgeRequestDispatcher:
                         {
                             "id": request_id,
                             "error": "An account connection is already in progress",
+                            "errorType": "OperationInProgress",
                         }
                     )
                     return
@@ -3627,6 +3644,7 @@ class _BridgeRequestDispatcher:
                 {
                     "id": request_id,
                     "error": "Finish or close the temporary Riot sign-in before this action",
+                    "errorType": "OperationInProgress",
                 }
             )
             return

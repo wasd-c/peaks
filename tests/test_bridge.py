@@ -162,7 +162,9 @@ def test_cancel_connection_interrupts_a_running_account_request() -> None:
 
     assert {response["id"] for response in responses} == {1, 2}
     assert next(response for response in responses if response["id"] == 2)["result"] == {"cancelled": True}
-    assert next(response for response in responses if response["id"] == 1)["error"] == "Connection cancelled"
+    assert next(response for response in responses if response["id"] == 1) == {
+        "id": 1, "error": "Connection cancelled", "errorType": "CancelledError",
+    }
     assert bridge._connection_cancel_event is None  # type: ignore[attr-defined]
 
 

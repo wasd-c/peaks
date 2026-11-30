@@ -4,14 +4,14 @@ import {describe, expect, it} from 'vitest'
 import {CurrentMatchScreen} from './CurrentMatchScreen'
 import type {AppState, CurrentMatch, Game, SessionPhase} from '../types'
 
-const render = (match: CurrentMatch, detected = true) => {
+const render = (match: CurrentMatch, detected = true, onStateChange?: (state: AppState) => void) => {
   const state: AppState = {
     locked: false, hasPasscode: true, pinMode: 'unlock', pinError: '', accounts: [], followed: [], searchHistory: [],
     currentMatch: match, gameDetected: detected,
     settings: {autoLockMinutes: 0, lockOnBlur: false, reduceMotion: false, riotApiConfigured: false, clipboardClearSeconds: 15},
     riotClient: {detected: true, label: 'Connected'},
   }
-  return renderToStaticMarkup(<LayerProvider><CurrentMatchScreen state={state} onSelectPlayer={() => undefined} /></LayerProvider>)
+  return renderToStaticMarkup(<LayerProvider><CurrentMatchScreen state={state} onSelectPlayer={() => undefined} onStateChange={onStateChange} /></LayerProvider>)
 }
 
 const stages: [Game, SessionPhase, string][] = [
@@ -83,6 +83,8 @@ describe('Current match session stages', () => {
     expect(html.replace(/<[^>]+>/g, '')).toContain('4 : 1')
     expect(html).toMatch(/class="[^"]*pmc-score--ally[^"]*"[^>]*>4</)
     expect(html).toMatch(/class="[^"]*pmc-score--enemy[^"]*"[^>]*>1</)
+    // The header's display size comes from CSS; no inline body size may pin it small.
+    expect(html).toContain('<span class="pmc-match-banner__score">')
   })
 
   it('keeps scores neutral if the local player is not identified', () => {
@@ -104,5 +106,14 @@ describe('Current match session stages', () => {
     const html = render({}, false)
     for (const game of ['VALORANT', 'League of Legends', 'Teamfight Tactics']) expect(html).toContain(game)
     expect(html).toContain('No active session')
+  })
+
+  it.each([
+    ['without a session', {}, false],
+    ['in a live game', {game: 'VALORANT', phase: 'live', teams: [{name: 'Blue', players: [{name: 'You#EUW', self: true}]}]}, true],
+  ] as const)('offers the Streamer Mode switch on the header line %s', (_label, match, detected) => {
+    const html = render(match as CurrentMatch, detected, () => undefined)
+    expect(html).toContain('pd-streamer-toggle')
+    expect(html).toContain('aria-label="Streamer Mode"')
   })
 })
