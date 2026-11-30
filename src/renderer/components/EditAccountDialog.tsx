@@ -1,15 +1,17 @@
 import {useEffect, useId, useRef, useState} from 'react'
-import {Avatar, Button, Dialog, DialogHeader, Grid, HStack, Icon, Layout, LayoutContent, LayoutFooter, Text, TextInput, VStack} from '../ui'
-import {RotateCcw, Trash2} from 'lucide-react'
+import {Avatar, Button, Dialog, DialogHeader, Grid, HStack, Icon, IconButton, Layout, LayoutContent, LayoutFooter, Text, TextInput, VStack} from '../ui'
+import {Globe, RotateCcw, Trash2} from 'lucide-react'
 import {accountGameIcon, accountIconOptions, findAccountIcon, resolveAccountIcon, type AccountIconGame} from '../accountIcons'
 import {t, useLocale} from '../i18n'
-import type {Account, AccountIconSelection} from '../types'
+import {gameProfileIcon} from '../profileAssets'
+import {PROFILE_GAMES} from '../riotProfile'
+import type {Account, AccountIconSelection, Game} from '../types'
 import {usePlayerPrivacy} from './PlayerPrivacy'
 
 export interface EditAccountDialogProps {
   account: Account
   onClose: () => void
-  onSave: (changes: {icon: AccountIconSelection | null; nickname: string}) => Promise<void>
+  onSave: (changes: {icon: AccountIconSelection | null; nickname: string; favoriteGame: Game | null}) => Promise<void>
   onDelete: () => Promise<void>
 }
 
@@ -86,6 +88,8 @@ function AccountEditor({account, onClose, onSave, onDelete}: EditAccountDialogPr
   const name = displayName(account.riotId)
   const [draft, setDraft] = useState<AccountIconSelection | null>(account.accountIcon ?? null)
   const [nickname, setNickname] = useState(account.nickname ?? '')
+  const [favoriteGame, setFavoriteGame] = useState<Game | null>(account.favoriteGame ?? null)
+  const favoriteGameLabelId = useId()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [pending, setPending] = useState<'save' | 'delete' | null>(null)
@@ -108,7 +112,7 @@ function AccountEditor({account, onClose, onSave, onDelete}: EditAccountDialogPr
     busy.current = true
     setPending(action)
     try {
-      if (action === 'save') await onSave({icon: draft, nickname: nickname.trim()})
+      if (action === 'save') await onSave({icon: draft, nickname: nickname.trim(), favoriteGame})
       else await onDelete()
       onClose()
     } catch {
@@ -141,6 +145,17 @@ function AccountEditor({account, onClose, onSave, onDelete}: EditAccountDialogPr
             {!privateMode && <TextInput label={t('Nickname')} isOptional value={nickname} autoComplete="off"
               placeholder={name.split('#')[0]} onChange={setNickname} hasClear isDisabled={Boolean(pending)}
               onEnter={() => void apply('save')} />}
+            <VStack gap={2}>
+              <Text id={favoriteGameLabelId} weight="semibold">{t('Favorite game')}</Text>
+              <HStack role="group" aria-labelledby={favoriteGameLabelId} gap={2} wrap>
+                {[null, ...PROFILE_GAMES].map(game => <IconButton key={game ?? 'global'}
+                  className="pd-account-editor__favorite-game" variant="secondary"
+                  label={game ?? t('Use global favorite')} aria-pressed={game === favoriteGame}
+                  icon={game ? <img className="pd-account-editor__favorite-logo" src={gameProfileIcon(game)} alt="" />
+                    : <Icon icon={Globe} />}
+                  isDisabled={Boolean(pending)} onClick={() => setFavoriteGame(game)} />)}
+              </HStack>
+            </VStack>
           </VStack>}
         </LayoutContent>}
         footer={<LayoutFooter padding={5}>

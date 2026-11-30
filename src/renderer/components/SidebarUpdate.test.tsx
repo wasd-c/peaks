@@ -13,7 +13,7 @@ describe('sidebar app update', () => {
     expect(html).toContain('Update to Peaks 0.4.0 and restart')
     expect(html).toContain('>Update<')
     expect(html).not.toContain('href=')
-    expect(updateControl(state('available')).command).toBe('update_install')
+    expect(updateControl(state('available')).install).toBe(true)
   })
   it('shows actual download progress and disables repeated installation', () => {
     const html = render(state('downloading', {percent: 42}))
@@ -23,16 +23,14 @@ describe('sidebar app update', () => {
     expect(updateControl(state('downloading')).busy).toBe(true)
   })
   it('labels download retries and check retries as distinct actions', () => {
-    expect(updateControl(state('error', {retry: 'install'})).command).toBe('update_install')
-    expect(updateControl(state('error', {retry: 'check'})).command).toBe('update_check')
     expect(render(state('error', {retry: 'install'}))).toContain('>Retry<')
+    expect(render(state('error', {retry: 'check'}))).toBe('')
   })
-  it.each(['checking', 'ready', 'installing'] as const)('disables %s controls while native work is in progress', phase => {
+  it.each(['ready', 'installing'] as const)('disables %s controls while native work is in progress', phase => {
     expect(updateControl(state(phase)).busy).toBe(true)
     expect(render(state(phase))).toMatch(/disabled=""/)
   })
-  it('does not advertise fake updates in the browser or development app', () => {
-    expect(render(state('unsupported'))).not.toContain('Peaks updates')
-    expect(render(state('unsupported'))).not.toContain('<button')
+  it.each(['idle', 'checking', 'unsupported'] as const)('keeps the sidebar empty during %s', phase => {
+    expect(render(state(phase))).toBe('')
   })
 })

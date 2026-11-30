@@ -43,6 +43,29 @@ def _payload(bridge: Bridge, icon: Any) -> dict[str, Any]:
     return {"accountId": bridge.state()["accounts"][0]["id"], "icon": icon}
 
 
+def test_favorite_game_survives_refresh_and_can_return_to_global(icon_bridge: Bridge) -> None:
+    repository = icon_bridge._repository
+    stale = repository.get_account("owner")
+    assert stale is not None and stale.favorite_game is None
+    payload = _payload(icon_bridge, None)
+
+    state = icon_bridge.handle("set_account_icon", {**payload, "favoriteGame": "Teamfight Tactics"})
+    assert state["accounts"][0]["favoriteGame"] == "Teamfight Tactics"
+    assert state["settings"]["favoriteGame"] == "VALORANT"
+
+    repository.add_account(stale)
+    icon_bridge._load_database()
+    assert icon_bridge.state()["accounts"][0]["favoriteGame"] == "Teamfight Tactics"
+    with pytest.raises(ValueError, match="Choose a supported favorite game"):
+        icon_bridge.handle("set_account_icon", {**payload, "favoriteGame": []})
+    assert repository.get_account("owner").favorite_game == Game.TFT
+    assert icon_bridge.handle("set_account_icon", payload)["accounts"][0]["favoriteGame"] == "Teamfight Tactics"
+
+    state = icon_bridge.handle("set_account_icon", {**payload, "favoriteGame": None})
+    assert "favoriteGame" not in state["accounts"][0]
+    assert repository.get_account("owner").favorite_game is None
+
+
 def test_icon_survives_refresh_restart_and_preserves_identity(icon_bridge: Bridge) -> None:
     before = icon_bridge._repository.get_account("owner")
     assert before is not None

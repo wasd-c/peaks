@@ -793,6 +793,7 @@ class LeagueClient:
         """
         self.activity_available = False
         if not self._has_process():
+            self.activity_available = True
             return None
         phase_payload = self._session_read(GAMEFLOW_PHASE_PATH)
         phase_known = isinstance(phase_payload, str) or (

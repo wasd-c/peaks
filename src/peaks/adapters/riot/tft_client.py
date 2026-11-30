@@ -319,13 +319,14 @@ class StandaloneTftClient:
         return _text(subject, 128)
 
     def current_session(self) -> LiveGame | None:
-        self.activity_available = False
-        if not self.running() or self.logs_directory is None:
+        closed = not self.running()
+        self.activity_available = closed
+        if closed or self.logs_directory is None:
             return None
-        self.activity_available = True
         log = read_log_state(self.logs_directory / "TFT.log")
         if log is None:
             return None
+        self.activity_available = True
         product_phase, patchline = self.product_session()
         in_game = log.game_id is not None and log.game_id not in log.ended and (
             log.lobby_state == "InGame" or product_phase == "Gameplay"

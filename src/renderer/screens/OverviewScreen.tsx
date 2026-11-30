@@ -1,11 +1,10 @@
 import {useState} from 'react'
 import {Alert, Badge, Button, Empty, Flex, Input, Result, Segmented, Tooltip, Typography} from 'antd'
-import {GalleryHorizontal, Grid2X2, Plus, Search, Table2, UserPlus} from 'lucide-react'
+import {GalleryHorizontal, Grid2X2, Plus, Search, UserPlus} from 'lucide-react'
 import {accountRegionLabel} from '../accountRegions'
 import {t, useLocale} from '../i18n'
 import type {Account, AppState} from '../types'
 import {AccountSelectionTile} from '../components/AccountSelectionTile'
-import {AccountTable} from '../components/AccountTable'
 import {AccountCarousel} from '../components/AccountCarousel'
 import type {AccountConnection} from '../accountConnection'
 import {usePlayerPrivacy} from '../components/PlayerPrivacy'
@@ -44,7 +43,6 @@ export function OverviewScreen({state, view, onView, onSelect, onAdd, onUse, onC
           value={query} onChange={event => setQuery(event.target.value)} style={{width: 240}} /> : null}
         {hasAccounts ? <Segmented value={view} onChange={value => onView(value as AuthenticatedView)} aria-label={t('Account view')} options={[
           {value: 'grid', icon: <Grid2X2 size={16} aria-hidden />, title: t('Grid view')},
-          {value: 'list', icon: <Table2 size={16} aria-hidden />, title: t('Table view')},
           {value: 'carousel', icon: <GalleryHorizontal size={16} aria-hidden />, title: t('Carousel view')},
         ]} /> : null}
         <Tooltip title={t('Add account')}><Button type="primary" icon={<Plus size={18} />} aria-label={t('Add account')} onClick={onAdd} /></Tooltip>
@@ -59,12 +57,11 @@ export function OverviewScreen({state, view, onView, onSelect, onAdd, onUse, onC
           </Empty>
           : view === 'carousel' ? <AccountCarousel accounts={visible} activeAccountId={state.activeAccountId} connection={connection}
             onSelect={onSelect} onUse={onUse} onEdit={onEdit} />
-          : view === 'list' ? <AccountTable accounts={visible} connection={connection} onSelect={onSelect} onUse={onUse} onEdit={onEdit} />
           : <Flex vertical align="center" className="pd-account-stage" data-sparse={visible.length <= 4}>
             <Grid columns={{minWidth: 218, max: 5, repeat: 'fit'}} gap={5} width="100%"
               maxWidth={`calc(${visible.length} * var(--spacing-12) * 5.5)`}
               className="pd-account-grid" role="list" aria-label={t('Your Riot accounts')}>
-              {visible.map(account => <AccountSelectionTile key={account.id} account={account}
+              {visible.map(account => <AccountSelectionTile key={account.id} account={account} isActive={account.id === state.activeAccountId}
                 phase={connection?.accountId === account.id ? connection.phase : undefined}
                 isBusy={Boolean(connection)} onUse={() => onUse(account)} onEdit={() => onEdit(account)} onSelect={() => onSelect(account)} />)}
             </Grid>

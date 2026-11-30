@@ -21,6 +21,19 @@ describe('web bridge account connection', () => {
     expect(cleared.accounts[0].nickname).toBeUndefined()
   })
 
+  it('saves and clears a favorite for just the edited account', async () => {
+    const before = await invoke<AppState>('pin', {pin: '2580'})
+    const [account, ...others] = before.accounts
+    const payload = {accountId: account.id, icon: null}
+    const changed = await invoke<AppState>('set_account_icon', {...payload, favoriteGame: 'Teamfight Tactics'})
+    expect(changed.accounts[0].favoriteGame).toBe('Teamfight Tactics')
+    expect(changed.accounts.slice(1)).toEqual(others)
+    expect(changed.settings.favoriteGame).toBe(before.settings.favoriteGame)
+
+    const cleared = await invoke<AppState>('set_account_icon', {...payload, favoriteGame: null})
+    expect(cleared.accounts[0].favoriteGame).toBeUndefined()
+  })
+
   it('changes the code only after verifying the current code and preserves accounts', async () => {
     const before = await invoke<AppState>('pin', {pin: '2580'})
     await expect(invoke('change_pin', {oldPin: '9999', newPin: '2468', confirmPin: '2468'})).rejects.toThrow('current passcode')

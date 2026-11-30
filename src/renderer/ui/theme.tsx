@@ -1,6 +1,7 @@
 import {useSyncExternalStore, type ReactNode} from 'react'
 import {App, ConfigProvider, theme as antTheme} from 'antd'
 import type {ThemeConfig} from 'antd'
+import {Provider as MotionProvider} from '@rc-component/motion'
 
 export type PeaksTheme = 'peaks' | 'riot' | 'valorant' | 'league' | 'tft'
 
@@ -66,9 +67,9 @@ function subscribeMotion(change: () => void) {
 }
 
 export function MotionPreference({reduce, children}: {reduce?: boolean; children: ReactNode}) {
-  // CSS-only cancellation can strand an Ant dialog at its initial opacity.
+  // Keep the motion provider mounted so a preference change preserves the current screen.
   const systemReduced = useSyncExternalStore(subscribeMotion, () => Boolean(systemMotion?.matches), () => false)
-  return <ConfigProvider theme={{token: {motion: !(reduce || systemReduced)}}}>{children}</ConfigProvider>
+  return <MotionProvider motion={!(reduce || systemReduced)}>{children}</MotionProvider>
 }
 
 /** Root provider: Ant Design's dark theme with Peaks's palette, plus toasts. */

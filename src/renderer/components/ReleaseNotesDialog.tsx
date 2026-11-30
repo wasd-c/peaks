@@ -16,7 +16,7 @@ export function ReleaseNotesDialog({isOpen, onClose, currentVersion = version, b
     padding={0} width="calc(var(--spacing-12) * 14)" maxHeight="calc(100dvh - var(--spacing-8))"
     style={{height: 'min(calc(var(--spacing-12) * 17), calc(100dvh - var(--spacing-8)))'}}>
     <Layout height="fill" padding={6} defaultHasDividers
-      header={<DialogHeader title={t('What’s new in Peaks')} subtitle={t('Version {{version}}', {version: currentVersion})}
+      header={<DialogHeader title={t('What’s new')} subtitle={t('Version {{version}}', {version: currentVersion})}
         onOpenChange={open => { if (!open && !busy) onClose() }} />}
       content={<LayoutContent padding={6} isScrollable><VStack gap={6}>
         <Section padding={5} variant="muted"><VStack gap={2}>

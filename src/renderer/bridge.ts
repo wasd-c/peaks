@@ -567,8 +567,9 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
     const accountId = String(payload.accountId ?? '')
     const icon = payload.icon as AccountIconSelection | null
     const preferences = 'nickname' in payload ? {nickname: String(payload.nickname ?? '').trim() || undefined} : {}
+    const favoriteGame = 'favoriteGame' in payload ? {favoriteGame: (payload.favoriteGame as Game | null) ?? undefined} : {}
     webState = {...webState, accounts: webState.accounts.map(account => account.id === accountId
-      ? {...account, ...preferences, accountIcon: icon ?? undefined} : account)}
+      ? {...account, ...preferences, ...favoriteGame, accountIcon: icon ?? undefined} : account)}
   }
   if (command === 'connect_riot_client') {
     // Browser-only approval simulation; native commands always bypass this adapter.

@@ -310,9 +310,12 @@ class Account:
     valorant_region: str | None = None
     account_icon: AccountIcon | None = None
     nickname: str = ""
+    favorite_game: Game | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "nickname", normalize_account_nickname(self.nickname))
+        if self.favorite_game is not None:
+            object.__setattr__(self, "favorite_game", Game.parse(self.favorite_game))
         object.__setattr__(self, "valorant_region", normalize_valorant_region(self.valorant_region))
         if not self.account_id.strip():
             raise ValueError("account_id cannot be empty")
@@ -362,6 +365,7 @@ class Account:
             valorant_region=self.valorant_region,
             account_icon=self.account_icon,
             nickname=self.nickname,
+            favorite_game=self.favorite_game,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -379,6 +383,7 @@ class Account:
             "valorant_region": self.valorant_region,
             "account_icon": self.account_icon.to_dict() if self.account_icon else None,
             "nickname": self.nickname,
+            "favorite_game": self.favorite_game.value if self.favorite_game else None,
         }
 
     @classmethod
@@ -398,6 +403,7 @@ class Account:
             account_icon=AccountIcon.from_dict(data["account_icon"])
             if data.get("account_icon") is not None else None,
             nickname=data.get("nickname", ""),
+            favorite_game=data.get("favorite_game"),
         )
 
 

@@ -4,7 +4,7 @@ import {describe, expect, it} from 'vitest'
 import {AccountIconPicker, EditAccountDialog} from './EditAccountDialog'
 import {AccountSelectionTile} from './AccountSelectionTile'
 import {PlayerPrivacyProvider} from './PlayerPrivacy'
-import type {AppState} from '../types'
+import type {AppState, Game} from '../types'
 
 const state: AppState = {
   locked: false, hasPasscode: true, pinMode: 'unlock', pinError: '',
@@ -18,13 +18,14 @@ const state: AppState = {
 }
 
 describe('account icon editor privacy', () => {
+  const render = (privateMode: boolean, favoriteGame?: Game) => renderToStaticMarkup(<LayerProvider>
+    <PlayerPrivacyProvider state={{...state, settings: {...state.settings, streamerMode: privateMode}}}>
+      <EditAccountDialog account={{...state.accounts[0], favoriteGame}} onClose={() => undefined}
+        onSave={async () => undefined} onDelete={async () => undefined} />
+    </PlayerPrivacyProvider>
+  </LayerProvider>)
+
   it('redacts visible and accessible account identity while preserving character selection', () => {
-    const render = (privateMode: boolean) => renderToStaticMarkup(<LayerProvider>
-      <PlayerPrivacyProvider state={{...state, settings: {...state.settings, streamerMode: privateMode}}}>
-        <EditAccountDialog account={state.accounts[0]} onClose={() => undefined}
-          onSave={async () => undefined} onDelete={async () => undefined} />
-      </PlayerPrivacyProvider>
-    </LayerProvider>)
     const privateHtml = render(true)
     expect(privateHtml).not.toContain('PrivateOwner')
     expect(privateHtml).not.toContain('SECRET')
@@ -39,6 +40,18 @@ describe('account icon editor privacy', () => {
     expect(normalHtml).not.toContain('Search characters')
     expect(normalHtml).not.toContain('pd-account-picker__character')
   })
+
+  it.each([undefined, 'VALORANT', 'League of Legends', 'Teamfight Tactics'] as const)(
+    'renders four icon buttons and marks the saved favorite when it is %s', favoriteGame => {
+      const html = render(false, favoriteGame)
+      const choices = ['Use global favorite', 'VALORANT', 'League of Legends', 'Teamfight Tactics']
+      expect(html).not.toContain('role="combobox"')
+      expect(html.match(/<img class="pd-account-editor__favorite-logo"/g)).toHaveLength(3)
+      for (const label of choices) {
+        expect(html).toMatch(new RegExp(`<button(?=[^>]*aria-label="${label}")(?=[^>]*aria-pressed="${label === (favoriteGame ?? choices[0])}")[^>]*>`))
+      }
+    },
+  )
 
   it('keeps the character grid behind its own picker, with both game choices and a reset option', () => {
     const html = renderToStaticMarkup(<LayerProvider>

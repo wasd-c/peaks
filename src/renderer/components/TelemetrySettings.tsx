@@ -1,7 +1,7 @@
 import {BarChart3} from 'lucide-react'
 import {t, useLocale, displayText} from '../i18n'
 import {useEffect, useRef, useState} from 'react'
-import {HStack, ListItem, Switch, Text} from '../ui'
+import {Icon, ListItem, Switch, Text} from '../ui'
 import {invoke} from '../bridge'
 
 interface TelemetryStatus {enabled: boolean; available: boolean}
@@ -43,12 +43,12 @@ export function TelemetrySettings() {
     }
   }
   return <ListItem
-    startContent={<BarChart3 size={16} aria-hidden color="var(--color-text-secondary)" />}
+    className={error ? 'pd-settings-row--error' : undefined}
+    startContent={<Icon icon={BarChart3} />}
     label={t("Share app diagnostics")}
-    description={<Text color="secondary">{displayText(error) || t("Help improve Peaks with performance and error counts. No account or match data is sent.")}</Text>}
-    endContent={<HStack gap={3} align="center">
-      <Switch label={t("Share app diagnostics")} isLabelHidden size="sm" value={status?.enabled ?? false}
-        isDisabled={!status || busy || !status.available} isLoading={busy || (!status && !error)} changeAction={update} />
-    </HStack>}
+    description={error ? <Text type="inherit" color="error" role="alert">{displayText(error)}</Text>
+      : t('Shares performance and error counts. Account and match data stay private.')}
+    endContent={<Switch label={t('Share app diagnostics')} isLabelHidden size="sm" value={status?.enabled ?? false}
+      isDisabled={!status || busy || !status.available} isLoading={busy || (!status && !error)} changeAction={update} />}
   />
 }

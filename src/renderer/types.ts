@@ -193,6 +193,7 @@ export interface Account {
   avatar?: string
   accountIcon?: AccountIconSelection
   nickname?: string
+  favoriteGame?: Game
   /** Last observed Riot connection, in Unix milliseconds. Never a stats refresh. */
   lastConnectedAt?: number | null
   ranks: Rank[]

@@ -1,8 +1,7 @@
-import {Card} from 'antd'
 import {MessageCircle} from 'lucide-react'
 import {t, useLocale, displayText} from '../i18n'
 import {useEffect, useRef, useState, type ReactNode} from 'react'
-import {HStack, List, ListItem, Switch, Text} from '../ui'
+import {Icon, List, ListItem, Switch, Text} from '../ui'
 import {invoke} from '../bridge'
 
 interface DiscordPresenceState {
@@ -69,26 +68,15 @@ export function DiscordPresenceSettings({header}: {header?: ReactNode}) {
     }
   }
 
-  return (
-    <>
-      <Card size="small" title={header} styles={{body: {padding: 4}}}><List density="spacious" hasDividers>
-        <ListItem
-          startContent={<MessageCircle size={16} aria-hidden color="var(--color-text-secondary)" />}
-          label={t('Share Discord activity')}
-          endContent={<HStack gap={3} align="center">
-            <Switch
-              label={t('Share Discord activity')}
-              isLabelHidden
-              size="sm"
-              value={connection?.enabled ?? false}
-              isLoading={!connection || busy}
-              isDisabled={!connection || busy}
-              changeAction={update}
-            />
-          </HStack>}
-        />
-      </List></Card>
-      {error || pollError ? <Text role="alert">{displayText(error || pollError)}</Text> : null}
-    </>
-  )
+  return <List header={header} className="pd-settings-group" hasDividers>
+    <ListItem className={error || pollError ? 'pd-settings-row--error' : undefined}
+      startContent={<Icon icon={MessageCircle} />}
+      label={t('Share Discord activity')}
+      description={error || pollError
+        ? <Text type="inherit" color="error" role="alert">{displayText(error || pollError)}</Text>
+        : t('Show your game activity on your Discord profile.')}
+      endContent={<Switch label={t('Share Discord activity')} isLabelHidden size="sm" value={connection?.enabled ?? false}
+        isLoading={(!connection && !pollError) || busy} isDisabled={!connection || busy} changeAction={update} />}
+    />
+  </List>
 }

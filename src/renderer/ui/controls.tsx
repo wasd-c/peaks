@@ -118,7 +118,7 @@ export function Thumbnail({src, alt, label, className}: {src?: string; alt?: str
 type TokenColor = 'default' | 'red' | 'orange' | 'yellow' | 'green' | 'teal' | 'cyan' | 'blue' | 'purple' | 'pink' | 'gray' | 'accent'
 const TAG_COLOR: Partial<Record<TokenColor, string>> = {red: 'error', orange: 'orange', yellow: 'gold', green: 'success', teal: 'cyan', cyan: 'cyan', blue: 'blue', purple: 'purple', pink: 'magenta'}
 
-export function Token({label, color = 'default', icon, description, onClick, className}: {
+export function Token({label, color = 'default', icon, description, onClick, className, clickTooltip}: {
   label: ReactNode
   color?: TokenColor
   size?: 'sm' | 'md'
@@ -126,10 +126,12 @@ export function Token({label, color = 'default', icon, description, onClick, cla
   description?: string
   onClick?: () => void
   className?: string
+  clickTooltip?: {content: ReactNode; isOpen?: boolean; onOpenChange?: (isOpen: boolean) => void}
 }) {
   const tag = <Tag color={TAG_COLOR[color]} icon={icon} className={cx('pk-token', className)}>{label}</Tag>
-  if (!onClick) return description ? <AntTooltip title={description}>{tag}</AntTooltip> : tag
-  return <button type="button" className="pk-token-button" onClick={onClick} aria-description={description}>{tag}</button>
+  if (!onClick && !clickTooltip) return description ? <AntTooltip title={description}>{tag}</AntTooltip> : tag
+  const button = <button type="button" className="pk-token-button" onClick={onClick} aria-description={description}>{tag}</button>
+  return clickTooltip ? <AntTooltip title={clickTooltip.content} trigger="click" open={clickTooltip.isOpen} onOpenChange={clickTooltip.onOpenChange}>{button}</AntTooltip> : button
 }
 
 export const StatusDot = ({variant = 'neutral', label, isPulsing}: {variant?: DotVariant; label: string; isPulsing?: boolean}) =>

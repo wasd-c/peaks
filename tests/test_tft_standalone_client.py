@@ -19,6 +19,7 @@ from peaks.adapters.riot.tft_client import (
 )
 from peaks.adapters.riot.tft_local_history import read_tft_local_history
 from peaks.application.runtime import CurrentGameService
+from peaks.bridge import Bridge
 
 NOW = datetime.now(UTC).timestamp()
 GAME = 8051000543
@@ -153,11 +154,49 @@ def test_pbe_patchline_comes_from_the_riot_product_session(tmp_path: Path) -> No
     assert client(tmp_path, product_phase="Gameplay").current_session().patchline is None
 
 
-def test_closed_client_reports_nothing(tmp_path: Path) -> None:
+def test_closed_client_confirms_no_session_despite_old_log(tmp_path: Path) -> None:
     append(tmp_path, IN_PROGRESS, lobby("InGame"))
     reader = client(tmp_path, running=False)
     assert reader.current_session() is None
-    assert not reader.activity_available
+    assert reader.activity_available
+
+
+@pytest.mark.parametrize("phase", ["lobby", "live"])
+def test_bridge_clears_tft_only_after_client_closes(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, phase: str) -> None:
+    if phase == "live":
+        append(tmp_path, IN_PROGRESS, lobby("InGame"))
+    else:
+        append(tmp_path, lobby("SoloMode"))
+    monkeypatch.delenv("PEAKS_DEMO", raising=False)
+    monkeypatch.setattr("peaks.application.runtime.platform.system", lambda: "Windows")
+    monkeypatch.setattr("peaks.adapters.riot.discovery.discover_riot_client", lambda: SimpleNamespace(
+        process_running=True, available=True, reason="Connected", executable=None, lockfile=None,
+    ))
+    # League reports its own activity reliably, even while TFT telemetry is missing.
+    league = SimpleNamespace(current_game=lambda: None, current_session=lambda: None, activity_available=True, close=Mock())
+    monkeypatch.setattr("peaks.adapters.riot.league.LeagueClient.from_discovery", lambda: league)
+    standalone = client(tmp_path)
+    monkeypatch.setattr(StandaloneTftClient, "from_discovery", lambda _discovery: standalone)
+    monkeypatch.setattr(Bridge, "_open_services", lambda self: None)
+    service = CurrentGameService()
+    bridge = Bridge(current_game_factory=lambda: service)
+    bridge._locked = False
+
+    detected = bridge.handle("activity", {})
+    assert detected["gameDetected"] is True
+    assert detected["currentMatch"]["phase"] == phase
+
+    (tmp_path / "TFT.log").rename(tmp_path / "TFT-unavailable.log")
+    stale = bridge.handle("activity", {})
+    assert stale["gameDetected"] is True
+    assert stale["currentMatch"]["isStale"] is True
+
+    (tmp_path / "TFT-unavailable.log").rename(tmp_path / "TFT.log")
+    league.activity_available = False
+    standalone.process_names = {"RiotClientServices.exe"}
+    closed = bridge.handle("activity", {})
+    assert closed["gameDetected"] is False
+    assert closed["currentMatch"] == {}
 
 
 def test_log_rotation_at_client_start_resets_state(tmp_path: Path) -> None:

@@ -1,15 +1,15 @@
 import {accountRegionLabel} from '../accountRegions'
 import {t, useLocale, displayText} from '../i18n'
 import type {ReactNode} from 'react'
-import {Avatar, Button, Card, EmptyState, Heading, HStack, Icon, List, ListItem, ProgressBar, StatusDot, Text, Thumbnail, VStack} from '../ui'
+import {Avatar, Button, Card, EmptyState, Heading, HStack, Icon, List, ListItem, ProgressBar, StatusDot, Text, Thumbnail, Token, VStack} from '../ui'
 import {Card as AntCard, Space, Tooltip, Typography} from 'antd'
 import {gameProfileIcon} from '../profileAssets'
-import {ChevronRight, Star, Trophy} from 'lucide-react'
+import {ChevronRight, FlaskConical, Star, Trophy} from 'lucide-react'
 import {hasExactValorantRankAsset, rankAsset} from '../assets'
 import type {Account, Game, Player, Rank} from '../types'
 import {usePlayerPrivacy} from '../components/PlayerPrivacy'
 
-export type AuthenticatedView = 'grid' | 'list' | 'carousel'
+export type AuthenticatedView = 'grid' | 'carousel'
 export type ActionCallback = (command: string, payload?: unknown, propagateError?: boolean) => Promise<void>
 export type InvokeCallback = <T>(command: string, payload?: unknown) => Promise<T>
 
@@ -113,6 +113,7 @@ interface AuthenticatedScreenProps {
   screen: string
   contentWidth?: number | string
   fitContent?: boolean
+  experimental?: boolean
 }
 
 export function AuthenticatedScreen({
@@ -124,6 +125,7 @@ export function AuthenticatedScreen({
   screen,
   contentWidth = 'var(--peaks-content-width)',
   fitContent = false,
+  experimental = false,
 }: AuthenticatedScreenProps) {
   useLocale()
   // One line per page: what it is, then what you can do. No eyebrow, no restated description.
@@ -132,6 +134,7 @@ export function AuthenticatedScreen({
       <header className="peaks-screen__header">
         {heading ?? <Typography.Title level={3} className="peaks-screen__title">{title}</Typography.Title>}
         {heading ? <h1 className="pk-visually-hidden">{title}</h1> : null}
+        {experimental && <Token label={t('Experimental')} color="yellow" icon={<Icon icon={FlaskConical} size="xsm" />} />}
         {description ? <Typography.Text type="secondary" className="peaks-screen__meta">{description}</Typography.Text> : null}
         {actions ? <Space size={8} className="peaks-screen__actions">{actions}</Space> : null}
       </header>

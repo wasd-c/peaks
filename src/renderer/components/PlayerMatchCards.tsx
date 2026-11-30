@@ -68,13 +68,12 @@ interface TagSelection {
 function TagExplanation({tag, source, activeTagId, setActiveTagId}: {tag: PerformanceTag; source: 'past' | 'match'} & TagSelection) {
   useLocale()
   const tagId = useId()
-  return <Tooltip
-    content={`${source === 'past' ? t('Past games') : t('This match')} · ${tag.detail}`}
-    hasHoverIndication={false}
-    isOpen={activeTagId === tagId}
-    onOpenChange={open => setActiveTagId(current => open ? tagId : current === tagId ? null : current)}>
-    <Token className={`pmc-tag pmc-tag--${source}`} description={tag.detail} label={tag.label} onClick={() => setActiveTagId(current => current === tagId ? null : tagId)} size="sm" />
-  </Tooltip>
+  return <Token className={`pmc-tag pmc-tag--${source}`} description={tag.detail} label={tag.label} size="sm"
+    clickTooltip={{
+      content: `${source === 'past' ? t('Past games') : t('This match')} · ${tag.detail}`,
+      isOpen: activeTagId === tagId,
+      onOpenChange: open => setActiveTagId(current => open ? tagId : current === tagId ? null : current),
+    }} />
 }
 
 function PlayerCard({player, index, team, tone, party, context, tagSelection, reorder, onSelectPlayer}: {
@@ -94,7 +93,10 @@ function PlayerCard({player, index, team, tone, party, context, tagSelection, re
   const beforeGame = !context.completed && Boolean(context.phase && context.phase !== 'live')
   const inParty = Boolean(context.phase && ['lobby', 'matchmaking', 'readycheck'].includes(context.phase))
   const statsLoading = player.statsLoading === true && !player.hidden
-  const name = player.hidden ? t('Hidden player {{number}}', {number: index + 1}) : displayName(player.riotId ?? player.name)
+  const privateSelfInParty = context.game === 'VALORANT' && inParty && player.self && player.hidden
+  const name = player.hidden
+    ? privateSelfInParty ? t('You') : t('Hidden player {{number}}', {number: index + 1})
+    : displayName(player.riotId ?? player.name)
   const profilePlayer = beforeGame ? {...player, stats: undefined, score: undefined} : player
   const profile = context.game ? matchPlayerProfile(profilePlayer, {...context, game: context.game, team: team.name}) : null
   const portrait = context.game === 'VALORANT' ? valorantAgentPortraitAsset(player.agent) : undefined
@@ -120,12 +122,12 @@ function PlayerCard({player, index, team, tone, party, context, tagSelection, re
     ? new Date(matchStats.observedAt * 1000).toLocaleTimeString(localeTags[language], {hour: '2-digit', minute: '2-digit', second: '2-digit'}) : undefined
 
   return (
-    <Card className={`pmc-card pmc-card--${tone}${rosterCard ? ' pmc-card--roster' : ''}`} data-party={party?.color} data-dragging={reorder?.dragging || reorder?.selected ? 'true' : undefined} data-drop-target={reorder?.dropTarget ? 'true' : undefined} onDragEnter={reorder?.onDragEnter} onDragOver={reorder?.onDragOver} onDrop={reorder?.onDrop} padding={0} role="group" aria-busy={statsLoading} aria-describedby={statsLoading ? statsStatusId : undefined} aria-label={[name, t(tone === 'self' ? 'You' : tone === 'ally' ? 'Ally' : tone === 'enemy' ? 'Opponent' : 'Player'), party ? t('Party {{number}}', {number: party.number}) : ''].filter(Boolean).join(', ')}>
+    <Card className={`pmc-card pmc-card--${tone}${rosterCard ? ' pmc-card--roster' : ''}`} data-party={party?.color} data-dragging={reorder?.dragging || reorder?.selected ? 'true' : undefined} data-drop-target={reorder?.dropTarget ? 'true' : undefined} onDragEnter={reorder?.onDragEnter} onDragOver={reorder?.onDragOver} onDrop={reorder?.onDrop} padding={0} role="group" aria-busy={statsLoading} aria-describedby={statsLoading ? statsStatusId : undefined} aria-label={[name, privateSelfInParty ? '' : t(tone === 'self' ? 'You' : tone === 'ally' ? 'Ally' : tone === 'enemy' ? 'Opponent' : 'Player'), party ? t('Party {{number}}', {number: party.number}) : ''].filter(Boolean).join(', ')}>
       {portrait ? <img className="pmc-card__portrait" src={portrait} alt="" aria-hidden="true" /> : null}
       <VStack className="pmc-card__content" gap={4} padding={4}>
         <VStack className="pmc-card__identity" gap={1}>
-          <HStack className="pmc-card__controls" align="center" justify="between" gap={2}>
-            <Text className="pmc-card__side" type="supporting">{player.self ? t("YOU") : player.hidden ? t("PRIVATE PLAYER") : partner ? t("PARTNER") : tone === 'ally' ? t("ALLY") : tone === 'enemy' ? t("OPPONENT") : t("PLAYER")}</Text>
+          <HStack className="pmc-card__controls" align="center" justify={privateSelfInParty ? 'end' : 'between'} gap={2}>
+            {privateSelfInParty ? null : <Text className="pmc-card__side" type="supporting">{player.self ? t("YOU") : player.hidden ? t("PRIVATE PLAYER") : partner ? t("PARTNER") : tone === 'ally' ? t("ALLY") : tone === 'enemy' ? t("OPPONENT") : t("PLAYER")}</Text>}
             <HStack align="center" gap={1}>
               {party ? <Tooltip content={t("Party {{number}} · players with this top border are grouped", {number: party.number})} hasHoverIndication={false}><HStack className="pmc-card__party" align="center" gap={1}><Icon className="pmc-card__party-icon" icon={UsersRound} label={t("Party {{number}}", {number: party.number})} /><Text className="pmc-card__party-number" type="supporting">{String(party.number).padStart(2, '0')}</Text></HStack></Tooltip> : null}
               {reorder ? <ReorderHandle name={name} reorder={reorder} /> : null}

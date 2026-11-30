@@ -670,7 +670,7 @@ def test_valorant_product_version_requires_one_active_exact_product_record() -> 
     ) is None
 
 
-def test_inactive_valorant_product_session_skips_entitlements(
+def test_inactive_valorant_product_session_confirms_no_activity_and_skips_entitlements(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     discovery = SimpleNamespace(lockfile=object())
@@ -698,11 +698,22 @@ def test_inactive_valorant_product_session_skips_entitlements(
     monkeypatch.setattr(riot_client, "RiotClientHTTP", FakeLocal)
     service = CurrentGameService()
 
-    with service._open_valorant_client(discovery) as authenticated:
-        assert authenticated is None
+    assert service._detect_valorant(discovery) is None
+    assert service.detection_available is True
 
     assert calls == ["/product-session/v1/external-sessions", "closed"]
     assert service.valorant_snapshot_failure == "valorant_session_inactive"
+
+
+@pytest.mark.parametrize("process_running", [True, False])
+def test_missing_lockfile_only_confirms_no_valorant_activity_when_riot_is_closed(
+    process_running: bool,
+) -> None:
+    service = CurrentGameService()
+    discovery = SimpleNamespace(lockfile=None, process_running=process_running)
+
+    assert service._detect_valorant(discovery) is None
+    assert service.detection_available is not process_running
 
 
 def test_active_valorant_with_http_400_entitlements_is_not_ready(

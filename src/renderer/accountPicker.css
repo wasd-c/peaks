@@ -8,6 +8,15 @@
 .pd-account-editor__avatar .ant-avatar { width: 100%; height: 100%; }
 .pd-account-editor__avatar .ant-btn > span:not(.ant-btn-icon) { display: contents; }
 .pd-account-editor__identity { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-account-editor__favorite-game.ant-btn {
+  width: var(--spacing-11);
+  height: var(--spacing-11);
+}
+.pd-account-editor__favorite-game.ant-btn[aria-pressed='true'] {
+  background: var(--color-accent-muted);
+  border-color: var(--color-accent);
+}
+.pd-account-editor__favorite-logo { width: var(--spacing-6); height: var(--spacing-6); object-fit: contain; }
 .pd-account-picker { --account-picker-row: calc(var(--spacing-12) * 2); }
 .pd-account-picker__games { flex-shrink: 0; width: var(--spacing-12); }
 .pd-account-picker__game-button.ant-btn { width: var(--spacing-12); height: var(--spacing-12); }

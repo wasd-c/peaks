@@ -4,7 +4,6 @@
   background: var(--color-background-surface);
   box-shadow: var(--shadow-high);
   overflow: hidden;
-  animation: pd-dialog-enter var(--duration-medium) var(--ease-standard) both;
 }
 
 .pd-dialog::backdrop {

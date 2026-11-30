@@ -378,6 +378,7 @@ function AuthenticatedApp({state, setState}: AuthenticatedAppProps) {
         <AntLayout.Content className="peaks-content">
       <Workspace
         profileAccount={currentProfile}
+        installedVersion={release.currentVersion}
         accountArrival={accountArrival}
         detailPath={navigation.routes.map(route => route.key)}
         onOpenAccountProfile={openAccountProfile}
@@ -443,6 +444,7 @@ function AuthenticatedApp({state, setState}: AuthenticatedAppProps) {
 
 interface WorkspaceProps {
   profileAccount?: Account
+  installedVersion: string
   accountArrival: number
   detailPath: string[]
   onOpenAccountProfile: (account: Account) => void
@@ -472,6 +474,7 @@ interface WorkspaceProps {
 
 function Workspace({
   profileAccount: currentProfile,
+  installedVersion,
   accountArrival,
   detailPath,
   onOpenAccountProfile,
@@ -756,7 +759,7 @@ function Workspace({
   ) : page === 'current' ? (
     <CurrentMatchScreen onSelectPlayer={onSelectPlayer} state={state} onStateChange={setState} />
   ) : (
-    <SettingsScreen action={action} state={state} />
+    <SettingsScreen action={action} state={state} installedVersion={installedVersion} />
   )
 
   return (

@@ -101,11 +101,12 @@ def test_launch_only_follows_successful_sign_in(
 
 @pytest.mark.parametrize("command", ["connect_riot_client", "connect_riot_qr_image"])
 @pytest.mark.parametrize("enabled", [False, True])
+@pytest.mark.parametrize("account_favorite", [None, "League of Legends"])
 def test_automatic_launch_waits_after_qr_approval_and_uses_selected_identity(
-    bridge: Bridge, monkeypatch: pytest.MonkeyPatch, command: str, enabled: bool,
+    bridge: Bridge, monkeypatch: pytest.MonkeyPatch, command: str, enabled: bool, account_favorite: str | None,
 ) -> None:
     account = bridge.accounts[0]
-    account.update(puuid="selected-account", region="pbe1")
+    account.update(puuid="selected-account", region="pbe1", favoriteGame=account_favorite)
     account.pop("leagueRegion", None)
     events = []
     monkeypatch.setattr(bridge, "_connect_riot_client", lambda *_args: events.append("approved"))
@@ -118,7 +119,9 @@ def test_automatic_launch_waits_after_qr_approval_and_uses_selected_identity(
     bridge.handle(command, {"accountId": account["id"]})
     assert events == (["approved", ("wait", 3.0), "launch"] if enabled else ["approved"])
     if enabled:
-        launch.assert_called_once_with("Teamfight Tactics", expected_puuid="selected-account", league_region="PBE")
+        launch.assert_called_once_with(
+            account_favorite or "Teamfight Tactics", expected_puuid="selected-account", league_region="PBE",
+        )
     else:
         launch.assert_not_called()
 
@@ -147,13 +150,18 @@ def test_launch_failure_preserves_approved_connection(bridge: Bridge, monkeypatc
     assert "private path" not in json.dumps(result)
 
 
-def test_manual_launch_uses_saved_favorite_and_requires_unlock(bridge: Bridge, monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("account_favorite", [None, "VALORANT"])
+def test_manual_launch_uses_saved_favorite_and_requires_unlock(
+    bridge: Bridge, monkeypatch: pytest.MonkeyPatch, account_favorite: str | None,
+) -> None:
     launch = Mock()
     monkeypatch.setattr(launcher, "launch_game", launch)
     bridge.handle("settings", {"favoriteGame": "League of Legends"})
+    bridge._active_account_id = bridge.accounts[0]["id"]
+    bridge.accounts[0]["favoriteGame"] = account_favorite
     bridge.demo = False
     result = bridge.handle("launch_favorite_game", {"executable": "arbitrary.exe"})
-    launch.assert_called_once_with("League of Legends")
+    launch.assert_called_once_with(account_favorite or "League of Legends")
     bridge_module.sleep.assert_not_called()
     assert result["operationNotice"] == "Launch request sent to Riot Client."
     # The sidebar launches the other games directly, but only allowlisted ones.

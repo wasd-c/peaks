@@ -788,6 +788,7 @@ class Bridge:
                             "characterId": item.account_icon.character_id,
                         }} if getattr(item, "account_icon", None) else {}),
                         **({"nickname": item.nickname} if getattr(item, "nickname", "") else {}),
+                        **({"favoriteGame": item.favorite_game.label} if getattr(item, "favorite_game", None) else {}),
                         "puuid": getattr(item, "puuid", None),
                         "level": getattr(item, "level", None),
                         "connected": False,
@@ -905,12 +906,14 @@ class Bridge:
         from peaks.adapters.riot.launcher import launch_game
         from peaks.domain.models import Game
 
-        # Any allowlisted game can be launched; Game.parse rejects everything else.
-        game = Game.parse(str(game)).value if game else str(self.settings["favoriteGame"])
+        account_id = after_qr_account_id or getattr(self, "_active_account_id", None)
+        account = next((item for item in self.accounts if item.get("id") == account_id), None)
+        favorite = (account or {}).get("favoriteGame") or self.settings["favoriteGame"]
+        # An explicit choice from the sign-in picker takes precedence.
+        game = Game.parse(str(game)).value if game else str(favorite)
         if after_qr_account_id is None:
             launch_game(game)
         else:
-            account = next((item for item in self.accounts if str(item.get("id", "")) == after_qr_account_id), None)
             if account is None or not (puuid := str(account.get("puuid") or "").strip()):
                 raise ValueError("The selected account identity is incomplete")
             # Approval is acknowledged before Riot's desktop QR polling catches up.
@@ -2570,6 +2573,7 @@ class Bridge:
                     valorant_region=regions["valorantRegion"],
                     account_icon=getattr(stored, "account_icon", None),
                     nickname=getattr(stored, "nickname", ""),
+                    favorite_game=getattr(stored, "favorite_game", None),
                 )
             )
         except Exception:
@@ -3006,6 +3010,11 @@ class Bridge:
             normalize_account_nickname(preferences["nickname"])
             if "nickname" in preferences else None
         )
+        favorite_game = preferences.get("favoriteGame")
+        if favorite_game is not None and (
+            not isinstance(favorite_game, str) or favorite_game not in self._game_labels()
+        ):
+            raise ValueError("Choose a supported favorite game.")
 
         icon = None
         if value is not None:
@@ -3023,6 +3032,8 @@ class Bridge:
             # show a selection that disappears the next time Peaks starts.
             self._repository.set_account_icon(
                 account_id, icon, **({"nickname": nickname} if nickname is not None else {}),
+                **({"favorite_game": Game.parse(favorite_game) if favorite_game else "global"}
+                   if "favoriteGame" in preferences else {}),
             )
         if icon is None:
             account.pop("accountIcon", None)
@@ -3034,6 +3045,10 @@ class Bridge:
             account["nickname"] = nickname
         elif nickname is not None:
             account.pop("nickname", None)
+        if favorite_game is not None:
+            account["favoriteGame"] = favorite_game
+        elif "favoriteGame" in preferences:
+            account.pop("favoriteGame", None)
 
     def state(self) -> dict[str, Any]:
         visible = not self._locked
@@ -3276,7 +3291,7 @@ class Bridge:
                 raise ValueError("Choose a character icon or restore the automatic icon")
             self._set_account_icon(
                 self._internal_account_id(str(payload.get("accountId", ""))), payload["icon"],
-                **({"nickname": payload["nickname"]} if "nickname" in payload else {}),
+                **{key: payload[key] for key in ("nickname", "favoriteGame") if key in payload},
             )
         elif command == "copy_totp":
             account_id = self._internal_account_id(str(payload.get("accountId", "")))

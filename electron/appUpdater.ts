@@ -4,8 +4,7 @@ import type {UpdatePhase, UpdateState} from './updaterTypes'
 export const PEAKS_RELEASE_PROVIDER = Object.freeze({
   provider: 'github' as const, owner: 'wasd-c', repo: 'peaks', private: false, protocol: 'https' as const,
 })
-const INITIAL_CHECK_DELAY = 10_000
-const CHECK_INTERVAL = 6 * 60 * 60 * 1000
+const CHECK_INTERVAL = 2 * 60 * 60 * 1000
 const MAX_DOWNLOAD_TIME = 30 * 60 * 1000
 
 export interface UpdaterDriver {
@@ -43,7 +42,6 @@ export class PeaksUpdater {
   private checkPending: Promise<UpdateState> | null = null
   private downloadPending = false
   private downloadToken: CancellationToken | null = null
-  private initialTimer?: ReturnType<typeof setTimeout>
   private interval?: ReturnType<typeof setInterval>
   private installTimer?: ReturnType<typeof setTimeout>
   private downloadTimer?: ReturnType<typeof setTimeout>
@@ -96,18 +94,16 @@ export class PeaksUpdater {
 
   start() {
     if (!this.driver || this.disposed || this.interval) return
-    this.initialTimer = setTimeout(() => { void this.check() }, INITIAL_CHECK_DELAY)
-    this.interval = setInterval(() => {
-      if (this.state.phase === 'idle' || this.state.phase === 'error' && !this.available) void this.check()
-    }, CHECK_INTERVAL)
-    this.initialTimer.unref?.()
+    this.interval = setInterval(() => { void this.check() }, CHECK_INTERVAL)
     this.interval.unref?.()
+    void this.check()
   }
 
   check(): Promise<UpdateState> {
-    if (!this.driver || this.disposed || this.installRequested || this.downloadPending || this.available) return Promise.resolve(this.snapshot())
+    if (!this.driver || this.disposed || this.installRequested || this.downloadPending) return Promise.resolve(this.snapshot())
     if (this.checkPending) return this.checkPending
-    this.set({phase: 'checking', message: 'Checking for updates…'})
+    this.available = false
+    this.set({phase: 'checking', version: undefined, message: 'Checking for updates…'})
     const pending = Promise.resolve().then(() => this.driver!.checkForUpdates()).then(() => this.snapshot()).catch(() => {
       this.fail('Could not check for updates. Try again.', 'check')
       return this.snapshot()
@@ -150,7 +146,6 @@ export class PeaksUpdater {
   dispose() {
     this.disposed = true
     this.installRequested = false
-    clearTimeout(this.initialTimer)
     clearInterval(this.interval)
     clearTimeout(this.installTimer)
     clearTimeout(this.downloadTimer)

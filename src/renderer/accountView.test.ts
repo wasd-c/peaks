@@ -17,8 +17,14 @@ describe('account view memory', () => {
     const storage = memoryStorage()
     persistAccountView('carousel', storage)
     expect(readAccountView(storage)).toBe('carousel')
-    persistAccountView('list', storage)
-    expect(readAccountView(storage)).toBe('list')
+    persistAccountView('grid', storage)
+    expect(readAccountView(storage)).toBe('grid')
+  })
+
+  it('opens the grid while the saved table view is unavailable', () => {
+    const storage = memoryStorage()
+    storage.setItem(ACCOUNT_VIEW_STORAGE_KEY, 'list')
+    expect(readAccountView(storage)).toBe('grid')
   })
 
   it('ignores unknown or unreadable values', () => {

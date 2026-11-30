@@ -62,7 +62,7 @@ export function SearchScreen({state, invoke, action, onSelectPlayer}: SearchScre
   }
 
   return (
-    <AuthenticatedScreen screen="search" title={t("Player search")}>
+    <AuthenticatedScreen screen="search" title={t('Player search')} experimental>
       <Flex vertical gap={16} className="pd-search">
         <Card className="pd-search-card">
           <Flex vertical gap={8}>

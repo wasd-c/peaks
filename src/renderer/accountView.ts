@@ -1,8 +1,8 @@
 import type {AuthenticatedView} from './screens/shared'
 
-/** The Accounts screen opens in the view last picked: grid, table or carousel. */
+/** The Accounts screen opens in the last available view picked. */
 export const ACCOUNT_VIEW_STORAGE_KEY = 'peaks.accountView'
-const VIEWS: readonly AuthenticatedView[] = ['grid', 'list', 'carousel']
+const VIEWS: readonly AuthenticatedView[] = ['grid', 'carousel']
 
 type ViewStorage = Pick<Storage, 'getItem' | 'setItem'>
 

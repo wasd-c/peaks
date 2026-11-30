@@ -1028,6 +1028,7 @@ class CurrentGameService:
         self._last_valorant_snapshot_failure: str | None = None
         self._last_session_game: str | None = None
         self._last_session_phase: str | None = None
+        self._last_session_was_standalone_tft = False
         self._league_rank_cache: dict[tuple[str, str, str], tuple[float, Any]] = {}
         self._league_profile_cache: dict[tuple[str, str], tuple[float, Any]] = {}
         self._tft_duo_assignments: dict[str, Any] | None = None
@@ -1102,18 +1103,24 @@ class CurrentGameService:
         league_client = LeagueClient.from_discovery()
         session_client: Any = league_client
         tft_client: Any = None
+        tft_available = False
+        priority = {"live": 4, "pregame": 3, "readycheck": 3, "matchmaking": 2, "lobby": 1}
         try:
             session_reader = getattr(league_client, "current_session", league_client.current_game)
             league_session = session_reader()
             league_available = bool(league_session or getattr(league_client, "activity_available", False))
-            if league_session is None:
+            if league_session is None or self._last_session_was_standalone_tft:
                 # Since patch 18.6 TFT runs in its own client, without LCU.
                 from peaks.adapters.riot.tft_client import StandaloneTftClient
 
                 tft_client = StandaloneTftClient.from_discovery(discovery)
-                league_session = tft_client.current_session()
-                league_available = league_available or tft_client.activity_available
-                if league_session is not None:
+                tft_session = tft_client.current_session()
+                tft_available = bool(tft_session or tft_client.activity_available)
+                if tft_session and (
+                    league_session is None
+                    or priority.get(tft_session.phase, 0) >= priority.get(league_session.phase, 0)
+                ):
+                    league_session = tft_session
                     session_client = tft_client
             league = self._league_session_view(league_session, session_client) if league_session else None
         finally:
@@ -1128,7 +1135,15 @@ class CurrentGameService:
         else:
             valorant = self._detect_valorant(discovery)
             valorant_available = self.detection_available
-            previous_available = league_available if self._last_session_game in {"League", "TFT"} else valorant_available
+            # Only the source that reported the previous session can confirm its absence.
+            if self._last_session_was_standalone_tft:
+                previous_available = tft_available
+            elif self._last_session_game in {"League", "TFT"}:
+                previous_available = league_available
+            elif self._last_session_game == "VALORANT":
+                previous_available = valorant_available
+            else:
+                previous_available = league_available or tft_available or valorant_available
             other_live = any(
                 candidate and candidate.get("phase") == "live" and candidate.get("game") != self._last_session_game
                 for candidate in (league, valorant)
@@ -1139,14 +1154,13 @@ class CurrentGameService:
                 # A live match in the other game is: nobody plays both.
                 self.detection_available = False
                 return None
-            priority = {"live": 4, "pregame": 3, "readycheck": 3, "matchmaking": 2, "lobby": 1}
             selected = max(
                 (candidate for candidate in (league, valorant) if candidate),
                 key=lambda candidate: (priority.get(candidate.get("phase", ""), 0), candidate.get("game") == self._last_session_game),
                 default=None,
             )
             if selected is None:
-                self.detection_available = league_available if self._last_session_game in {"League", "TFT"} else valorant_available if self._last_session_game == "VALORANT" else league_available or valorant_available
+                self.detection_available = previous_available
                 if self.detection_available:
                     # The observed match is over; closing its client later
                     # must not keep the next game's match hidden.
@@ -1155,6 +1169,7 @@ class CurrentGameService:
         self.detection_available = True
         self._last_session_game = str(selected["game"])
         self._last_session_phase = str(selected.get("phase", ""))
+        self._last_session_was_standalone_tft = selected is league and session_client is tft_client
         self._last_client_status["game"] = selected["game"]
         if selected is league:
             self.active_account_puuid = getattr(league_session, "own_puuid", None)
@@ -2029,6 +2044,12 @@ class CurrentGameService:
         self.active_account_puuid = None
         with self._open_valorant_client(discovery) as authenticated:
             if authenticated is None:
+                # A closed product session or client is a confirmed empty
+                # result. A failed probe while Riot is running is inconclusive.
+                self.detection_available = self._last_valorant_snapshot_failure == "valorant_session_inactive" or (
+                    self._last_valorant_snapshot_failure == "lockfile"
+                    and not getattr(discovery, "process_running", True)
+                )
                 return None
             client, puuid = authenticated
             match = client.detect()

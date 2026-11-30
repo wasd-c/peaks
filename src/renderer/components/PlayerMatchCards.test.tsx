@@ -104,6 +104,18 @@ describe('player match cards', () => {
     }
   })
 
+  it.each(['lobby', 'matchmaking', 'readycheck'] as const)('labels the incognito local player as You in %s', phase => {
+    const html = render([{name: 'Party', players: [
+      {name: 'Hidden player 1', hidden: true, self: true, riotId: 'PrivateSelf#EU'},
+      {name: 'Hidden player 2', hidden: true, riotId: 'PrivateAlly#EU'},
+      {name: 'Visible#EU', riotId: 'Visible#EU'},
+    ]}], false, {phase})
+    expect(cardNames(html)).toEqual(['You', 'Hidden player 2', 'Visible#EU'])
+    expect(html).toContain('>You</')
+    expect(html).not.toContain('PrivateSelf#EU')
+    expect(html).not.toContain('PrivateAlly#EU')
+  })
+
   it.each(['League of Legends', 'Teamfight Tactics'] as const)('uses bundled %s ranks without requiring an agent portrait', game => {
     const html = render([{name: 'Party', players: [{name: 'Friend#EUW', riotId: 'Friend#EUW', currentRank: 'Gold III', peakRank: 'Emerald II', self: true}]}], false, {game, phase: 'lobby'})
     expect(html).toContain('Gold III rank emblem')

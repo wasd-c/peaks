@@ -1,7 +1,7 @@
 import {t, useLocale, displayText} from '../i18n'
 import {useEffect, useRef, useState} from 'react'
 import {Button, Icon, ProgressBar, Text, VStack} from '../ui'
-import {Download, RefreshCw, RotateCcw} from 'lucide-react'
+import {Download, RotateCcw} from 'lucide-react'
 import {updateControl, type UpdateState} from '../updateState'
 
 export function UpdateControl({state, onAction}: {state: UpdateState; onAction: () => void}) {
@@ -16,7 +16,7 @@ export function UpdateControl({state, onAction}: {state: UpdateState; onAction: 
         label={displayText(control.busy ? state.message : control.label)}
         tooltip={displayText(state.message)}
         isIconOnly
-        icon={<Icon icon={state.phase === 'error' ? RotateCcw : control.install ? Download : RefreshCw} />}
+        icon={<Icon icon={state.phase === 'error' ? RotateCcw : Download} />}
         variant={control.install ? 'primary' : 'ghost'}
         isLoading={control.busy && !progress}
         isDisabled={control.busy}
@@ -80,16 +80,17 @@ export function SidebarUpdate() {
       if (state && !updateControl(state).busy) setState({...state, phase: 'downloading', percent: 0})
       return
     }
-    if (!state || !window.peaks || actionPending.current || updateControl(state).busy) return
+    if (!state || !window.peaks || actionPending.current) return
+    const control = updateControl(state)
+    if (!control.install) return
     actionPending.current = true
     ++requestVersion.current
-    const {command, install} = updateControl(state)
-    setState({...state, phase: install ? 'downloading' : 'checking', percent: install ? 0 : undefined, message: install ? 'Downloading update. Peaks will restart when it is ready.' : 'Checking for updates…'})
+    setState({...state, phase: 'downloading', percent: 0, message: 'Downloading update. Peaks will restart when it is ready.'})
     try {
-      const next = await window.peaks.invoke<UpdateState>(command)
+      const next = await window.peaks.invoke<UpdateState>('update_install')
       if (active.current) setState(next)
     } catch {
-      if (active.current) setState({...state, phase: 'error', retry: install ? 'install' : 'check', message: 'Peaks could not start the update. Try again.'})
+      if (active.current) setState({...state, phase: 'error', retry: 'install', message: 'Peaks could not start the update. Try again.'})
     } finally { actionPending.current = false }
   }
 

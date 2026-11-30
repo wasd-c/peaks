@@ -4,9 +4,9 @@ import {ChevronDown} from 'lucide-react'
 import {invoke} from '../bridge'
 import {displayText, t, useLocale} from '../i18n'
 import {gameProfileIcon} from '../profileAssets'
+import {PROFILE_GAMES} from '../riotProfile'
 import type {AppState, Game} from '../types'
 
-const games: readonly Game[] = ['VALORANT', 'League of Legends', 'Teamfight Tactics']
 const gameIcon = (game: Game) => <img src={gameProfileIcon(game)} alt=""
   style={{width: 'var(--spacing-6)', height: 'var(--spacing-6)', objectFit: 'contain'}} />
 
@@ -20,10 +20,11 @@ export function FavoriteGameButton({state, onStateChange, onSignInRequired}: {
   const showToast = useToast()
   const [pending, setPending] = useState<'save' | 'launch' | null>(null)
   const inFlight = useRef(false)
-  const favorite = state.settings.favoriteGame ?? 'VALORANT'
+  const globalFavorite = state.settings.favoriteGame ?? 'VALORANT'
+  const favorite = state.accounts.find(account => account.id === state.activeAccountId)?.favoriteGame ?? globalFavorite
 
   const perform = async (kind: 'save' | 'launch', game?: string) => {
-    if (inFlight.current || (kind === 'save' && game === favorite)) return
+    if (inFlight.current || (kind === 'save' && game === globalFavorite)) return
     // Launching without a signed-in account would only open Riot's login
     // screen; send the user to Accounts so they can connect one first.
     if (kind === 'launch' && !state.activeAccountId) {
@@ -54,16 +55,16 @@ export function FavoriteGameButton({state, onStateChange, onSignInRequired}: {
       style={{height: 'var(--spacing-6)', alignSelf: 'center'}} />
     <DropdownMenu presentation="popover" alignment="end" hasChevron={false}
       menuWidth="max-content"
-      button={{label: t('Choose favorite game'), tooltip: t('Choose favorite game'), isIconOnly: true,
+      button={{label: t('Choose global favorite game'), tooltip: t('Choose global favorite game'), isIconOnly: true,
         icon: <Icon icon={ChevronDown} size="sm" />, variant: 'ghost',
         style: {backgroundImage: 'none', borderInlineStart: 'none'}, isDisabled: pending !== null}}>
-      {games.map(game => <DropdownMenuItem key={game}
+      {PROFILE_GAMES.map(game => <DropdownMenuItem key={game}
         label={<HStack justify="center" align="center">
           {gameIcon(game)}
-          <VisuallyHidden>{game === favorite ? `${game} · ${t('Favorite game')}` : game}</VisuallyHidden>
+          <VisuallyHidden>{game === globalFavorite ? `${game} · ${t('Favorite game')}` : game}</VisuallyHidden>
         </HStack>}
         onClick={() => { void perform('save', game) }} isDisabled={pending !== null}
-        style={game === favorite ? {backgroundColor: 'var(--color-overlay-pressed)'} : undefined} />)}
+        style={game === globalFavorite ? {backgroundColor: 'var(--color-overlay-pressed)'} : undefined} />)}
     </DropdownMenu>
   </ButtonGroup>
 }

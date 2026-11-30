@@ -110,8 +110,10 @@ describe('bundled localization', () => {
     const onboarding = render(<OnboardingScreen onGetStarted={() => undefined} />)
     expect(onboarding).toContain(welcome)
     expect(onboarding).toContain(`>${label}</label>`)
-    const settings = render(<SettingsScreen state={state} action={async () => undefined} />)
+    const settings = render(<SettingsScreen state={state} action={async () => undefined} installedVersion="9.8.7" />)
     expect(settings).toContain(`>${label}</label>`)
+    expect(settings).toContain(language === 'ko' ? '버전 9.8.7' : 'Version 9.8.7')
+    expect(settings).not.toMatch(/\bPeaks\b/)
     for (const html of [onboarding, settings]) expect(html).toContain(language === 'ko' ? '한국어' : language === 'fr' ? 'Français' : 'English')
   })
 

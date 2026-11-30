@@ -50,19 +50,21 @@ describe('Peaks release updates', () => {
   it('checks after startup and advertises availability without downloading', async () => {
     updater.start()
     updater.start()
-    await vi.advanceTimersByTimeAsync(10_000)
+    await tick()
     expect(driver.checkForUpdates).toHaveBeenCalledTimes(1)
     expect(updater.snapshot()).toMatchObject({phase: 'available', version: '0.4.0'})
     expect(driver.downloadUpdate).not.toHaveBeenCalled()
     expect(driver.quitAndInstall).not.toHaveBeenCalled()
   })
 
-  it('rechecks periodically when up to date and deduplicates concurrent checks', async () => {
-    driver.checkForUpdates.mockImplementation(async () => { driver.emit('update-not-available', release()); return {} })
+  it('rechecks every two hours even after finding an update and deduplicates concurrent checks', async () => {
     updater.start()
-    await vi.advanceTimersByTimeAsync(10_000)
-    await vi.advanceTimersByTimeAsync(6 * 60 * 60 * 1000)
+    await tick()
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000 - 1)
+    expect(driver.checkForUpdates).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
     expect(driver.checkForUpdates).toHaveBeenCalledTimes(2)
+    driver.checkForUpdates.mockImplementation(async () => { driver.emit('update-not-available', release()); return {} })
     const first = updater.check()
     const second = updater.check()
     expect(first).toBe(second)

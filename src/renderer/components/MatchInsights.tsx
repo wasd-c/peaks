@@ -1,6 +1,6 @@
 import {t, useLocale} from '../i18n'
 import {usePlayerPrivacy} from './PlayerPrivacy'
-import {Avatar, Grid, Heading, HStack, Icon, List, ListItem, ProgressBar, Section, Text, Token, Tooltip, VStack} from '../ui'
+import {Avatar, Grid, Heading, HStack, Icon, List, ListItem, ProgressBar, Section, Text, Token, VStack} from '../ui'
 import {Crosshair, ScanLine, Sparkles, UsersRound} from 'lucide-react'
 import {valorantAgentAsset} from '../assets'
 import {matchAnalytics, playerPerformanceTags} from '../matchAnalytics'
@@ -13,9 +13,7 @@ export function PlayerPerformanceTags({player, game}: {player: MatchPlayer; game
   return (
     <HStack className="peaks-player-performance-tags" align="center" gap={1} wrap="wrap">
       {tags.map(tag => (
-        <Tooltip content={tag.detail} hasHoverIndication={false} key={tag.label}>
-          <Token color="gray" description={tag.detail} label={tag.label} size="sm" />
-        </Tooltip>
+        <Token key={tag.label} color="gray" description={tag.detail} label={tag.label} size="sm" clickTooltip={{content: tag.detail}} />
       ))}
     </HStack>
   )

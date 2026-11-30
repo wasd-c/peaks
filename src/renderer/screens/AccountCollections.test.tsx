@@ -1,6 +1,7 @@
 import {renderToStaticMarkup} from 'react-dom/server'
 import {LayerProvider} from '../ui'
 import {describe, expect, it} from 'vitest'
+import {AccountTable} from '../components/AccountTable'
 import {PlayerPrivacyProvider} from '../components/PlayerPrivacy'
 import type {AppState, Game} from '../types'
 import {OverviewScreen} from './OverviewScreen'
@@ -21,7 +22,7 @@ describe('account and watched-player collections', () => {
   it('renders a real table, defaults to recent connections and keeps icon and actions unsortable', () => {
     const tableState = {...state, accounts: state.accounts.map((account, index) => ({...account, nickname: index === 1 ? 'My account' : undefined, lastConnectedAt: index === 1 ? Date.UTC(2026, 8, 21) : undefined}))}
     const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={tableState}>
-      <OverviewScreen state={tableState} view="list" onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+      <AccountTable accounts={tableState.accounts} onSelect={noop} onUse={noop} onEdit={noop} />
     </PlayerPrivacyProvider></LayerProvider>)
     expect(html).toContain('<table')
     const headers = html.match(/<thead[\s\S]*?<\/thead>/)?.[0] ?? ''
@@ -41,8 +42,32 @@ describe('account and watched-player collections', () => {
     </PlayerPrivacyProvider></LayerProvider>)
     state.accounts.forEach(account => expect(html).toContain(account.riotId))
     expect(html).toContain('Find an account')
+    expect(html).toContain('Grid view')
+    expect(html).toContain('Carousel view')
+    expect(html).not.toContain('Table view')
     expect(html).not.toContain('All games')
     expect(html).not.toContain('role="tab"')
+  })
+
+  it('shows ranked games and marks only the current Riot session in the grid', () => {
+    const gridState = {...state, activeAccountId: 'account-1', accounts: [
+      {...state.accounts[0], connected: true, ranks: [{game: 'VALORANT' as const, tier: ' unranked '}]},
+      {...state.accounts[1], ranks: [
+        {game: 'Teamfight Tactics' as const, tier: 'Emerald', division: 'II'},
+        {game: 'League of Legends' as const, tier: 'Diamond', division: 'IV'},
+        {game: 'VALORANT' as const, tier: 'Ascendant', division: '2'},
+      ]},
+    ]}
+    const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={gridState}>
+      <OverviewScreen state={gridState} view="grid" onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+    </PlayerPrivacyProvider></LayerProvider>)
+    expect(html.match(/aria-current="true"/g)).toHaveLength(1)
+    expect(html).toMatch(/aria-label="Account1#TEST" aria-current="true"/)
+    expect(html).not.toContain('>Signed in<')
+    expect(html.match(/class="account-rank-emblem"/g)).toHaveLength(3)
+    expect(html.match(/pd-account-tile__rank"/g)).toHaveLength(3)
+    for (const rank of ['Ascendant 2', 'Diamond IV', 'Emerald II']) expect(html).toContain(`>${rank}</span>`)
+    expect(html).not.toContain('>Unranked</span>')
   })
 
   it('loops the carousel around the signed-in account and offers both arrows', () => {

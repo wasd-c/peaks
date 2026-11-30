@@ -230,6 +230,13 @@ def test_missing_endpoints_and_rosters_are_unavailable_not_fictional() -> None:
     assert client.current_session() is None and not client.activity_available
 
 
+def test_closed_league_process_confirms_no_activity() -> None:
+    client, lcu, _ = client_with({GAMEFLOW_PHASE_PATH: "InProgress"})
+    client.process_names = {"RiotClientServices.exe"}
+    assert client.current_session() is None and client.activity_available
+    assert lcu.calls == []
+
+
 @pytest.mark.parametrize("phase", ["ChampSelect", "InProgress", "Lobby", "Matchmaking"])
 def test_missing_active_roster_is_a_temporary_failure_not_an_authoritative_exit(phase: str) -> None:
     client, _, _ = client_with({GAMEFLOW_PHASE_PATH: phase})

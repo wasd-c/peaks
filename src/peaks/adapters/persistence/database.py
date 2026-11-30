@@ -16,7 +16,7 @@ from contextlib import AbstractContextManager, suppress
 from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Self
+from typing import Any, Literal, Self
 
 from peaks.domain.models import (
     Account,
@@ -65,7 +65,7 @@ class Database(AbstractContextManager["Database"]):
     ``":memory:"`` for tests.
     """
 
-    SCHEMA_VERSION = 5
+    SCHEMA_VERSION = 6
 
     def __init__(self, path: str | os.PathLike[str] | None = None) -> None:
         self.path = Path(path) if path is not None and str(path) != ":memory:" else None
@@ -228,6 +228,8 @@ class Database(AbstractContextManager["Database"]):
                     self._connection.execute("ALTER TABLE accounts ADD COLUMN account_icon_json TEXT")
                 if "nickname" not in account_columns:
                     self._connection.execute("ALTER TABLE accounts ADD COLUMN nickname TEXT NOT NULL DEFAULT ''")
+                if "favorite_game" not in account_columns:
+                    self._connection.execute("ALTER TABLE accounts ADD COLUMN favorite_game TEXT")
                 self._connection.execute(
                     "INSERT INTO schema_meta(key, value) VALUES ('version', ?) "
                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -356,6 +358,7 @@ class Database(AbstractContextManager["Database"]):
             account.valorant_region,
             _json(account.account_icon.to_dict()) if account.account_icon else None,
             account.nickname,
+            account.favorite_game.value if account.favorite_game else None,
         )
 
     def add_account(self, account: Account) -> Account:
@@ -363,8 +366,8 @@ class Database(AbstractContextManager["Database"]):
             self._connection.execute(
                 """INSERT INTO accounts(
                     account_id, game_name, tag_line, region, puuid, is_owned,
-                    created_at, last_seen_at, account_level, valorant_region, account_icon_json, nickname
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    created_at, last_seen_at, account_level, valorant_region, account_icon_json, nickname, favorite_game
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(account_id) DO UPDATE SET
                     game_name=excluded.game_name, tag_line=excluded.tag_line,
                     region=excluded.region, puuid=excluded.puuid,
@@ -404,20 +407,26 @@ class Database(AbstractContextManager["Database"]):
 
     def set_account_icon(
         self, account_id: str, icon: AccountIcon | None, *, nickname: str | None = None,
+        favorite_game: Game | Literal["global"] | None = None,
     ) -> None:
-        """Change only owned-account presentation metadata.
+        """Save owned-account preferences together.
 
-        Account refresh upserts leave both fields alone. An omitted nickname
-        preserves its current value; an empty string clears it atomically.
+        Omitted preferences preserve their values. An empty nickname clears it,
+        and a favorite of "global" restores inheritance.
         """
         if icon is not None and not isinstance(icon, AccountIcon):
             raise TypeError("icon must be an AccountIcon or None")
         if nickname is not None:
             nickname = normalize_account_nickname(nickname)
         cursor = self._execute(
-            "UPDATE accounts SET account_icon_json = ?, nickname = COALESCE(?, nickname) "
+            "UPDATE accounts SET account_icon_json = ?, nickname = COALESCE(?, nickname), "
+            "favorite_game = CASE WHEN ? THEN ? ELSE favorite_game END "
             "WHERE account_id = ? AND is_owned = 1",
-            (_json(icon.to_dict()) if icon else None, nickname, account_id),
+            (
+                _json(icon.to_dict()) if icon else None, nickname, favorite_game is not None,
+                Game.parse(favorite_game).value if favorite_game is not None and favorite_game != "global" else None,
+                account_id,
+            ),
         )
         if cursor.rowcount != 1:
             raise KeyError("Owned account was not found")
@@ -440,8 +449,12 @@ class Database(AbstractContextManager["Database"]):
         icon_data = _unjson(row["account_icon_json"])
         icon = None
         nickname = ""
+        favorite_game = None
         with suppress(TypeError, ValueError):
             nickname = normalize_account_nickname(row["nickname"])
+        if row["favorite_game"] is not None:
+            with suppress(ValueError):
+                favorite_game = Game.parse(row["favorite_game"])
         if icon_data is not None:
             # A damaged optional presentation value must not hide an account.
             with suppress(TypeError, ValueError, KeyError):
@@ -460,6 +473,7 @@ class Database(AbstractContextManager["Database"]):
             valorant_region=row["valorant_region"],
             account_icon=icon,
             nickname=nickname,
+            favorite_game=favorite_game,
         )
 
     def add_rank(self, account_id: str, rank: RankInfo) -> RankInfo:

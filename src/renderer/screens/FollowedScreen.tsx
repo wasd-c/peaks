@@ -21,7 +21,7 @@ export function WatchlistScreen({state, action, onSelectPlayer}: WatchlistScreen
   ))
   const count = state.followed.length
   return (
-    <AuthenticatedScreen screen="watchlist" title={t("Watchlist")}
+    <AuthenticatedScreen screen="watchlist" title={t('Watchlist')} experimental
       heading={<Flex gap={12} align="center">
         <Typography.Title level={3} className="peaks-screen__title">{t("Watchlist")}</Typography.Title>
         {count ? <Badge count={count} color="var(--color-background-muted)" style={{color: 'var(--color-text-secondary)', boxShadow: 'none'}} /> : null}
