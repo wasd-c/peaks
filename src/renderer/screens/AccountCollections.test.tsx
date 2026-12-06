@@ -49,13 +49,14 @@ describe('account and watched-player collections', () => {
     expect(html).not.toContain('role="tab"')
   })
 
-  it('shows ranked games and marks only the current Riot session in the grid', () => {
-    const gridState = {...state, activeAccountId: 'account-1', accounts: [
+  it('centers the account favorite and shows Roman divisions in the grid', () => {
+    const gridState: AppState = {...state, activeAccountId: 'account-1',
+      settings: {...state.settings, favoriteGame: 'League of Legends', gameLaunchMode: 'off'}, accounts: [
       {...state.accounts[0], connected: true, ranks: [{game: 'VALORANT' as const, tier: ' unranked '}]},
-      {...state.accounts[1], ranks: [
-        {game: 'Teamfight Tactics' as const, tier: 'Emerald', division: 'II'},
-        {game: 'League of Legends' as const, tier: 'Diamond', division: 'IV'},
-        {game: 'VALORANT' as const, tier: 'Ascendant', division: '2'},
+      {...state.accounts[1], favoriteGame: 'Teamfight Tactics', ranks: [
+        {game: 'Teamfight Tactics', tier: 'Emerald', division: 'II'},
+        {game: 'League of Legends', tier: 'Diamond', division: 'IV'},
+        {game: 'VALORANT', tier: 'Ascendant', division: '2'},
       ]},
     ]}
     const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={gridState}>
@@ -66,8 +67,26 @@ describe('account and watched-player collections', () => {
     expect(html).not.toContain('>Signed in<')
     expect(html.match(/class="account-rank-emblem"/g)).toHaveLength(3)
     expect(html.match(/pd-account-tile__rank"/g)).toHaveLength(3)
-    for (const rank of ['Ascendant 2', 'Diamond IV', 'Emerald II']) expect(html).toContain(`>${rank}</span>`)
+    expect(html).toContain('aria-label="Teamfight Tactics" style="grid-column:2"')
+    for (const [rank, division] of [['Ascendant 2', 'II'], ['Diamond IV', 'IV'], ['Emerald II', 'II']]) {
+      expect(html).toMatch(new RegExp(`aria-label="${rank}"[^>]*><img[^>]*><small aria-hidden="true">${division}</small>`))
+      expect(html).not.toContain(`>${rank}<`)
+    }
     expect(html).not.toContain('>Unranked</span>')
+  })
+
+  it('keeps the inherited favorite in the middle slot with only two ranks', () => {
+    const gridState: AppState = {...state, settings: {...state.settings, favoriteGame: 'Teamfight Tactics'}, accounts: [
+      {...state.accounts[0], ranks: [{game: 'VALORANT', tier: 'Radiant'}, {game: 'Teamfight Tactics', tier: 'Challenger'}]},
+    ]}
+    const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={gridState}>
+      <OverviewScreen state={gridState} view="grid" onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+    </PlayerPrivacyProvider></LayerProvider>)
+    expect(html).toContain('aria-label="VALORANT" style="grid-column:1"')
+    expect(html).toContain('aria-label="Teamfight Tactics" style="grid-column:2"')
+    expect(html).toContain('role="img" aria-label="Radiant"')
+    expect(html).toContain('role="img" aria-label="Challenger"')
+    expect(html).not.toContain('<small')
   })
 
   it('loops the carousel around the signed-in account and offers both arrows', () => {
@@ -86,6 +105,44 @@ describe('account and watched-player collections', () => {
     expect(html).toContain('aria-label="Previous account"')
     expect(html).toContain('aria-label="Next account"')
     expect(html).toContain('Carousel view')
+  })
+
+  it.each([['carousel', 'card'], ['grid', 'icon']] as const)('uses the equipped card’s %s artwork', (view, asset) => {
+    const accountState: AppState = {...state, accounts: [{
+      ...state.accounts[0],
+      accountIcon: {game: 'VALORANT', characterId: '@equipped'},
+      equippedIcons: {valorant: 'f0dd8074-4675-88bb-4824-f9b8e9091b30'},
+    }]}
+    const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={accountState}>
+      <OverviewScreen state={accountState} view={view} onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+    </PlayerPrivacyProvider></LayerProvider>)
+    expect(html).toContain(`/f0dd8074-4675-88bb-4824-f9b8e9091b30-${asset}.webp`)
+    if (view === 'carousel') expect(html).toContain('data-art="banner"')
+  })
+
+  it.each(['grid', 'carousel'] as const)('shows launch targets and local-only markers in %s', view => {
+    const launchState: AppState = {...state, settings: {...state.settings, gameLaunchMode: 'favorite', favoriteGame: 'VALORANT'},
+      accounts: [{...state.accounts[0], favoriteGame: 'Teamfight Tactics', localOnly: true}, state.accounts[1]]}
+    const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={launchState}>
+      <OverviewScreen state={launchState} view={view} onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+    </PlayerPrivacyProvider></LayerProvider>)
+    expect(html).toContain('aria-label="Start Teamfight Tactics with Account0#TEST"')
+    expect(html).toContain('aria-label="Start VALORANT with Account1#TEST"')
+    expect(html).toContain('pd-account-local-marker')
+  })
+
+  it.each(['grid', 'carousel'] as const)('shows Connect for an inactive local account in %s', view => {
+    const localState: AppState = {
+      ...state, activeAccountId: 'account-0',
+      settings: {...state.settings, gameLaunchMode: 'favorite', favoriteGame: 'VALORANT'},
+      accounts: state.accounts.slice(0, 2).map(account => ({...account, canConnectQr: false, localOnly: true})),
+    }
+    const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={localState}>
+      <OverviewScreen state={localState} view={view} onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+    </PlayerPrivacyProvider></LayerProvider>)
+    expect(html).toContain('aria-label="Start VALORANT with Account0#TEST"')
+    expect(html).toContain('aria-label="Connect Account1#TEST"')
+    expect(html).not.toContain('aria-label="Start VALORANT with Account1#TEST"')
   })
 
   it('keeps all watched players available without a game picker', () => {

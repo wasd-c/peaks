@@ -279,7 +279,7 @@ def test_enable_mfa_uses_selected_saved_session_and_keeps_secrets_out_of_respons
     assert len(service.enabled) == 1
 
 
-@pytest.mark.parametrize("condition", ["locked", "not_owned", "missing_session", "missing_identity"])
+@pytest.mark.parametrize("condition", ["locked", "not_owned", "missing_identity"])
 def test_enable_mfa_rejects_ineligible_accounts_before_contacting_riot(condition: str) -> None:
     service = FakeSetupService()
     vault = FakeVault(SecretEntry(account_id="owned-puuid", cookies={"ssid": "SESSION"}))
@@ -288,12 +288,67 @@ def test_enable_mfa_rejects_ineligible_accounts_before_contacting_riot(condition
         bridge._locked = True
     elif condition == "not_owned":
         bridge.accounts[0]["owned"] = False
-    elif condition == "missing_session":
-        vault.entry = None
     else:
         bridge.accounts[0]["puuid"] = ""
 
     with pytest.raises((ValueError, PermissionError)):
         bridge.handle("enable_riot_mfa", {"accountId": "owned-puuid"})
     assert service.enabled == []
+    assert vault.writes == []
+
+
+def test_enable_mfa_can_continue_in_a_browser_for_a_local_account(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service = FakeSetupService()
+    calls: list[dict[str, Any]] = []
+
+    def enable_from_browser(*, persist_seed: Any, cancelled: Any, **kwargs: Any) -> Any:
+        assert not cancelled()
+        calls.append(kwargs)
+        persist_seed(SEED)
+        return SimpleNamespace(seed_saved=True, verified=True, warning=None)
+
+    monkeypatch.setattr(service, "enable_from_browser", enable_from_browser, raising=False)
+    vault = FakeVault()
+    bridge = _bridge(service, vault)
+    handle = bridge.state()["accounts"][0]["id"]
+
+    assert bridge.handle("enable_riot_mfa", {"accountId": handle}) == {"nextStep": "sign_in"}
+    assert calls == service.enabled == vault.writes == []
+
+    result = bridge.handle("enable_riot_mfa", {"accountId": handle, "useBrowser": True})
+
+    assert calls == [{
+        "account_id": "owned-puuid",
+        "expected_puuid": "owned-puuid",
+        "expected_riot_id": "Peak#EUW",
+        "reusable_sso_cookies": {},
+    }]
+    assert result["verified"] is True
+    assert vault.entry is not None and vault.entry.totp_secret == SEED
+    assert not vault.entry.cookies
+
+
+@pytest.mark.parametrize(
+    ("error", "step"),
+    [
+        ("RiotMobileTotpSignInRequiredError", "sign_in"),
+        ("RiotMobileTotpEmailRequiredError", "email"),
+    ],
+)
+def test_enable_mfa_returns_a_recovery_step_without_mutating(
+    monkeypatch: pytest.MonkeyPatch, error: str, step: str,
+) -> None:
+    from peaks.application import riot_mobile_totp_setup
+
+    def enable(**_kwargs: Any) -> None:
+        raise getattr(riot_mobile_totp_setup, error)("safe setup failure")
+
+    service = FakeSetupService()
+    monkeypatch.setattr(service, "enable", enable)
+    vault = FakeVault(SecretEntry(account_id="owned-puuid", cookies={"ssid": "SESSION"}))
+    bridge = _bridge(service, vault)
+
+    assert bridge.handle("enable_riot_mfa", {"accountId": "owned-puuid"}) == {"nextStep": step}
     assert vault.writes == []

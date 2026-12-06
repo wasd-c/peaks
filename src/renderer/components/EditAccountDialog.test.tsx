@@ -68,6 +68,24 @@ describe('account icon editor privacy', () => {
     expect(html).not.toContain('PrivateNickname')
   })
 
+  it.each([
+    ['League of Legends', '/profile-icons/685.jpg'],
+    ['VALORANT', '/f0dd8074-4675-88bb-4824-f9b8e9091b30-icon.webp'],
+  ] as const)('shows the equipped %s icon before the character choices', (game, assetPath) => {
+    const html = renderToStaticMarkup(<LayerProvider>
+      <AccountIconPicker selection={{game, characterId: '@equipped'}} initialGame={game}
+        equippedIcons={{league: 685, valorant: 'f0dd8074-4675-88bb-4824-f9b8e9091b30'}}
+        onSelect={() => undefined} onClose={() => undefined} />
+    </LayerProvider>)
+    const options = html.match(/<button[^>]+pd-account-picker__character[^>]*>.*?<\/button>/g) ?? []
+    expect(options.length).toBeGreaterThan(1)
+    expect(options[0]).toContain('aria-label="Equipped icon"')
+    expect(options[0]).toContain('aria-pressed="true"')
+    expect(options[0]).toContain(assetPath)
+    expect(html).toMatch(/ant-input-prefix[^>]*><svg[^>]*lucide-search/)
+    expect(html).not.toContain('>search</')
+  })
+
   const tile = (privateMode: boolean, phase?: 'pending' | 'approved' | 'leaving') => renderToStaticMarkup(
     <LayerProvider><PlayerPrivacyProvider state={{...state, settings: {...state.settings, streamerMode: privateMode}}}>
       <AccountSelectionTile account={state.accounts[0]} isBusy={Boolean(phase)} phase={phase}

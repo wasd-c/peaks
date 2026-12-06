@@ -1,3 +1,9 @@
+import type {Account} from './types'
+
+export function needsSavedRiotSession(account: Pick<Account, 'canConnectQr'>, isActive: boolean): boolean {
+  return !isActive && account.canConnectQr === false
+}
+
 export interface AccountConnection {
   accountId: string
   phase: 'pending' | 'approved' | 'leaving'

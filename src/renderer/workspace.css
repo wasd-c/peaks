@@ -42,17 +42,17 @@
 .pd-account-tile__full-name { position: absolute; inset: 0; opacity: 0; transition: opacity var(--duration-medium-min) var(--ease-standard); }
 .pd-account-tile__region { flex-shrink: 0; padding: var(--spacing-0-5) var(--spacing-1); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-inner); font-family: var(--font-family-code); color: var(--color-text-secondary); }
 .pd-account-tile__ranks {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, calc(var(--spacing-12) + var(--spacing-6))));
   justify-content: center;
   width: 100%;
   margin-block-start: calc(-1 * var(--spacing-3));
 }
 .pd-account-tile__rank {
-  position: relative;
   display: flex;
-  align-items: end;
-  justify-content: center;
-  flex: 0 1 calc(var(--spacing-12) + var(--spacing-6));
+  flex-direction: column;
+  align-items: center;
+  gap: var(--spacing-1);
   min-width: 0;
   min-height: var(--spacing-11);
   padding-inline: var(--spacing-0-5);
@@ -62,21 +62,18 @@
 }
 .pd-account-tile__rank + .pd-account-tile__rank { border-inline-start: var(--border-width) solid var(--color-border); }
 .pd-account-tile__game {
-  position: absolute;
-  inset-block-start: var(--spacing-1-5);
-  inset-inline-start: var(--spacing-1);
   width: var(--spacing-3);
   height: var(--spacing-3);
   object-fit: contain;
 }
-.pd-account-tile__rank .account-rank-emblem { flex-direction: column; gap: 0; }
 .pd-account-tile__rank .account-rank-emblem img { width: var(--spacing-7); height: var(--spacing-7); }
+.pd-account-tile__rank .account-rank-emblem small { font-size: inherit; }
 .pd-account-tile__rank span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pd-account-tile__actions { opacity: 0; transform: translateY(var(--spacing-2)); pointer-events: none; transition: opacity var(--duration-medium) var(--ease-standard), transform var(--duration-medium) var(--ease-standard); }
 .pd-account-tile:hover .pd-account-tile__name, .pd-account-tile:focus-within .pd-account-tile__name { opacity: 0; }
 .pd-account-tile:hover .pd-account-tile__full-name, .pd-account-tile:focus-within .pd-account-tile__full-name,
 .pd-account-tile:hover .pd-account-tile__actions, .pd-account-tile:focus-within .pd-account-tile__actions { opacity: 1; transform: none; pointer-events: auto; }
-.pd-account-tile__use { background: var(--color-on-dark); color: var(--color-on-light); }
+.pd-account-tile__use { flex: 1; background: var(--color-on-dark); color: var(--color-on-light); }
 .pd-account-tile[data-phase='pending'] .pd-account-tile__content, .pd-account-tile[data-phase='approved'] .pd-account-tile__content { filter: blur(var(--spacing-1-5)); opacity: .4; }
 .pd-account-tile__status { position: absolute; inset: 0; pointer-events: none; text-align: center; transition: opacity var(--duration-slow) var(--ease-standard), transform var(--duration-slow) var(--ease-standard); }
 .pd-account-tile__check { color: var(--color-icon-green); width: var(--spacing-10); height: var(--spacing-10); padding: var(--spacing-2); border: var(--border-width) solid var(--color-border-green); border-radius: var(--radius-full); background: var(--color-background-green); animation: account-approved var(--duration-medium) var(--ease-standard) both; }

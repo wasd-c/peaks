@@ -4,6 +4,16 @@ import type {Account, Game, Match, PlayerStats} from './types'
 
 export type ProfileGame = 'riot' | Game
 export const PROFILE_GAMES: Game[] = ['VALORANT', 'League of Legends', 'Teamfight Tactics']
+
+export function favoriteGameFor(account?: Pick<Account, 'favoriteGame'> | null, globalFavorite: Game = 'VALORANT'): Game {
+  return account?.favoriteGame ?? globalFavorite
+}
+
+export function profileRankGames(favoriteGame: Game) {
+  const [firstGame, lastGame] = PROFILE_GAMES.filter(game => game !== favoriteGame)
+  return [firstGame, favoriteGame, lastGame]
+}
+
 const RUNNING_GAMES: Record<string, Game> = {VALORANT: 'VALORANT', League: 'League of Legends', TFT: 'Teamfight Tactics'}
 
 /** The profile for the game Riot Client has open (lobby, queue or match), if any. */

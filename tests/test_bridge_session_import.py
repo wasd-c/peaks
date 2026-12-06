@@ -142,9 +142,14 @@ def test_automatic_qr_is_prepared_only_after_credentials_are_identity_bound(monk
     assert "local-qr-secret" not in repr(result) + log.getvalue()
 
 
-@pytest.mark.parametrize("replaced_twice", [False, True])
-def test_automatic_qr_retries_a_replaced_prompt_once_and_verifies_every_challenge(
-    monkeypatch: pytest.MonkeyPatch, replaced_twice: bool,
+@pytest.mark.parametrize("interruptions, succeeds", [
+    ([qr_session.LocalQRSessionReplaced], True),
+    ([qr_session.LocalQRSessionReplaced, qr_session.LocalQRSessionReplaced], False),
+    ([qr_session.LocalQRSessionReplaced, qr_session.LocalQRClientRestarted], True),
+    ([qr_session.LocalQRClientRestarted, qr_session.LocalQRClientRestarted], False),
+])
+def test_automatic_qr_retries_each_interruption_once_and_verifies_every_challenge(
+    monkeypatch: pytest.MonkeyPatch, interruptions: list[type[RuntimeError]], succeeds: bool,
 ) -> None:
     from unittest.mock import Mock, call
 
@@ -152,12 +157,15 @@ def test_automatic_qr_retries_a_replaced_prompt_once_and_verifies_every_challeng
     vault.put_entry(SecretEntry("owned-puuid", cookies={"ssid": "SAVED-COOKIE"}))
     approver = FakeQrApprover()
     bridge._qr_approval_factory = lambda: approver
-    challenges = [QRLoginPayload("first-local-qr", "eu"), QRLoginPayload("second-local-qr", "eu")]
+    outcomes: list[RuntimeError | None] = [interruption() for interruption in interruptions]
+    if succeeds:
+        outcomes.append(None)
+    challenges = [QRLoginPayload(f"local-qr-{number}", "eu") for number in range(len(outcomes))]
     prepare = Mock(side_effect=challenges)
     monkeypatch.setattr(qr_session, "start_local_qr", prepare)
-    verify = Mock(side_effect=[qr_session.LocalQRSessionReplaced(), qr_session.LocalQRSessionReplaced() if replaced_twice else None])
+    verify = Mock(side_effect=outcomes)
     monkeypatch.setattr(qr_session, "wait_for_local_sign_in", verify)
-    if replaced_twice:
+    if not succeeds:
         with pytest.raises(RuntimeError, match="could not finish signing in"):
             bridge.handle("connect_riot_client", {"accountId": "owned-puuid", "qrCaptureState": "automatic"})
     else:
@@ -165,7 +173,7 @@ def test_automatic_qr_retries_a_replaced_prompt_once_and_verifies_every_challeng
     assert [entry[0] for entry in approver.session_info_calls] == challenges
     assert [entry[0] for entry in approver.approval_calls] == challenges
     assert verify.call_args_list == [call("owned-puuid", qr) for qr in challenges]
-    assert [entry.kwargs["restart_existing_client"] for entry in prepare.call_args_list] == [True, False]
+    assert [entry.kwargs["restart_existing_client"] for entry in prepare.call_args_list] == [True] + [False] * (len(challenges) - 1)
     assert approver.closed
 
 

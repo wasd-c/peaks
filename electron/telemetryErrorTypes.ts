@@ -24,6 +24,8 @@ export const BACKEND_ERROR_TYPES = [
   'HTTPError',
   'IndexError',
   'InvalidPinError',
+  'LocalQRClientRestarted',
+  'LocalQRSessionReplaced',
   'InvalidToken',
   'JSONDecodeError',
   'KeyError',

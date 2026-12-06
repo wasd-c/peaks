@@ -23,7 +23,8 @@ import {CancellationToken, NsisUpdater} from 'electron-updater'
 import {PEAKS_RELEASE_PROVIDER, PeaksUpdater} from './appUpdater'
 import {ReleaseHistory} from './releaseHistory'
 import {protectStdio} from './stdio'
-import {readWindowBehavior, writeWindowBehavior} from './windowBehavior'
+import {defaultWindowBehavior, readWindowBehavior, windowBehaviorUpdate, writeWindowBehavior} from './windowBehavior'
+import type {WindowBehaviorState} from './windowBehaviorTypes'
 import {connectAccountSwitch, recentAccountShortcuts, requestedAccountConnection, shortcutsSignature, type RecentAccountShortcut} from './accountJumpList'
 
 protectStdio()
@@ -31,12 +32,13 @@ protectStdio()
 let window: BrowserWindow | null = null
 let tray: Tray | null = null
 let quitting = false
-let minimizeOnClose = true
-let windowBehaviorFile = ''
+let windowBehavior = defaultWindowBehavior
 const quitSwitch = '--quit-peaks'
+const loginSwitch = '--peaks-startup'
 // Electron reports a renamed executable as packaged even when it loads the app from source.
 const isPackaged = app.isPackaged && !process.defaultApp
 const windowsAppId = isPackaged ? 'local.peaks.desktop' : 'local.peaks.desktop.dev'
+const startupAvailable = process.platform === 'win32' || (process.platform === 'darwin' && isPackaged)
 if (process.platform === 'win32') app.setAppUserModelId(windowsAppId)
 const singleInstance = app.requestSingleInstanceLock()
 let backend: ChildProcessWithoutNullStreams | null = null
@@ -47,6 +49,7 @@ let telemetry: Telemetry | null = null
 let appUpdater: PeaksUpdater | null = null
 let releaseHistory: ReleaseHistory | null = null
 let activityRequest: {epoch: number | undefined; promise: Promise<unknown>} | null = null
+let gameLaunchPending = false
 const totpClipboard = createSensitiveClipboard(clipboard)
 let recentAccounts: RecentAccountShortcut[] = []
 let jumpListSignature: string | null = null
@@ -81,6 +84,7 @@ function startBackend() {
       // The backend names its failure from reviewed exception types; telemetry re-validates it.
       if (response.error) request.reject(typedError(String(response.error), typeof response.errorType === 'string' ? response.errorType : 'Unclassified'))
       else {
+        if (typeof response.result?.gameLaunchPending === 'boolean') gameLaunchPending = response.result.gameLaunchPending
         // Resolve callers normally, but a reply dispatched before a privacy
         // clear must never restore the old Discord activity.
         if (request.presenceEpoch !== undefined) discordPresence?.observe(response.result, request.presenceEpoch)
@@ -97,13 +101,13 @@ function startBackend() {
     telemetry?.track('backend.failed', {reason: (error as NodeJS.ErrnoException).code})
     discordPresence?.clear()
     console.error('[backend] launch failed')
-    if (backend === child) backend = null
+    if (backend === child) { backend = null; gameLaunchPending = false }
     rejectPendingBackendRequests(pending, typedError('Peaks service could not start', 'BackendUnavailable'))
   })
   child.on('exit', code => {
     telemetry?.track('backend.stopped', {reason: quitting ? 'quit' : code === 0 ? 'clean' : 'error'})
     discordPresence?.clear()
-    if (backend === child) backend = null
+    if (backend === child) { backend = null; gameLaunchPending = false }
     rejectPendingBackendRequests(pending, typedError('Peaks service stopped', 'BackendStopped'))
   })
 }
@@ -200,7 +204,7 @@ function brandIcon(extension: 'png' | 'ico') {
   return path.join(directory, `peaks-mark.${extension}`)
 }
 
-function createWindow() {
+function createWindow(showOnReady = true) {
   nativeTheme.themeSource = 'dark'
   const icon = brandIcon('png')
   window = new BrowserWindow({width: 1440, height: 900, minWidth: 1080, minHeight: 680, icon, backgroundColor: '#090909', titleBarStyle: 'hiddenInset', show: false, webPreferences: {preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true}})
@@ -214,10 +218,10 @@ function createWindow() {
   }
   // show() alone can leave the page without keyboard focus on Windows, so the
   // lock screen's passcode field would not take typing until clicked.
-  window.once('ready-to-show', () => focusWindow())
+  if (showOnReady) window.once('ready-to-show', focusWindow)
   window.on('close', event => {
     if (quitting) return
-    if (minimizeOnClose) {
+    if (windowBehavior.minimizeOnClose) {
       event.preventDefault()
       window?.hide()
       return
@@ -260,6 +264,36 @@ function focusWindow() {
   window.show()
   window.focus()
   window.webContents.focus()
+}
+
+function loginItemOptions() {
+  // Electron 43 parses the Windows lookup path as a command line.
+  return process.platform === 'win32'
+    ? {path: `"${process.execPath}"`, args: isPackaged ? [loginSwitch] : [app.getAppPath(), loginSwitch]}
+    : {}
+}
+
+function startsAtLogin() {
+  if (!startupAvailable) return false
+  const settings = app.getLoginItemSettings(loginItemOptions())
+  if (process.platform !== 'win32') return settings.openAtLogin
+  return settings.openAtLogin && settings.launchItems.some(item =>
+    item.scope === 'user' && item.name === windowsAppId && item.enabled)
+}
+
+function windowBehaviorState(filename: string, payload: unknown): WindowBehaviorState {
+  const update = windowBehaviorUpdate(payload)
+  if (update?.key === 'startAtLogin') {
+    if (!startupAvailable) throw new Error('Startup settings are unavailable')
+    app.setLoginItemSettings({...loginItemOptions(), openAtLogin: update.value})
+  } else if (update) {
+    windowBehavior = writeWindowBehavior(filename, {...windowBehavior, [update.key]: update.value})
+  }
+  const startAtLogin = startsAtLogin()
+  if (update?.key === 'startAtLogin' && startAtLogin !== update.value) {
+    throw new Error('Could not update the login item')
+  }
+  return {...windowBehavior, startupAvailable, startAtLogin}
 }
 
 function nativeWindowLabels() {
@@ -346,6 +380,7 @@ function createTray() {
 
 app.on('second-instance', (_event, commandLine) => {
   if (commandLine.includes(quitSwitch)) { quitting = true; app.quit(); return }
+  if (commandLine.includes(loginSwitch)) return
   const accountId = requestedAccountConnection(commandLine)
   if (accountId) { connectFromTaskbar(accountId); return }
   showWindow()
@@ -354,8 +389,10 @@ app.on('second-instance', (_event, commandLine) => {
 app.whenReady().then(() => {
   if (!singleInstance || process.argv.includes(quitSwitch)) { app.quit(); return }
   const userData = app.getPath('userData')
-  windowBehaviorFile = path.join(userData, 'window-behavior.json')
-  minimizeOnClose = readWindowBehavior(windowBehaviorFile).minimizeOnClose
+  const windowBehaviorFile = path.join(userData, 'window-behavior.json')
+  windowBehavior = readWindowBehavior(windowBehaviorFile)
+  const startHidden = windowBehavior.startMinimized && (process.argv.includes(loginSwitch)
+    || (process.platform === 'darwin' && startupAvailable && app.getLoginItemSettings().wasOpenedAtLogin))
   // Detect upgrades from builds that predate release-history.json before any
   // services or renderer create preferences. Inspect file existence only.
   const existingInstallation = ['discord-presence.json', 'telemetry.json', path.join('Local Storage', 'leveldb', 'CURRENT')]
@@ -372,7 +409,9 @@ app.whenReady().then(() => {
   }
   // Keep match capture running when the renderer is throttled in the tray.
   discordHeartbeat = new DiscordActivityHeartbeat({
-    canRefresh: () => Boolean(window && !window.isDestroyed() && (!window.isVisible() || (backend && discordPresence?.canRefreshActivity()))),
+    canRefresh: () => Boolean(window && !window.isDestroyed() && (
+      gameLaunchPending || !window.isVisible() || (backend && discordPresence?.canRefreshActivity())
+    )),
     isBusy: () => pending.size > 0,
     refresh: () => telemetry!.runCommand('activity', () => callBackend('activity', {}, discordPresence?.captureSnapshotEpoch())),
   })
@@ -380,12 +419,7 @@ app.whenReady().then(() => {
   if (!isTrustedSender(event)) {
     throw new Error('Peaks rejected an untrusted renderer request')
   }
-  if (command === 'window_behavior') {
-    if (payload && typeof payload === 'object' && 'minimizeOnClose' in payload) {
-      minimizeOnClose = writeWindowBehavior(windowBehaviorFile, payload).minimizeOnClose
-    }
-    return {minimizeOnClose}
-  }
+  if (command === 'window_behavior') return windowBehaviorState(windowBehaviorFile, payload)
   if (command === 'telemetry_settings') return telemetry!.handle(payload ?? {})
   return telemetry!.runCommand(command, async () => {
   if (command === 'discord_presence') return discordPresence!.handle(payload ?? {})
@@ -443,7 +477,7 @@ app.whenReady().then(() => {
   }
   return result
   })
-}); createWindow(); app.on('activate', showWindow) })
+}); createWindow(!startHidden); app.on('activate', showWindow) })
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
 app.on('before-quit', () => {
   quitting = true

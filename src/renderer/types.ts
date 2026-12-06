@@ -179,6 +179,11 @@ export interface AccountIconSelection {
   characterId: string
 }
 
+export interface EquippedAccountIcons {
+  league?: number
+  valorant?: string
+}
+
 export interface Account {
   id: string
   riotId: string
@@ -192,6 +197,7 @@ export interface Account {
   valorantAct?: string
   avatar?: string
   accountIcon?: AccountIconSelection
+  equippedIcons?: EquippedAccountIcons
   nickname?: string
   favoriteGame?: Game
   /** Last observed Riot connection, in Unix milliseconds. Never a stats refresh. */
@@ -203,6 +209,7 @@ export interface Account {
   connected?: boolean
   canConnectQr?: boolean
   canSaveRiotSession?: boolean
+  localOnly?: boolean
   canSetupMfa?: boolean
   owned?: boolean
   initials?: string
@@ -270,6 +277,7 @@ export interface AppState {
   gameDetected: boolean
   settings: Settings
   riotClient: {detected: boolean; label: string; game?: string; sessionState?: 'active' | 'signed_out' | 'unavailable'}
+  gameLaunchUpdate?: {game: Game; phase: 'waiting' | 'launched' | 'failed'} | null
   operationNotice?: string
   /** The command needs the user's go-ahead first, e.g. closing a running game to sign out. */
   confirmationRequired?: 'close_game'
@@ -278,6 +286,8 @@ export interface AppState {
   activeAccountId?: string | null
   /** One-shot navigation result from a successful sign-in or QR approval. */
   openedAccountId?: string
+  /** Automatic add needs the user to choose a sign-in method. */
+  addAccountSourceRequired?: boolean
 }
 
 export interface TotpSetupProposal {
@@ -293,6 +303,8 @@ export interface TotpSetupResult {
   verified: boolean
   warning?: string | null
 }
+
+export type RiotMfaSetupResult = TotpSetupResult | {nextStep: 'sign_in' | 'email' | 'cancelled'}
 
 declare global {
   interface Window {

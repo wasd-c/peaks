@@ -129,6 +129,7 @@ def test_browser_onboarding_persists_identity_and_only_allowlisted_cookies() -> 
     assert account["riotId"] == "Peak Player#EUW"
     assert account["connected"] is True
     assert account["canConnectQr"] is True
+    assert account["localOnly"] is False
     assert account["canSaveRiotSession"] is True
     assert account["canSetupMfa"] is True
     assert repository.accounts["owned-puuid"].puuid == "owned-puuid"
@@ -139,6 +140,59 @@ def test_browser_onboarding_persists_identity_and_only_allowlisted_cookies() -> 
     assert secret.metadata["riot_session_offline"] is True
     assert "session-cookie" not in repr(secret)
     assert "DURABLE-REFRESH" not in repr(state) + repr(secret)
+
+
+@pytest.mark.parametrize(
+    ("active_subject", "session_state", "has_saved_account", "open_browser"),
+    [
+        ("owned-puuid", "active", True, True),
+        ("another-puuid", "active", True, False),
+        ("another-puuid", "active", False, False),
+        (None, "signed_out", True, True),
+        (None, "signed_out", False, True),
+        (None, "unavailable", True, False),
+        (OSError("Client unavailable"), "unavailable", True, False),
+    ],
+)
+def test_automatic_add_routes_to_browser_for_known_accounts_or_signed_out_clients(
+    active_subject: str | Exception | None, session_state: str,
+    has_saved_account: bool, open_browser: bool,
+) -> None:
+    browser_result = _result()
+    browser_result.identity.puuid = "new-browser-puuid"
+    bridge, repository, _ = _bridge(browser_result)
+    if has_saved_account:
+        repository.add_account(Account("owned-puuid", "Peak Player", "EUW", "EUW", "owned-puuid"))
+    bridge._load_database()
+    bridge._active_account_id = "owned-puuid"
+    before = set(repository.accounts)
+    calls: list[str] = []
+
+    def read_active_subject() -> str | None:
+        if isinstance(active_subject, Exception):
+            raise active_subject
+        return active_subject
+
+    def add_account(*, source: str) -> Any:
+        calls.append(source)
+        return browser_result
+
+    bridge._current_game_factory = lambda: SimpleNamespace(
+        active_riot_subject=read_active_subject, riot_session_state=session_state,
+    )
+    bridge._account_onboarding_factory = lambda: SimpleNamespace(add_account=add_account)
+    result = bridge.handle("add_account", {"source": "automatic"})
+
+    if open_browser:
+        assert calls == ["browser"]
+        assert result["openedAccountId"] == result["accounts"][0]["id"]
+        assert "addAccountSourceRequired" not in result
+        assert set(repository.accounts) == before | {"new-browser-puuid"}
+    else:
+        assert calls == []
+        assert result["addAccountSourceRequired"] is True
+        assert "openedAccountId" not in result
+        assert set(repository.accounts) == before
 
 
 def test_readding_same_puuid_updates_in_place() -> None:
@@ -173,9 +227,67 @@ def test_local_client_onboarding_never_writes_session_secrets() -> None:
     assert vault.entries == {}
     assert bridge.accounts[0]["connected"] is False
     assert state["accounts"][0]["canConnectQr"] is False
+    assert state["accounts"][0]["localOnly"] is True
     assert state["accounts"][0]["canSaveRiotSession"] is True
     assert state["accounts"][0]["canSetupMfa"] is False
     assert "reusable session was not available" in state["operationNotice"]
+
+
+def test_open_riot_account_uses_only_the_selected_vault_entry() -> None:
+    cookies = {"ssid": "browser-session", "sub": "owned-puuid"}
+    result = _result(cookies=cookies)
+    result.refresh_token = "desktop-refresh"
+    bridge, _, vault = _bridge(result)
+    account_id = bridge.handle("add_account", {})["openedAccountId"]
+    rotated = {**cookies, "ssid": "renewed-browser-session"}
+
+    def renew(saved: dict[str, str]) -> SimpleNamespace:
+        assert saved == cookies
+        return SimpleNamespace(access_token="verified-token", cookies=rotated)
+
+    bridge._session_importer_factory = lambda: SimpleNamespace(
+        refresh_authorization=renew,
+        fetch_identity=lambda _token: result.identity,
+        close=lambda: None,
+    )
+    received: list[Any] = []
+
+    def open_browser(saved: object) -> bool:
+        received.append(saved)
+        return False
+
+    bridge._riot_account_browser = SimpleNamespace(open=open_browser)
+
+    assert bridge.handle("open_riot_account", {"accountId": account_id}) == {"opened": True, "signInRequired": False}
+    assert received == [rotated]
+    assert dict(vault.entries["owned-puuid"].cookies) == rotated
+    assert vault.entries["owned-puuid"].refresh_token == "desktop-refresh"
+    with pytest.raises(ValueError):
+        bridge.handle("open_riot_account", {"accountId": "another-account"})
+    assert received == [rotated]
+
+
+def test_expired_web_cookie_does_not_invalidate_desktop_reconnection() -> None:
+    from peaks.adapters.riot.session_import import SessionReauthenticationRequired
+
+    result = _result(cookies={"ssid": "expired-web-session", "sub": "owned-puuid"})
+    result.refresh_token = "desktop-refresh"
+    bridge, _, vault = _bridge(result)
+    account_id = bridge.handle("add_account", {})["openedAccountId"]
+
+    def reject_cookie(_saved: dict[str, str]) -> None:
+        raise SessionReauthenticationRequired("auth")
+
+    def open_browser(cookies: object) -> bool:
+        assert cookies is None
+        return True
+
+    bridge._session_importer_factory = lambda: SimpleNamespace(refresh_authorization=reject_cookie, close=lambda: None)
+    bridge._riot_account_browser = SimpleNamespace(open=open_browser)
+
+    assert bridge.handle("open_riot_account", {"accountId": account_id}) == {"opened": True, "signInRequired": True}
+    assert bridge.state()["accounts"][0]["canConnectQr"] is True
+    assert vault.entries["owned-puuid"].refresh_token == "desktop-refresh"
 
 
 def test_browser_onboarding_rejects_non_allowlisted_cookie() -> None:

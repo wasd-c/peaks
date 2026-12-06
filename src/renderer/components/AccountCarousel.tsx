@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent} from 'react'
-import {ArrowUpRight, Check, ChevronLeft, ChevronRight, LogIn, Pencil, UserRound} from 'lucide-react'
-import type {Account} from '../types'
+import {ArrowUpRight, Check, ChevronLeft, ChevronRight, Pencil, UserRound} from 'lucide-react'
+import type {Account, Game} from '../types'
 import type {AccountConnection} from '../accountConnection'
 import {resolveAccountIcon} from '../accountIcons'
 import {accountRegionForGame} from '../accountRegions'
@@ -10,6 +10,7 @@ import {championArtwork, gameProfileIcon} from '../profileAssets'
 import {rankLabel} from '../screens/shared'
 import {Button, HStack, Icon, Spinner, StatusDot, Text, VStack} from '../ui'
 import {AccountRankEmblem} from './AccountRankEmblem'
+import {AccountUseButton, LocalAccountMarker} from './AccountPickerControls'
 import {usePlayerPrivacy} from './PlayerPrivacy'
 import './accountCarousel.css'
 
@@ -23,10 +24,11 @@ export function loopCopies(count: number) {
   return count > 1 ? Math.max(3, 2 * Math.ceil(FILL / count) + 1) : 1
 }
 
-export function AccountCarousel({accounts, activeAccountId, connection, onSelect, onUse, onEdit}: {
+export function AccountCarousel({accounts, activeAccountId, connection, launchGameFor, onSelect, onUse, onEdit}: {
   accounts: Account[]
   activeAccountId?: string | null
   connection?: AccountConnection | null
+  launchGameFor?: (account: Account) => Game | undefined
   onSelect: (account: Account) => void
   onUse: (account: Account) => void
   onEdit: (account: Account) => void
@@ -177,7 +179,7 @@ export function AccountCarousel({accounts, activeAccountId, connection, onSelect
     <div ref={trackRef} id={trackId} className="pd-account-carousel__track" role="list" onScroll={schedule}>
       {track.map(({index, account, copy}) => <AccountSlide key={`${copy}:${account.id}`} account={account}
         index={index % count} count={count} isHidden={index !== current && (copy !== Math.floor(copies / 2) || account.id === currentAccount?.id)}
-        isCurrent={index === current} isActive={account.id === activeAccountId}
+        isCurrent={index === current} isActive={account.id === activeAccountId} launchGame={launchGameFor?.(account)}
         phase={connection?.accountId === account.id ? connection.phase : undefined} isBusy={Boolean(connection)}
         onFocus={() => scrollToIndex(index)} onSelect={() => onSelect(account)} onUse={() => onUse(account)} onEdit={() => onEdit(account)} />)}
     </div>
@@ -199,13 +201,14 @@ export function AccountCarousel({accounts, activeAccountId, connection, onSelect
   </div>
 }
 
-function AccountSlide({account, index, count, isHidden, isCurrent, isActive, phase, isBusy, onFocus, onSelect, onUse, onEdit}: {
+function AccountSlide({account, index, count, isHidden, isCurrent, isActive, launchGame, phase, isBusy, onFocus, onSelect, onUse, onEdit}: {
   account: Account
   index: number
   count: number
   isHidden: boolean
   isCurrent: boolean
   isActive: boolean
+  launchGame?: Game
   phase?: AccountConnection['phase']
   isBusy: boolean
   onFocus: () => void
@@ -222,8 +225,9 @@ function AccountSlide({account, index, count, isHidden, isCurrent, isActive, pha
   const artwork = resolveAccountIcon(account)
   const splash = artwork?.game === 'League of Legends' ? championArtwork(artwork.characterId) : undefined
   const portrait = artwork?.game === 'VALORANT' ? valorantAgentPortraitAsset(artwork.characterId) : undefined
-  const image = splash ?? portrait ?? artwork?.image
-  const artStyle = splash ? 'splash' : portrait ? 'agent' : image ? 'icon' : 'empty'
+  const banner = artwork?.bannerImage
+  const image = banner ?? splash ?? portrait ?? artwork?.image
+  const artStyle = banner ? 'banner' : splash ? 'splash' : portrait ? 'agent' : image ? 'icon' : 'empty'
   const profileLabel = t('Open profile for {{name}}', {name: identity})
   const region = accountRegionForGame(account, 'League of Legends') ?? accountRegionForGame(account, 'VALORANT')
   const ranks = account.ranks.filter(rank => rank.tier && rank.tier.toLowerCase() !== 'unranked')
@@ -234,13 +238,14 @@ function AccountSlide({account, index, count, isHidden, isCurrent, isActive, pha
     aria-current={isCurrent ? 'true' : undefined} data-current={isCurrent} data-active={isActive}
     onClick={event => { if (!isCurrent) { event.preventDefault(); onFocus() } }}>
     <div className="pd-account-carousel__card" inert={!isCurrent}>
-      <div className="pd-account-carousel__art" data-art={artStyle}>
+      <div className="pd-account-carousel__art" data-art={artStyle} data-local-only={account.localOnly || undefined}>
         <Button className="pd-account-carousel__portrait" variant="ghost" label={profileLabel}
           tooltip={isCurrent && profileLabel} onClick={onSelect} isDisabled={Boolean(phase)}>
-          {image ? <img className="pd-account-carousel__image" src={image} alt="" loading="lazy" draggable={false} />
+          {image ? <img className="pd-account-carousel__image" src={image} alt="" loading="lazy" referrerPolicy="no-referrer" draggable={false} />
             : <Icon className="pd-account-carousel__placeholder" icon={UserRound} />}
           <span className="pd-account-carousel__open"><Icon icon={ArrowUpRight} size="lg" /></span>
         </Button>
+        {account.localOnly && <LocalAccountMarker />}
         {isActive ? <HStack className="pd-account-carousel__badge" align="center" gap={1.5}>
           <span aria-hidden="true"><StatusDot variant="success" label={t('Active Riot account')} /></span>
           <Text type="inherit" weight="semibold" color="inherit">{t('Signed in')}</Text>
@@ -263,8 +268,7 @@ function AccountSlide({account, index, count, isHidden, isCurrent, isActive, pha
           {phase === 'pending' ? <Spinner label={t('Waiting for Riot approval')} /> : <Icon icon={Check} color="success" />}
           <Text type="inherit" weight="semibold">{phase === 'pending' ? t('Connecting…') : t('Approved by Riot')}</Text>
         </HStack> : <HStack className="pd-account-carousel__actions" gap={2}>
-          <Button className="pd-account-carousel__use" variant="primary" icon={<Icon icon={LogIn} />}
-            label={t('Use {{name}}', {name: identity})} onClick={onUse} isDisabled={isBusy}>{t('Use')}</Button>
+          <AccountUseButton className="pd-account-carousel__use" account={account} identity={identity} isActive={isActive} game={launchGame} onClick={onUse} isDisabled={isBusy} />
           <Button className="pd-account-carousel__edit" variant="secondary" icon={<Icon icon={Pencil} />} isIconOnly
             label={t('Edit {{name}}', {name: identity})} tooltip={t('Edit')} onClick={onEdit} isDisabled={isBusy} />
         </HStack>}

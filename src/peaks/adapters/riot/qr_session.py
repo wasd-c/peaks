@@ -9,15 +9,21 @@ from __future__ import annotations
 import platform
 from collections.abc import Callable
 from contextlib import ExitStack, suppress
+from dataclasses import dataclass, field
 from time import sleep
 from typing import Any
 
-from .client import RiotClientError, RiotClientHTTP, RiotClientUnavailable
+from .client import (
+    EXTERNAL_SESSIONS_PATH,
+    RiotClientError,
+    RiotClientHTTP,
+    RiotClientUnavailable,
+)
+from .client import local_authorization_subject as _subject
 from .discovery import RiotLockfile, discover_riot_client
 from .launcher import open_riot_client
 from .qr import QRLoginPayload, QRParseError, parse_qr_text
 
-_AUTHORIZATION = "/rso-auth/v1/authorization"
 _AUTHENTICATION = "/rso-authenticator/v1/authentication"
 _SESSION = "/player-session-lifecycle/v1/session"
 _READY = "/rso-auth/configuration/v3/ready-state"
@@ -28,22 +34,18 @@ class LocalQRSessionReplaced(RuntimeError):
     """Riot's newly mounted login form replaced our pending QR challenge."""
 
 
+class LocalQRClientRestarted(RuntimeError):
+    """The local client that owned the approved challenge was replaced."""
+
+
+@dataclass(frozen=True, slots=True)
+class LocalQRChallenge(QRLoginPayload):
+    lockfile: RiotLockfile = field(repr=False)
+
+
 def _check_cancelled(cancelled: Callable[[], bool] | None) -> None:
     if cancelled is not None and cancelled():
         raise RuntimeError("Connection cancelled")
-
-
-def _subject(client: RiotClientHTTP) -> str | None:
-    try:
-        authorization = client.get_json(_AUTHORIZATION)
-    except RiotClientError as error:
-        if error.status_code == 404 or (error.status_code == 400 and error.detail_code == "authorization_missing"):
-            return None
-        raise
-    if not isinstance(authorization, dict):
-        raise RuntimeError("Riot Client returned an invalid sign-in state. Try again.")
-    subject = authorization.get("subject")
-    return subject if isinstance(subject, str) and subject else None
 
 
 def _require_success(status: int, message: str) -> None:
@@ -51,13 +53,18 @@ def _require_success(status: int, message: str) -> None:
         raise RuntimeError(message)
 
 
-def _wait_for_client(cancelled: Callable[[], bool] | None = None) -> RiotLockfile:
-    for attempt in range(40):
+def _wait_for_client(
+    cancelled: Callable[[], bool] | None = None, *, open_when_closed: bool = False,
+) -> RiotLockfile:
+    for attempt in range(70):
         _check_cancelled(cancelled)
         discovered = discover_riot_client()
         if discovered.lockfile is not None:
             return discovered.lockfile
-        if attempt < 39:
+        if open_when_closed and not discovered.client_process_running:
+            open_riot_client()
+            open_when_closed = False
+        if attempt < 69:
             sleep(0.5)
     raise RuntimeError("Riot Client is taking too long to open. Try Connect again shortly.")
 
@@ -69,6 +76,8 @@ def _wait_for_authorization_route(client: RiotClientHTTP, cancelled: Callable[[]
         try:
             return _subject(client)
         except RiotClientError as error:
+            if discover_riot_client().lockfile != client.lockfile:
+                raise LocalQRClientRestarted from None
             if error.status_code not in {None, 400, 503}:
                 raise
             if attempt < 39:
@@ -164,14 +173,13 @@ _SIGN_OUT_POLLS = 40
 _SIGN_OUT_RETRY_POLLS = 6
 _UNREACHABLE_POLLS = 4
 _GAMES_RELEASE_POLLS = 20
-_EXTERNAL_SESSIONS = "/product-session/v1/external-sessions"
 _GAME_PRODUCTS = frozenset({"valorant", "league_of_legends", "teamfighttactics"})
 
 
 def _tracks_a_game(client: RiotClientHTTP) -> bool:
     """Whether Riot Client still holds a game session (it outlives the process briefly)."""
     try:
-        sessions = client.get_json(_EXTERNAL_SESSIONS)
+        sessions = client.get_json(EXTERNAL_SESSIONS_PATH)
     except RiotClientError:
         return False
     if not isinstance(sessions, dict):
@@ -254,19 +262,38 @@ def sign_out_local_riot(expected_puuid: str, *, close_games: bool = False) -> bo
 def start_local_qr(
     expected_puuid: str, *, language: str = "en", restart_existing_client: bool = True,
     cancelled: Callable[[], bool] | None = None,
-) -> QRLoginPayload | None:
+) -> LocalQRChallenge | None:
     """Return a fresh local challenge, or None if the selected account is signed in.
 
     Validate reusable credentials first. Riot's normal sign-out and quit actions
-    own permission checks. A replaced QR is retried without another restart.
+    own permission checks. Restart only after signing out another account in
+    an existing client. A replaced QR is retried without another restart.
     """
     if not expected_puuid:
         raise ValueError("The selected account identity is incomplete")
     _check_cancelled(cancelled)
-    was_running = discover_riot_client().lockfile is not None
-    open_riot_client()
-    lockfile = _wait_for_client(cancelled)
+    discovered = discover_riot_client()
+    lockfile = discovered.lockfile
+    restart_after_switch = restart_existing_client and lockfile is not None
+    if lockfile is None:
+        if not discovered.client_process_running:
+            open_riot_client()
+        lockfile = _wait_for_client(cancelled, open_when_closed=discovered.client_process_running)
+    for attempt in range(2):
+        try:
+            return _prepare_local_qr(lockfile, expected_puuid, language, restart_after_switch, cancelled)
+        except LocalQRClientRestarted:
+            if attempt:
+                break
+            lockfile = _wait_for_client(cancelled, open_when_closed=True)
+            restart_after_switch = False
+    raise RuntimeError("Riot Client is not ready for QR sign-in. Try Connect again shortly.")
 
+
+def _prepare_local_qr(
+    lockfile: RiotLockfile, expected_puuid: str, language: str, restart_after_switch: bool,
+    cancelled: Callable[[], bool] | None,
+) -> LocalQRChallenge | None:
     try:
         with ExitStack() as resources:
             client = resources.enter_context(RiotClientHTTP(lockfile, timeout=3.0))
@@ -274,25 +301,33 @@ def start_local_qr(
             if subject == expected_puuid:
                 return None
             if subject is not None:
-                response = client.request("DELETE", _SESSION)
-                _require_success(response.status_code, "Riot Client could not switch accounts. Finish the current game or sign out in Riot Client, then try again.")
+                try:
+                    response = client.request("DELETE", _SESSION)
+                except RiotClientUnavailable:
+                    # The request can outlast the connection while Riot ends the session.
+                    pass
+                else:
+                    _require_success(response.status_code, "Riot Client could not switch accounts. Finish the current game or sign out in Riot Client, then try again.")
                 for attempt in range(10):
                     _check_cancelled(cancelled)
-                    if _subject(client) is None:
+                    subject = _wait_for_authorization_route(client, cancelled)
+                    if subject is None:
                         break
+                    if subject == expected_puuid:
+                        return None
                     if attempt < 9:
                         sleep(0.5)
                 else:
                     raise RuntimeError("Riot Client has not finished signing out. Try Connect again shortly.")
 
-            if was_running and restart_existing_client:
-                lockfile = _restart_signed_out_client(client, lockfile, cancelled)
-                client = resources.enter_context(RiotClientHTTP(lockfile, timeout=3.0))
-                subject = _wait_for_authorization_route(client, cancelled)
-                if subject == expected_puuid:
-                    return None
-                if subject is not None:
-                    raise RuntimeError("Riot Client signed in to a different account. Try Connect again.")
+                if restart_after_switch:
+                    lockfile = _restart_signed_out_client(client, lockfile, cancelled)
+                    client = resources.enter_context(RiotClientHTTP(lockfile, timeout=3.0))
+                    subject = _wait_for_authorization_route(client, cancelled)
+                    if subject == expected_puuid:
+                        return None
+                    if subject is not None:
+                        raise RuntimeError("Riot Client signed in to a different account. Try Connect again.")
 
             for attempt in range(20):
                 _check_cancelled(cancelled)
@@ -306,7 +341,9 @@ def start_local_qr(
                         if isinstance(prompt, dict) and prompt.get("type") in {"auth", "error"}:
                             break
                 except RiotClientError as error:
-                    if error.status_code not in {404, 503}:
+                    if discover_riot_client().lockfile != lockfile:
+                        raise LocalQRClientRestarted from None
+                    if error.status_code not in {None, 404, 503}:
                         raise
                 if attempt < 19:
                     sleep(0.5)
@@ -330,8 +367,13 @@ def start_local_qr(
             suuid, cluster = challenge.get("suuid"), challenge.get("cluster")
             if not isinstance(suuid, str) or not isinstance(cluster, str):
                 raise QRParseError("Missing local challenge fields")
-            return parse_qr_text(f"{suuid}:{cluster}")
-    except (RiotClientError, QRParseError):
+            qr = parse_qr_text(f"{suuid}:{cluster}")
+            return LocalQRChallenge(qr.suuid, qr.cluster, lockfile)
+    except RiotClientError:
+        if discover_riot_client().lockfile != lockfile:
+            raise LocalQRClientRestarted from None
+        raise RuntimeError("Riot Client could not prepare QR sign-in. Try again shortly.") from None
+    except QRParseError:
         raise RuntimeError("Riot Client could not prepare QR sign-in. Try again shortly.") from None
 
 
@@ -344,10 +386,10 @@ def wait_for_local_sign_in(
     that case so the caller can prepare and approve one fresh local challenge.
     Never move presentation tokens out of Riot or accept another identity.
     """
-    discovered = discover_riot_client()
-    if discovered.lockfile is None:
-        raise RuntimeError("Riot Client has not finished signing in. Try Connect again shortly.")
-    with RiotClientHTTP(discovered.lockfile, timeout=3.0) as client:
+    lockfile = discover_riot_client().lockfile
+    if lockfile is None or (isinstance(qr, LocalQRChallenge) and qr.lockfile != lockfile):
+        raise LocalQRClientRestarted
+    with RiotClientHTTP(lockfile, timeout=3.0) as client:
         for attempt in range(40):
             _check_cancelled(cancelled)
             try:
@@ -367,6 +409,11 @@ def wait_for_local_sign_in(
                     ):
                         raise LocalQRSessionReplaced("Riot Client replaced the pending QR session.")
             except RiotClientError as error:
+                # Riot can install an update and restart while an approved QR
+                # is pending. Recover on its new endpoint instead of polling
+                # the old port until the sign-in times out.
+                if discover_riot_client().lockfile != lockfile:
+                    raise LocalQRClientRestarted from None
                 if error.status_code not in {None, 404, 503}:
                     raise RuntimeError("Riot Client could not finish signing in. Try Connect again shortly.") from None
             if attempt < 39:

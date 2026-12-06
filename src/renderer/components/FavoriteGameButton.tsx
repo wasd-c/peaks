@@ -4,7 +4,7 @@ import {ChevronDown} from 'lucide-react'
 import {invoke} from '../bridge'
 import {displayText, t, useLocale} from '../i18n'
 import {gameProfileIcon} from '../profileAssets'
-import {PROFILE_GAMES} from '../riotProfile'
+import {favoriteGameFor, PROFILE_GAMES} from '../riotProfile'
 import type {AppState, Game} from '../types'
 
 const gameIcon = (game: Game) => <img src={gameProfileIcon(game)} alt=""
@@ -21,7 +21,7 @@ export function FavoriteGameButton({state, onStateChange, onSignInRequired}: {
   const [pending, setPending] = useState<'save' | 'launch' | null>(null)
   const inFlight = useRef(false)
   const globalFavorite = state.settings.favoriteGame ?? 'VALORANT'
-  const favorite = state.accounts.find(account => account.id === state.activeAccountId)?.favoriteGame ?? globalFavorite
+  const favorite = favoriteGameFor(state.accounts.find(account => account.id === state.activeAccountId), globalFavorite)
 
   const perform = async (kind: 'save' | 'launch', game?: string) => {
     if (inFlight.current || (kind === 'save' && game === globalFavorite)) return

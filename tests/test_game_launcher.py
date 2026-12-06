@@ -8,10 +8,13 @@ from unittest.mock import Mock, call
 
 import pytest
 
-from peaks import bridge as bridge_module
 from peaks.adapters.persistence import Database
 from peaks.adapters.riot import launcher
-from peaks.adapters.riot.client import RiotClientError
+from peaks.adapters.riot.client import (
+    EXTERNAL_SESSIONS_PATH,
+    RiotClientError,
+    RiotClientUnavailable,
+)
 from peaks.adapters.riot.discovery import RiotLockfile
 from peaks.bridge import Bridge
 from peaks.domain.models import Game, Settings
@@ -26,14 +29,15 @@ _LEAGUE_EDGE_URL = "https://league.example.invalid"
 _LEAGUE_CONTEXT_CALL = call.request("PUT", "/player-session-lifecycle/v1/product-context", json_body={
     "productContext": {"productId": "league_of_legends", "patchlineId": "live"},
 })
+_READ_PATCH_STATE = launcher._patch_state
 
 
 @pytest.fixture(autouse=True)
 def no_live_riot_requests(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(launcher, "discover_riot_client", lambda: SimpleNamespace(lockfile=None, executable=None))
+    monkeypatch.setattr(launcher, "discover_riot_client", lambda: SimpleNamespace(lockfile=None, executable=None, client_process_running=False))
     monkeypatch.setattr(launcher, "RiotClientHTTP", Mock(side_effect=AssertionError("Unexpected live Riot request")))
     monkeypatch.setattr(launcher, "sleep", Mock())
-    monkeypatch.setattr(bridge_module, "sleep", Mock())
+    monkeypatch.setattr(launcher, "_patch_state", lambda *_args: None)
 
 
 @pytest.fixture
@@ -96,13 +100,13 @@ def test_launch_only_follows_successful_sign_in(
     assert events == (["approved", "launch"] if enabled else ["approved"])
     assert result["openedAccountId"] == bridge.accounts[0]["id"]
     if enabled:
-        launch.assert_called_once_with(after_qr_account_id=bridge.accounts[0]["id"])
+        launch.assert_called_once_with(after_qr_account_id=bridge.accounts[0]["id"], game=None)
 
 
 @pytest.mark.parametrize("command", ["connect_riot_client", "connect_riot_qr_image"])
 @pytest.mark.parametrize("enabled", [False, True])
 @pytest.mark.parametrize("account_favorite", [None, "League of Legends"])
-def test_automatic_launch_waits_after_qr_approval_and_uses_selected_identity(
+def test_automatic_launch_follows_qr_approval_and_uses_selected_identity(
     bridge: Bridge, monkeypatch: pytest.MonkeyPatch, command: str, enabled: bool, account_favorite: str | None,
 ) -> None:
     account = bridge.accounts[0]
@@ -111,13 +115,12 @@ def test_automatic_launch_waits_after_qr_approval_and_uses_selected_identity(
     events = []
     monkeypatch.setattr(bridge, "_connect_riot_client", lambda *_args: events.append("approved"))
     monkeypatch.setattr(bridge, "state", lambda: {})
-    monkeypatch.setattr(bridge_module, "sleep", lambda seconds: events.append(("wait", seconds)))
     launch = Mock(side_effect=lambda *_args, **_kwargs: events.append("launch"))
     monkeypatch.setattr(launcher, "launch_game", launch)
     bridge.settings.update(autoLaunchFavoriteGame=enabled, favoriteGame="Teamfight Tactics")
     bridge.demo = False
     bridge.handle(command, {"accountId": account["id"]})
-    assert events == (["approved", ("wait", 3.0), "launch"] if enabled else ["approved"])
+    assert events == (["approved", "launch"] if enabled else ["approved"])
     if enabled:
         launch.assert_called_once_with(
             account_favorite or "Teamfight Tactics", expected_puuid="selected-account", league_region="PBE",
@@ -137,7 +140,6 @@ def test_no_launch_on_failed_sign_in_or_unrelated_actions(bridge: Bridge, monkey
     with pytest.raises(RuntimeError, match="QR failed"):
         bridge.handle("connect_riot_client", {"accountId": bridge.accounts[0]["id"]})
     launch.assert_not_called()
-    bridge_module.sleep.assert_not_called()
 
 
 def test_launch_failure_preserves_approved_connection(bridge: Bridge, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -162,7 +164,6 @@ def test_manual_launch_uses_saved_favorite_and_requires_unlock(
     bridge.demo = False
     result = bridge.handle("launch_favorite_game", {"executable": "arbitrary.exe"})
     launch.assert_called_once_with(account_favorite or "League of Legends")
-    bridge_module.sleep.assert_not_called()
     assert result["operationNotice"] == "Launch request sent to Riot Client."
     # The sidebar launches the other games directly, but only allowlisted ones.
     bridge.handle("launch_favorite_game", {"game": "Teamfight Tactics", "executable": "arbitrary.exe"})
@@ -185,12 +186,30 @@ def test_preview_never_starts_a_real_game(bridge: Bridge, monkeypatch: pytest.Mo
     assert not Settings.from_dict({"auto_launch_favorite_game": "false"}).auto_launch_favorite_game
 
 
+def test_active_account_launch_is_bound_to_the_selected_identity(bridge: Bridge, monkeypatch: pytest.MonkeyPatch) -> None:
+    account = bridge.accounts[0]
+    account.update(puuid="selected-account", leagueRegion="PBE", favoriteGame="Teamfight Tactics")
+    bridge.demo = False
+    bridge._active_account_id = str(account["id"])
+    renderer_id = bridge._renderer_account_id(bridge._active_account_id)
+    launch = Mock()
+    monkeypatch.setattr(launcher, "launch_game", launch)
+
+    bridge.handle("launch_favorite_game", {"accountId": renderer_id})
+    launch.assert_called_once_with("Teamfight Tactics", expected_puuid="selected-account", league_region="PBE")
+    bridge._active_account_id = None
+    with pytest.raises(ValueError, match="no longer signed in"):
+        bridge.handle("launch_favorite_game", {"accountId": renderer_id})
+    assert launch.call_count == 1
+
+
 @pytest.fixture
 def local_riot_client(monkeypatch: pytest.MonkeyPatch) -> Mock:
     lock = RiotLockfile("Riot Client", 42, 12345, "local-test-secret")
     monkeypatch.setattr(launcher.platform, "system", lambda: "Windows")
     monkeypatch.setattr(launcher, "discover_riot_client", lambda: SimpleNamespace(lockfile=lock, executable=None))
     client = Mock()
+    client.lockfile = lock
     session = {**_READY_SESSION}
     client.get_json.side_effect = lambda path: (
         True if path.endswith("/eligibility") else _READY_ENTITLEMENTS
@@ -202,7 +221,7 @@ def local_riot_client(monkeypatch: pytest.MonkeyPatch) -> Mock:
     client.request.return_value = SimpleNamespace(status_code=200)
 
     def request(method: str, _path: str, **kwargs: object) -> SimpleNamespace:
-        if method == "PUT":
+        if _path == "/player-session-lifecycle/v1/product-context":
             session["productContext"] = kwargs["json_body"]["productContext"]
         return client.request.return_value
 
@@ -303,8 +322,8 @@ def test_pending_or_wrong_identity_never_launches_a_game(local_riot_client: Mock
     local_riot_client.get_json.return_value = {"subject": "previous-account"}
     with pytest.raises(RuntimeError, match="has not finished signing in"):
         launcher.launch_game(Game.VALORANT, expected_puuid="selected-account")
-    assert local_riot_client.get_json.call_count == 30
-    assert launcher.sleep.call_count == 29
+    assert local_riot_client.get_json.call_count == launcher._READINESS_POLLS
+    assert launcher.sleep.call_count == launcher._READINESS_POLLS - 1
     local_riot_client.request.assert_not_called()
 
 
@@ -366,7 +385,7 @@ def test_unready_game_session_never_launches(local_riot_client: Mock, session_ch
     unready = {**_READY_SESSION, **session_change}
     local_riot_client.get_json.side_effect = [
         {"subject": "selected-account"}, _READY_ENTITLEMENTS, _READY_SESSION, unready,
-        *([{"subject": "selected-account"}, _READY_ENTITLEMENTS, unready] * 29),
+        *([{"subject": "selected-account"}, _READY_ENTITLEMENTS, unready] * (launcher._READINESS_POLLS - 1)),
     ]
     with pytest.raises(RuntimeError, match="has not finished signing in"):
         launcher.launch_game(Game.LEAGUE_OF_LEGENDS, expected_puuid="selected-account")
@@ -390,6 +409,134 @@ def test_slow_play_is_never_retried_and_does_not_use_short_readiness_timeout(loc
     with pytest.raises(RuntimeError, match="could not start the game"):
         launcher.launch_game(Game.LEAGUE_OF_LEGENDS, expected_puuid="selected-account")
     assert local_riot_client.request.call_count == 2
+
+
+def test_play_timeout_checks_riot_running_session_without_sending_play_again(local_riot_client: Mock) -> None:
+    read = local_riot_client.get_json.side_effect
+    sessions = iter([{}, {}, {}, {
+        "launch-session": {"productId": "valorant", "patchlineId": "live", "phase": "Idle"},
+    }])
+
+    def get_json(path: str) -> object:
+        if path == EXTERNAL_SESSIONS_PATH:
+            return next(sessions)
+        if path == "/product-launcher/v1/is-launch-request-pending":
+            return True
+        if path == launcher.PLAYER_SESSION_PATH:
+            return {**_READY_SESSION, "productContext": {"productId": "valorant", "patchlineId": "live"}}
+        return read(path)
+
+    local_riot_client.get_json.side_effect = get_json
+    local_riot_client.request.side_effect = [SimpleNamespace(status_code=200), RiotClientUnavailable("slow Play")]
+
+    assert launcher.launch_game(Game.VALORANT, expected_puuid="selected-account") is None
+    assert [entry.args[0] for entry in local_riot_client.request.call_args_list] == ["PUT", "POST"]
+    local_riot_client.get_json.assert_any_call(EXTERNAL_SESSIONS_PATH)
+    local_riot_client.get_json.assert_any_call("/product-launcher/v1/is-launch-request-pending")
+
+
+def test_launch_reacquires_client_before_play(local_riot_client: Mock, monkeypatch: pytest.MonkeyPatch) -> None:
+    old = local_riot_client.lockfile
+    new = RiotLockfile("Riot Client", 43, 12346, "new-local-test-secret")
+    factory = launcher.RiotClientHTTP
+    current = Mock()
+    current.lockfile = new
+    current.get_json.side_effect = local_riot_client.get_json.side_effect
+    current.request.side_effect = local_riot_client.request.side_effect
+    factory.return_value.__enter__.side_effect = [local_riot_client, current]
+    local_riot_client.get_json.side_effect = RiotClientUnavailable("Riot restarting")
+    monkeypatch.setattr(launcher, "discover_riot_client", Mock(side_effect=[
+        SimpleNamespace(lockfile=old), SimpleNamespace(lockfile=None), SimpleNamespace(lockfile=new),
+    ]))
+
+    launcher.launch_game(Game.LEAGUE_OF_LEGENDS, expected_puuid="selected-account")
+
+    assert [entry.args[0] for entry in factory.call_args_list] == [old, new]
+    local_riot_client.request.assert_not_called()
+    current.request.assert_any_call("POST", "/product-launcher/v1/products/league_of_legends/patchlines/live")
+
+
+@pytest.mark.parametrize(("initial", "start_update"), [("OutOfDate", True), ("Updating", False), ("Paused", False)])
+def test_game_update_resumes_only_matching_account_and_game(
+    local_riot_client: Mock, monkeypatch: pytest.MonkeyPatch, initial: str, start_update: bool,
+) -> None:
+    monkeypatch.setattr(launcher, "_patch_state", _READ_PATCH_STATE)
+    target = "/products/teamfighttactics/patchlines/pbe"
+    patch = {"state": initial, "launchable": False, "error": None}
+    read = local_riot_client.get_json.side_effect
+
+    def get_json(path: str) -> object:
+        if path == f"/patch-proxy/v2/patch-states{target}":
+            return patch
+        if path == EXTERNAL_SESSIONS_PATH:
+            return {}
+        return read(path)
+
+    local_riot_client.get_json.side_effect = get_json
+    pending = launcher.launch_game(Game.TFT, expected_puuid="selected-account", league_region="PBE")
+    assert pending == launcher.PendingGameLaunch(Game.TFT, "selected-account", "pbe")
+    assert local_riot_client.request.call_args_list == (
+        [call("PUT", f"/patch-proxy/v2/priority-patch{target}", json_body={})] if start_update else []
+    )
+    local_riot_client.request.reset_mock()
+    patch["state"] = "Updating"
+    assert launcher.resume_game_launch(pending) is pending
+    local_riot_client.request.assert_not_called()
+    patch.update(state="UpToDate", launchable=True)
+    assert launcher.resume_game_launch(pending) is None
+    local_riot_client.request.assert_called_once_with("POST", f"/product-launcher/v1{target}")
+
+
+def test_bridge_advances_queued_launch_once_on_activity_poll(bridge: Bridge, monkeypatch: pytest.MonkeyPatch) -> None:
+    account = bridge.accounts[0]
+    account["puuid"] = "selected-account"
+    bridge.demo = False
+    monkeypatch.setattr(bridge, "_connect_riot_client", Mock())
+    monkeypatch.setattr(bridge, "_poll_activity", Mock())
+    pending = launcher.PendingGameLaunch(Game.VALORANT, "selected-account", "live")
+    monkeypatch.setattr(launcher, "launch_game", Mock(return_value=pending))
+    resume = Mock(side_effect=[pending, None])
+    monkeypatch.setattr(launcher, "resume_game_launch", resume)
+    bridge.settings["autoLaunchFavoriteGame"] = True
+
+    reply = bridge.handle("connect_riot_client", {"accountId": bridge._renderer_account_id(account["id"])})
+    assert reply["gameLaunchUpdate"] == {"game": "VALORANT", "phase": "waiting"}
+    assert reply["gameLaunchPending"] is True
+    assert "Launch request sent" not in reply["operationNotice"]
+    assert bridge.handle("activity", {})["gameLaunchUpdate"]["phase"] == "waiting"
+    assert bridge.handle("activity", {})["gameLaunchUpdate"]["phase"] == "launched"
+    assert bridge.handle("activity", {})["gameLaunchPending"] is False
+    assert resume.call_args_list == [call(pending), call(pending)]
+
+
+def test_game_update_does_not_launch_for_a_different_account(local_riot_client: Mock) -> None:
+    pending = launcher.PendingGameLaunch(Game.VALORANT, "other-account", "live")
+    with pytest.raises(RuntimeError, match="changed accounts"):
+        launcher.resume_game_launch(pending)
+    local_riot_client.request.assert_not_called()
+
+
+def test_play_that_races_an_update_queues_the_game(local_riot_client: Mock, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(launcher, "_patch_state", Mock(side_effect=[
+        {"state": "UpToDate", "launchable": True}, {"state": "OutOfDate", "launchable": False},
+    ]))
+    local_riot_client.request.side_effect = [SimpleNamespace(status_code=424), SimpleNamespace(status_code=204)]
+
+    assert launcher.launch_game(Game.TFT, expected_puuid="selected-account") == launcher.PendingGameLaunch(Game.TFT, "selected-account", "live")
+    assert local_riot_client.request.call_args_list == [
+        call("POST", "/product-launcher/v1/products/teamfighttactics/patchlines/live"),
+        call("PUT", "/patch-proxy/v2/priority-patch/products/teamfighttactics/patchlines/live", json_body={}),
+    ]
+
+
+def test_failed_update_never_sends_play(local_riot_client: Mock, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(launcher, "_patch_state", Mock(return_value={
+        "state": "OutOfDate", "error": {"message": "private error"},
+    }))
+    pending = launcher.PendingGameLaunch(Game.VALORANT, "selected-account", "live")
+    with pytest.raises(RuntimeError, match="could not update the game"):
+        launcher.resume_game_launch(pending)
+    local_riot_client.request.assert_not_called()
 
 
 @pytest.mark.parametrize("status", [400, 401, 409, 500])

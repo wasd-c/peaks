@@ -1,4 +1,4 @@
-import {Alert, Result, Spin, Steps, Tag} from 'antd'
+import {Alert, Result, Spin, Tag} from 'antd'
 import {accountRegionLabel} from '../accountRegions'
 import {accountConnectionError} from '../accountConnection'
 import {t, useLocale, displayText} from '../i18n'
@@ -6,17 +6,19 @@ import {usePlayerPrivacy} from './PlayerPrivacy'
 import {useCallback, useEffect, useRef, useState} from 'react'
 import {Avatar, Button, Dialog, DialogHeader, HStack, Icon, Layout, LayoutContent, LayoutFooter, List, ListItem, Spinner, Text, VStack} from '../ui'
 import {ArrowUpRight, ChevronRight, ExternalLink, Fingerprint, Gamepad2, KeyRound, QrCode, ShieldCheck} from 'lucide-react'
-import type {Account, TotpSetupResult} from '../types'
+import type {Account, RiotMfaSetupResult} from '../types'
 import {MFA_VERIFICATION_WARNING} from '../mfa'
+
+type AddAccountSource = 'automatic' | 'browser' | 'local_client'
 
 interface AddAccountDialogProps {
   isOpen: boolean
   onOpenChange: (isOpen: boolean) => void
-  onConnect: () => Promise<void>
+  onConnect: (source: AddAccountSource) => Promise<'choose' | 'complete'>
   onCancel: () => Promise<void>
 }
 
-type AccountConnectionState = 'connecting' | 'error'
+type AccountConnectionState = 'choose' | 'connecting' | 'error'
 
 const userFacingError = (error: unknown, fallback: string) => (
   error instanceof Error
@@ -30,7 +32,8 @@ export function AddAccountDialog({isOpen, onOpenChange, onConnect, onCancel}: Ad
   const [connectionState, setConnectionState] = useState<AccountConnectionState>('connecting')
   const [errorMessage, setErrorMessage] = useState('')
   const attemptId = useRef(0)
-  const startedForOpen = useRef(false)
+  const started = useRef(false)
+  const [source, setSource] = useState<AddAccountSource>('automatic')
   const [cancelling, setCancelling] = useState(false)
 
   const cancel = async () => {
@@ -47,14 +50,17 @@ export function AddAccountDialog({isOpen, onOpenChange, onConnect, onCancel}: Ad
     }
   }
 
-  const connect = useCallback(async () => {
+  const connect = useCallback(async (method: AddAccountSource) => {
     const currentAttempt = ++attemptId.current
+    setSource(method)
     setConnectionState('connecting')
     setErrorMessage('')
 
     try {
-      await onConnect()
-      if (currentAttempt === attemptId.current) onOpenChange(false)
+      const outcome = await onConnect(method)
+      if (currentAttempt !== attemptId.current) return
+      if (outcome === 'choose') setConnectionState('choose')
+      else onOpenChange(false)
     } catch (error) {
       if (currentAttempt !== attemptId.current) return
       setErrorMessage(userFacingError(error, 'Riot sign-in could not be completed'))
@@ -64,16 +70,15 @@ export function AddAccountDialog({isOpen, onOpenChange, onConnect, onCancel}: Ad
 
   useEffect(() => {
     if (!isOpen) {
-      startedForOpen.current = false
+      started.current = false
       attemptId.current += 1
       setConnectionState('connecting')
+      setSource('automatic')
       setErrorMessage('')
-      return
+    } else if (!started.current) {
+      started.current = true
+      void connect('automatic')
     }
-
-    if (startedForOpen.current) return
-    startedForOpen.current = true
-    void connect()
   }, [connect, isOpen])
 
   return (
@@ -81,7 +86,7 @@ export function AddAccountDialog({isOpen, onOpenChange, onConnect, onCancel}: Ad
       className="pd-dialog pd-dialog--connection"
       isOpen={isOpen}
       onOpenChange={onOpenChange}
-      purpose={connectionState === 'error' ? 'info' : 'required'}
+      purpose={connectionState === 'connecting' ? 'required' : 'info'}
       maxHeight="calc(100dvh - var(--spacing-8))"
       width="calc(var(--spacing-12) * 12)"
       padding={0}>
@@ -93,35 +98,38 @@ export function AddAccountDialog({isOpen, onOpenChange, onConnect, onCancel}: Ad
           <DialogHeader
             title={t("Add a Riot account")}
             startContent={<HStack className="pd-dialog__header-icon" align="center" justify="center"><Icon icon={Fingerprint} /></HStack>}
-            onOpenChange={connectionState === 'error' ? onOpenChange : undefined}
+            onOpenChange={connectionState !== 'connecting' ? onOpenChange : undefined}
           />
         }
         content={
           <LayoutContent padding={6} isScrollable>
-            <VStack gap={6}>
+            {connectionState === 'choose' ? <VStack gap={3}>
+              <Button label={t('Sign in with Riot in browser')} icon={<Icon icon={ExternalLink} />} variant="primary" width="100%"
+                onClick={() => { void connect('browser') }} />
+              <Text type="supporting" color="secondary">{t('Add another account without signing out of Riot Client.')}</Text>
+              <Button label={t('Use the active Riot Client account')} icon={<Icon icon={Gamepad2} />} width="100%"
+                onClick={() => { void connect('local_client') }} />
+            </VStack> : <VStack gap={4}>
               <Result className="pd-dialog__result" status={connectionState === 'error' ? 'error' : undefined}
                 icon={connectionState === 'connecting' ? <Spin size="large" aria-label={t("Connecting Riot account")} /> : undefined}
                 title={<span role={connectionState === 'error' ? 'alert' : 'status'}>{connectionState === 'connecting' ? t("Connecting your account…") : t("Could not add the account")}</span>}
-                subTitle={connectionState === 'connecting' ? t("Keep Peaks open. Complete sign-in in the Riot window if one appears.") : redact(displayText(errorMessage))} />
-              <Steps orientation="vertical" size="small" current={-1} items={[
-                {icon: <Gamepad2 size={18} aria-hidden />, title: t("Already in VALORANT?"), content: t("We’ll find the account signed in on this PC.")},
-                {icon: <ExternalLink size={18} aria-hidden />, title: t("Or sign in with Riot"), content: t("Use the Riot window. Your account appears here automatically.")},
-              ]} />
-            </VStack>
+                subTitle={connectionState === 'error' ? redact(displayText(errorMessage))
+                  : t(source === 'local_client' ? 'Checking the active Riot Client account…' : 'Complete sign-in in the Riot browser window.')} />
+            </VStack>}
           </LayoutContent>
         }
         footer={connectionState === 'error' ? (
           <LayoutFooter hasDivider padding={6}>
             <HStack gap={2} justify="end">
-              <Button label={t("Cancel")} variant="ghost" onClick={() => onOpenChange(false)} />
-              <Button label={t("Try again")} variant="primary" endContent={<Icon icon={ArrowUpRight} />} clickAction={connect} />
+              <Button label={t('Back')} variant="ghost" onClick={() => setConnectionState('choose')} />
+              <Button label={t("Try again")} variant="primary" endContent={<Icon icon={ArrowUpRight} />} clickAction={() => connect(source)} />
             </HStack>
           </LayoutFooter>
-        ) : (
+        ) : connectionState === 'connecting' ? (
           <LayoutFooter hasDivider padding={6}>
             <HStack justify="end"><Button label={t('Cancel')} variant="ghost" isLoading={cancelling} onClick={() => { void cancel() }} /></HStack>
           </LayoutFooter>
-        )}
+        ) : undefined}
       />
     </Dialog>
   )
@@ -130,17 +138,19 @@ export function AddAccountDialog({isOpen, onOpenChange, onConnect, onCancel}: Ad
 interface ConnectDialogProps {
   account: Account | null
   isOpen: boolean
+  mfaOnly?: boolean
   onOpenChange: (isOpen: boolean) => void
   onConnectQr: (account: Account) => Promise<void>
   onCopyTotp: (account: Account) => Promise<void>
   onAction: (command: 'import_session', account: Account) => Promise<void>
   onCancel: () => Promise<void>
-  onEnableMfa: (account: Account) => Promise<TotpSetupResult>
+  onEnableMfa: (account: Account, useBrowser: boolean) => Promise<RiotMfaSetupResult>
 }
 
 export function ConnectDialog({
   account,
   isOpen,
+  mfaOnly = false,
   onOpenChange,
   onConnectQr,
   onCopyTotp,
@@ -150,16 +160,19 @@ export function ConnectDialog({
 }: ConnectDialogProps) {
   useLocale()
   const {displayName, redact} = usePlayerPrivacy()
-  const [totpState, setTotpState] = useState<'choices' | 'connecting' | 'enabling' | 'partial'>('choices')
+  const [totpState, setTotpState] = useState<'choices' | 'connecting' | 'enabling' | 'browser' | 'partial'>('choices')
   const busyRef = useRef(false)
   const [totpError, setTotpError] = useState('')
-  const [totpWarning, setTotpWarning] = useState('')
+  const [mfaStarted, setMfaStarted] = useState(false)
+  const [mfaNextStep, setMfaNextStep] = useState<'sign_in' | 'email' | null>(null)
   const [connectionKind, setConnectionKind] = useState<'qr' | 'session' | null>(null)
   const connectionAttempt = useRef(0)
   const [cancelling, setCancelling] = useState(false)
   const canConnectQr = account?.canConnectQr ?? account?.connected ?? false
   const canSaveRiotSession = account?.canSaveRiotSession ?? Boolean(account?.owned)
   const canSetupMfa = account?.canSetupMfa ?? (Boolean(account?.connected) && !account?.hasTotp)
+  const mfaMode = mfaOnly || mfaStarted
+  const mfaStep = mfaNextStep ?? (canSetupMfa ? null : 'sign_in')
 
   const connectQr = useCallback(async () => {
     if (!account || busyRef.current) return
@@ -200,8 +213,10 @@ export function ConnectDialog({
     if (isOpen) return
     setTotpState('choices')
     setTotpError('')
-    setTotpWarning('')
+    setMfaStarted(false)
+    setMfaNextStep(null)
     setConnectionKind(null)
+    setCancelling(false)
   }, [isOpen])
 
   const choose = async () => {
@@ -224,15 +239,24 @@ export function ConnectDialog({
     }
   }
 
-  const enableMfa = async () => {
+  const enableMfa = async (useBrowser: boolean) => {
     if (!account || busyRef.current) return
     busyRef.current = true
+    setMfaStarted(true)
     setTotpError('')
-    setTotpState('enabling')
+    setTotpState(useBrowser ? 'browser' : 'enabling')
     try {
-      const result = await onEnableMfa(account)
+      const result = await onEnableMfa(account, useBrowser)
+      if ('nextStep' in result) {
+        if (result.nextStep === 'cancelled') {
+          setTotpError(t('The Riot window closed before setup finished. You can reopen it to continue.'))
+        } else {
+          setMfaNextStep(result.nextStep)
+        }
+        setTotpState('choices')
+        return
+      }
       if (result.warning || !result.verified) {
-        setTotpWarning(MFA_VERIFICATION_WARNING)
         setTotpState('partial')
         return
       }
@@ -243,10 +267,20 @@ export function ConnectDialog({
       setTotpState('choices')
     } finally {
       busyRef.current = false
+      setCancelling(false)
     }
   }
 
-  const busy = totpState === 'connecting' || totpState === 'enabling'
+  const cancelMfaBrowser = async () => {
+    setCancelling(true)
+    try {
+      await onCancel()
+    } catch {
+      setCancelling(false)
+    }
+  }
+
+  const busy = totpState === 'connecting' || totpState === 'enabling' || totpState === 'browser'
 
   const closeDialog = (nextOpen: boolean) => {
     if (nextOpen) return
@@ -269,15 +303,15 @@ export function ConnectDialog({
         padding={6}
         header={
           <DialogHeader
-            startContent={<HStack className="pd-dialog__header-icon" align="center" justify="center"><Icon icon={totpState === 'enabling' ? ShieldCheck : Fingerprint} /></HStack>}
-            title={busy
-              ? totpState === 'enabling'
-                ? t('Enabling MFA…')
-                : t("Connecting Riot account…")
+            startContent={<HStack className="pd-dialog__header-icon" align="center" justify="center"><Icon icon={mfaMode ? ShieldCheck : Fingerprint} /></HStack>}
+            title={mfaMode
+              ? t('Set up Riot MFA')
+              : busy
+                ? t("Connecting Riot account…")
               : canConnectQr
                   ? t("Connect your account")
                   : t("Reconnect your account")}
-            subtitle={totpState === 'enabling'
+            subtitle={mfaMode
               ? undefined
               : canConnectQr
                 ? t("Choose how to connect this account to Riot Client.")
@@ -304,22 +338,24 @@ export function ConnectDialog({
                     <HStack className="pd-dialog__progress-icon" align="center" justify="center">
                     <Spinner
                       size="md"
-                      aria-label={totpState === 'enabling'
-                        ? t('Enabling MFA…')
-                        : t("Connecting Riot account")}
+                      aria-label={mfaMode ? t('MFA setup in progress') : t("Connecting Riot account")}
                     />
                     </HStack>
                     <VStack gap={1}>
                       <Text type="large" weight="semibold">
-                        {totpState === 'enabling'
+                        {totpState === 'browser'
+                          ? t('Finish in the Riot window')
+                          : totpState === 'enabling'
                           ? t('Enabling MFA…')
                           : connectionKind === 'session'
                             ? t("Waiting for Riot sign-in…")
                             : t("Opening Riot Client and connecting…")}
                       </Text>
                       <Text color="secondary" role="status">
-                        {totpState === 'enabling'
-                          ? t('Keep Peaks open while Riot activates your authenticator.')
+                        {totpState === 'browser'
+                          ? t('Sign in if prompted. If Email MFA is off, choose Enable or Resend under Multi-Factor Authentication and follow the link Riot emails you. Leave the Riot window open and Peaks will finish automatically.')
+                          : totpState === 'enabling'
+                          ? t('Peaks is checking your saved sign-in and setting up your authenticator.')
                           : connectionKind === 'session'
                             ? t("Finish signing in through the Riot window opened by Peaks. Use the selected account shown above.")
                             : t("Peaks opens Riot Client and connects the account shown above automatically.")}
@@ -340,64 +376,70 @@ export function ConnectDialog({
                   ) : null}
                 </VStack>
               ) : totpState === 'partial' ? (
-                <Alert type="warning" showIcon role="alert" title={t("Saved, but Riot verification needs attention")} description={redact(displayText(totpWarning))} />
+                <Alert type="warning" showIcon role="alert" title={t("Saved, but Riot verification needs attention")} description={t(MFA_VERIFICATION_WARNING)} />
               ) : (
                 <>
                   {totpError && (
                     <Alert type="error" showIcon role="alert" title={redact(displayText(totpError))} />
                   )}
 
-                  <List
-                    className="pd-dialog__actions"
-                    density="spacious"
-                    hasDividers>
-                    {canConnectQr ? (
-                      <ListItem
-                        label={t("Connect to Riot Client")}
-                        description={<Text color="secondary">{t("Open Riot Client and connect this account automatically.")}</Text>}
-                        startContent={<Icon icon={QrCode} color="primary" />}
-                        endContent={<Icon icon={ChevronRight} size="sm" color="secondary" />}
-                        onClick={() => void connectQr()}
-                      />
-                    ) : null}
-                    {canSaveRiotSession ? (
-                      <ListItem
-                        label={canConnectQr ? t("Refresh Riot sign-in") : t("Sign in to Riot again")}
-                        description={<Text color="secondary">{t("Save a fresh connection for this account.")}</Text>}
-                        startContent={<Icon icon={ShieldCheck} color="primary" />}
-                        endContent={<Icon icon={ChevronRight} size="sm" color="secondary" />}
-                        onClick={() => void choose()}
-                      />
-                    ) : null}
-                    {canSetupMfa ? (
-                      <ListItem
-                        label={t('Enable MFA')}
-                        description={<Text color="secondary">{t('Activate your authenticator directly in Peaks.')}</Text>}
-                        startContent={<Icon icon={KeyRound} color="primary" />}
-                        endContent={<Icon icon={ChevronRight} size="sm" color="secondary" />}
-                        onClick={() => void enableMfa()}
-                      />
-                    ) : null}
-                  </List>
-
-                  {!canSetupMfa && account?.hasTotp ? (
-                    <HStack gap={2} align="center">
-                      <Icon icon={ShieldCheck} color="secondary" />
-                      <Text type="supporting" color="secondary">{t("Authenticator ready. Copy a code from the account actions menu.")}</Text>
-                    </HStack>
-                  ) : !canSetupMfa ? (
-                    <HStack gap={2} align="center">
-                      <Icon icon={KeyRound} color="secondary" />
-                      <Text type="supporting" color="secondary">{t("Sign in to Riot before setting up an authenticator.")}</Text>
-                    </HStack>
-                  ) : null}
-
+                  {mfaMode ? (
+                    <Text color="secondary">
+                      {mfaStep === 'email'
+                        ? t('Turn on Email MFA in your Riot account. Follow the link Riot sends you, then Peaks will finish automatically.')
+                        : mfaStep === 'sign_in'
+                          ? t('Complete any sign-in or verification Riot asks for. Peaks will continue automatically.')
+                          : t('Enable an authenticator for this Riot account so you can copy sign-in codes in Peaks.')}
+                    </Text>
+                  ) : (
+                    <>
+                      <List className="pd-dialog__actions" density="spacious" hasDividers>
+                        {canConnectQr ? (
+                          <ListItem
+                            label={t("Connect to Riot Client")}
+                            description={<Text color="secondary">{t("Open Riot Client and connect this account automatically.")}</Text>}
+                            startContent={<Icon icon={QrCode} color="primary" />}
+                            endContent={<Icon icon={ChevronRight} size="sm" color="secondary" />}
+                            onClick={() => void connectQr()}
+                          />
+                        ) : null}
+                        {canSaveRiotSession ? (
+                          <ListItem
+                            label={canConnectQr ? t("Refresh Riot sign-in") : t("Sign in to Riot again")}
+                            description={<Text color="secondary">{t("Save a fresh connection for this account.")}</Text>}
+                            startContent={<Icon icon={ShieldCheck} color="primary" />}
+                            endContent={<Icon icon={ChevronRight} size="sm" color="secondary" />}
+                            onClick={() => void choose()}
+                          />
+                        ) : null}
+                        {canSaveRiotSession && !account?.hasTotp ? (
+                          <ListItem
+                            label={t('Set up Riot MFA')}
+                            description={<Text color="secondary">{t('Use Peaks to generate sign-in codes for this account.')}</Text>}
+                            startContent={<Icon icon={KeyRound} color="primary" />}
+                            endContent={<Icon icon={ChevronRight} size="sm" color="secondary" />}
+                            onClick={() => setMfaStarted(true)}
+                          />
+                        ) : null}
+                      </List>
+                      {account?.hasTotp ? (
+                        <HStack gap={2} align="center">
+                          <Icon icon={ShieldCheck} color="secondary" />
+                          <Text type="supporting" color="secondary">{t("Authenticator ready. Copy a code from the account actions menu.")}</Text>
+                        </HStack>
+                      ) : null}
+                    </>
+                  )}
                 </>
               )}
             </VStack>
           </LayoutContent>
         }
-        footer={totpState === 'connecting' ? (
+        footer={totpState === 'browser' ? (
+          <LayoutFooter hasDivider padding={6}>
+            <HStack justify="end"><Button label={t('Cancel')} variant="ghost" isLoading={cancelling} onClick={() => void cancelMfaBrowser()} /></HStack>
+          </LayoutFooter>
+        ) : totpState === 'connecting' ? (
           <LayoutFooter hasDivider padding={6}>
             <HStack justify="end"><Button label={t('Cancel')} variant="ghost" isLoading={cancelling} onClick={() => { void cancelConnection() }} /></HStack>
           </LayoutFooter>
@@ -405,6 +447,14 @@ export function ConnectDialog({
           <LayoutFooter hasDivider padding={6}>
             <HStack justify="end">
               <Button label={t("Done")} variant="primary" onClick={() => onOpenChange(false)} />
+            </HStack>
+          </LayoutFooter>
+        ) : mfaMode && !busy ? (
+          <LayoutFooter hasDivider padding={6}>
+            <HStack justify="end" gap={2}>
+              <Button label={t('Cancel')} variant="ghost" onClick={() => onOpenChange(false)} />
+              <Button label={t(mfaStep ? 'Continue on Riot' : 'Enable MFA')} variant="primary"
+                onClick={() => void enableMfa(Boolean(mfaStep))} />
             </HStack>
           </LayoutFooter>
         ) : undefined}

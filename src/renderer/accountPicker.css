@@ -13,10 +13,45 @@
   height: var(--spacing-11);
 }
 .pd-account-editor__favorite-game.ant-btn[aria-pressed='true'] {
-  background: var(--color-accent-muted);
+  background: color-mix(in srgb, var(--color-accent) 15%, var(--color-background-card));
   border-color: var(--color-accent);
+  color: var(--color-text-primary);
+}
+.pd-account-editor__favorite-check {
+  position: absolute;
+  inset-block-start: calc(-1 * var(--spacing-1));
+  inset-inline-end: calc(-1 * var(--spacing-1));
+  display: grid;
+  place-items: center;
+  width: var(--spacing-4);
+  height: var(--spacing-4);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
 }
 .pd-account-editor__favorite-logo { width: var(--spacing-6); height: var(--spacing-6); object-fit: contain; }
+.pd-account-local-marker {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: var(--spacing-2);
+  inset-inline-end: var(--spacing-2);
+  display: grid;
+  place-items: center;
+  width: var(--spacing-6);
+  height: var(--spacing-6);
+  border-radius: var(--radius-full);
+  background: var(--color-background-body);
+  color: var(--color-error);
+}
+.pd-account-tile__art .pd-account-local-marker { inset-block-start: 0; inset-inline-end: 0; }
+.pd-account-carousel__art[data-local-only] .pd-account-carousel__open { inset-block-start: var(--spacing-9); }
+.pd-account-start-label {
+  font-family: var(--font-family-heading);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -.015em;
+}
+.pd-account-start-logo { width: var(--spacing-4); height: var(--spacing-4); object-fit: contain; }
 .pd-account-picker { --account-picker-row: calc(var(--spacing-12) * 2); }
 .pd-account-picker__games { flex-shrink: 0; width: var(--spacing-12); }
 .pd-account-picker__game-button.ant-btn { width: var(--spacing-12); height: var(--spacing-12); }
@@ -50,6 +85,15 @@
   width: 100%;
   height: calc(var(--account-picker-row) - var(--spacing-8));
   object-fit: cover;
+  border-radius: var(--radius-inner);
+  background: var(--color-background-body);
+}
+.pd-account-picker__equipped img { object-fit: contain; }
+.pd-account-picker__equipped-placeholder {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: calc(var(--account-picker-row) - var(--spacing-8));
   border-radius: var(--radius-inner);
   background: var(--color-background-body);
 }

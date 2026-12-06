@@ -1052,7 +1052,7 @@ class CurrentGameService:
         self.riot_session_state = "unavailable"
         if platform.system() != "Windows":
             return None
-        from peaks.adapters.riot.client import RiotClientHTTP
+        from peaks.adapters.riot.client import RiotClientHTTP, local_authorization_subject
         from peaks.adapters.riot.discovery import discover_riot_client
 
         discovery = discover_riot_client()
@@ -1062,17 +1062,14 @@ class CurrentGameService:
             return None
         local = RiotClientHTTP(discovery.lockfile)
         try:
-            payload = local.get_json("/entitlements/v1/token")
-            subject = payload.get("subject") if isinstance(payload, Mapping) else None
+            subject = local_authorization_subject(local)
             if self._valid_owned_puuid(subject):
                 self.riot_session_state = "active"
                 return str(subject)
-            if isinstance(payload, Mapping) and not subject:
+            if subject is None:
                 self.riot_session_state = "signed_out"
             return None
         except Exception as exc:
-            if getattr(exc, "status_code", None) == 404:
-                self.riot_session_state = "signed_out"
             LOGGER.info("current_game.identity.unavailable error_type=%s", type(exc).__name__)
             return None
         finally:
@@ -1407,6 +1404,7 @@ class CurrentGameService:
                         "current_game.owned_snapshot.level_unavailable error_type=%s",
                         type(exc).__name__,
                     )
+            player_card = self._equipped_valorant_card(client)
             rank = client.rank_optional()
             if priority_match_id:
                 client.priority_match_id = priority_match_id
@@ -1417,7 +1415,7 @@ class CurrentGameService:
 
             enrichment = getattr(client, "enrichment", None)
             catalog = enrichment.catalog(client, RequestBudget(remaining=0)) if enrichment else None
-        if level is None and rank is None and not matches:
+        if level is None and rank is None and not matches and player_card is None:
             self._last_valorant_snapshot_failure = "no_data"
             LOGGER.info("current_game.owned_snapshot.unavailable reason=no_data")
             return None
@@ -1427,6 +1425,8 @@ class CurrentGameService:
             snapshot["valorantAct"] = catalog.labels[catalog.active_id]
         if level is not None:
             snapshot["valorantLevel"] = snapshot.pop("level", level)
+        if player_card is not None:
+            snapshot["equippedIcons"] = {"valorant": player_card}
         routing = getattr(self, "_valorant_enrichment_key", None)
         if routing and routing[0] == puuid:
             route = re.fullmatch(r"https://pd\.([a-z0-9-]+)\.a\.pvp\.net/?", routing[1])
@@ -1632,6 +1632,43 @@ class CurrentGameService:
         matches = read_tft_local_history(puuid, shard, limit=20)
         return {"matches": matches} if matches else None
 
+    @staticmethod
+    def _equipped_valorant_card(client: Any) -> str | None:
+        reader: Callable[[], str | None] | None = getattr(client, "equipped_player_card", None)
+        if callable(reader):
+            try:
+                return reader()
+            except Exception as exc:
+                LOGGER.info("current_game.equipped_valorant_card.unavailable error_type=%s", type(exc).__name__)
+        return None
+
+    def owned_equipped_icons(self, puuid: str) -> tuple[int | None, str | None]:
+        """Read each equipped icon independently for the matching local account."""
+        if platform.system() != "Windows" or not self._valid_owned_puuid(puuid):
+            return None, None
+        from peaks.adapters.riot.discovery import discover_riot_client
+        from peaks.adapters.riot.league import LeagueClient
+
+        league_icon: int | None = None
+        player_card: str | None = None
+        try:
+            league = LeagueClient.from_discovery()
+            try:
+                profile = league.current_profile(puuid)
+                if profile is not None and profile.puuid == puuid:
+                    league_icon = profile.profile_icon_id
+            finally:
+                league.close()
+        except Exception as exc:
+            LOGGER.info("current_game.equipped_league_icon.unavailable error_type=%s", type(exc).__name__)
+        try:
+            with self._open_valorant_client(discover_riot_client()) as authenticated:
+                if authenticated is not None and authenticated[1] == puuid:
+                    player_card = self._equipped_valorant_card(authenticated[0])
+        except Exception as exc:
+            LOGGER.info("current_game.equipped_valorant_card.unavailable error_type=%s", type(exc).__name__)
+        return league_icon, player_card
+
     def owned_league_snapshot(self, puuid: str) -> dict[str, Any] | None:
         """Read League/TFT queues only for the exact signed-in owned identity."""
         if platform.system() != "Windows" or not self._valid_owned_puuid(puuid):
@@ -1654,6 +1691,8 @@ class CurrentGameService:
             if profile.level is not None:
                 snapshot["level"] = profile.level
                 snapshot["leagueLevel"] = profile.level
+            if (icon_id := getattr(profile, "profile_icon_id", None)) is not None:
+                snapshot["equippedIcons"] = {"league": icon_id}
             matches: list[dict[str, Any]] = []
             history_reader = getattr(client, "owned_match_history", None)
             if callable(history_reader):

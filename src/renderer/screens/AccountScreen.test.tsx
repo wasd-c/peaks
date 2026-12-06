@@ -40,6 +40,18 @@ describe('account profile presentation', () => {
     expect(html).not.toContain('Damage / round')
     expect(html).not.toContain('PrivateName')
   })
+  it.each([['League of Legends', 'League of Legends'], [undefined, 'Teamfight Tactics']] as const)(
+    'centers the effective favorite when the account preference is %s', (favoriteGame, center) => {
+      const profile = {...account, favoriteGame}
+      const state = {accounts: [profile], followed: [], searchHistory: [], currentMatch: {}, settings: {streamerMode: false}} as unknown as AppState
+      const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={state}>
+        <AccountScreen account={profile} isActive globalFavoriteGame="Teamfight Tactics" onSelectMatch={noop} />
+      </PlayerPrivacyProvider></LayerProvider>)
+      const cards = html.match(/<div[^>]*class="[^"]*\bpd-rank-card\b[^"]*"[^>]*>/g) ?? []
+      expect(cards).toHaveLength(3)
+      expect(cards[1]).toContain(`aria-label="${center}"`)
+    },
+  )
   it('preserves privacy and does not substitute League level or invented peak RR', () => {
     const html = page(true)
     expect(html).not.toContain('PrivateName')

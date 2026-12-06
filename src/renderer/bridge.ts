@@ -467,7 +467,7 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
         riotApiConfigured: false,
         clipboardClearSeconds: 15,
       },
-      riotClient: {detected: false, label: 'Not detected', game: ''},
+      riotClient: {detected: false, label: 'Not detected', game: '', sessionState: 'signed_out'},
     }
     return clone(webState) as T
   }
@@ -516,7 +516,7 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
   }
   if (command === 'window_behavior') {
     if (typeof payload.minimizeOnClose === 'boolean') webMinimizeOnClose = payload.minimizeOnClose
-    return {minimizeOnClose: webMinimizeOnClose} as T
+    return {minimizeOnClose: webMinimizeOnClose, startMinimized: true, startAtLogin: false, startupAvailable: false} as T
   }
   if (command === 'launch_favorite_game') return {...clone(webState), operationNotice: 'Game launch is unavailable in preview mode.'} as T
   if (command === 'api_key') {
@@ -524,15 +524,22 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
     webState = {...webState, settings: {...webState.settings, riotApiConfigured: true}}
   }
   if (command === 'add_account') {
+    if (payload.source === 'automatic' && webState.riotClient.sessionState !== 'signed_out'
+      && !webState.accounts.some(account => account.id === webState.activeAccountId && account.owned !== false)) {
+      return {...clone(webState), addAccountSourceRequired: true} as T
+    }
     const accountNumber = webState.accounts.length + 1
+    const localOnly = payload.source === 'local_client'
     webState = {...webState, accounts: [...webState.accounts, {
       id: `web-${Date.now()}`,
-      riotId: `Connected Player ${accountNumber}#EUW`,
+      riotId: `${localOnly ? 'Local' : 'Connected'} Player ${accountNumber}#EUW`,
       region: 'EUW',
       ranks: [],
       matches: [],
       hasTotp: false,
-      connected: true,
+      connected: !localOnly,
+      canConnectQr: !localOnly,
+      localOnly,
       owned: true,
       lastUpdated: 'just now',
     }]}
@@ -553,14 +560,15 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
     webState = {
       ...webState,
       accounts: webState.accounts.map(account => account.id === accountId
-        ? {...account, connected: true, lastUpdated: 'Demo Riot session'}
+        ? {...account, connected: true, canConnectQr: true, localOnly: false, lastUpdated: 'Demo Riot session'}
         : account),
     }
     return {...clone(webState), openedAccountId: String(payload.accountId)} as T
   }
   if (command === 'sign_out_riot') {
     if (webState.gameDetected && payload.closeGame !== true) return {...clone(webState), confirmationRequired: 'close_game'} as T
-    webState = {...webState, activeAccountId: null, gameDetected: false}
+    webState = {...webState, activeAccountId: null, gameDetected: false,
+      riotClient: {...webState.riotClient, sessionState: 'signed_out'}}
     return {...clone(webState), operationNotice: 'Signed out of Riot Client'} as T
   }
   if (command === 'set_account_icon') {
@@ -580,6 +588,7 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
     webState = {...webState, accounts: webState.accounts.map(account => account.id === payload.accountId
       ? {...account, connected: true} : account)}
     webState.activeAccountId = String(payload.accountId)
+    webState.riotClient = {...webState.riotClient, sessionState: 'active'}
     return {...clone(webState), openedAccountId: String(payload.accountId)} as T
   }
   if (command === 'connect_riot_qr_image') {
@@ -620,7 +629,9 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
     const account = webState.accounts.find(item => item.id === accountId)
     if (!account || account.owned === false) throw new Error('Choose an owned account for MFA')
     if (account.hasTotp) throw new Error('An authenticator secret is already saved for this account')
-    if (!(account.canConnectQr ?? account.connected)) throw new Error('Save a reusable Riot session for this account before setting up Riot MFA')
+    if (!(account.canConnectQr ?? account.connected) && payload.useBrowser !== true) {
+      return {nextStep: 'sign_in'} as T
+    }
     webState = {
       ...webState,
       accounts: webState.accounts.map(item => item.id === accountId

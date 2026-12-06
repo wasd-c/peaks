@@ -126,7 +126,11 @@
   object-position: center 36%;
 }
 
-.pd-account-carousel__portrait:not(:disabled):hover .pd-account-carousel__image { scale: 1.045; }
+.pd-account-carousel__art[data-art='banner'] .pd-account-carousel__image {
+  object-position: center 6%;
+}
+
+.pd-account-carousel__art:not([data-art='banner']) .pd-account-carousel__portrait:not(:disabled):hover .pd-account-carousel__image { scale: 1.045; }
 
 .pd-account-carousel__placeholder {
   position: absolute;

@@ -225,6 +225,26 @@ def test_windows_discovery_rejects_lockfile_without_matching_process(tmp_path: P
     assert "could not be verified" in result.reason
 
 
+def test_stale_lockfile_does_not_hide_a_second_verified_riot_endpoint(tmp_path: Path) -> None:
+    paths = default_paths(platform_name="Windows", env={
+        "LOCALAPPDATA": str(tmp_path / "local"), "APPDATA": str(tmp_path / "roaming"),
+    })
+    for pid, path in zip((55, 56), paths.lockfile, strict=True):
+        path.parent.mkdir(parents=True)
+        path.write_text(f"riot-client:{pid}:54321:test-credential:https\n", encoding="utf-8")
+    executable = tmp_path / "Riot Games" / "Riot Client" / "RiotClientServices.exe"
+    executable.parent.mkdir(parents=True)
+    executable.touch()
+
+    result = discover_riot_client(
+        platform_name="Windows", paths=paths,
+        process_lookup=lambda pid: (executable.name, executable) if pid == 56 else None,
+    )
+
+    assert result.lockfile is not None and result.lockfile.pid == 56
+    assert result.client_process_running
+
+
 def test_lockfile_process_validation_binds_pid_name_and_resolved_riot_path(tmp_path: Path) -> None:
     executable = tmp_path / "Riot Games" / "Riot Client" / "RiotClientServices.exe"
     executable.parent.mkdir(parents=True)

@@ -132,21 +132,14 @@ change MFA, and it does not extract a TOTP secret. MFA enrollment is a separate
 action described below and is never part of Add account or Save reusable Riot
 session.
 
-**Known issue (0.7.2): enabling MFA directly from Peaks is not yet functional.**
-Configure MFA at [your Riot account](https://account.riotgames.com/) for now.
+Choose **Set up Riot MFA** in the account actions and select **Enable MFA**
+to authorize enrollment for that account. Peaks first tries the saved Riot
+session and checks the account's PUUID and canonical Riot ID before enrollment.
+If Riot requires a fresh sign-in or email MFA setup, select **Continue on Riot**.
+Complete Riot's prompts and leave the browser window open so Peaks can resume.
+Peaks stops if Riot Mobile authentication is already enabled or if the vault
+already contains a seed for that account.
 
-The **Enable MFA** integration, in the account's sign-in **More** menu, is still
-in progress. It uses the saved Riot session. Peaks exchanges that
-session through Riot's fixed account OAuth flow without opening a browser. It
-checks the account's PUUID and canonical Riot ID against both the selected
-account and a separately minted SSO identity. This preparation is read-only.
-Expired sessions or additional Riot verification stop with an in-app message;
-Peaks does not open a browser automatically. The operation requires email MFA
-to be enabled and refuses to continue when Riot Mobile authentication is
-already enabled or Peaks already has a seed, so it cannot silently rotate an
-existing factor.
-
-The **Enable MFA** click authorizes the security change for that account.
 After the identity and factor checks, Peaks calls Riot's fixed Riot Mobile
 enable endpoint. A valid returned seed is
 normalized and written immediately to that account's typed entry in the

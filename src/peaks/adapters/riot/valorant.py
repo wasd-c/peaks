@@ -12,6 +12,8 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 from urllib.parse import quote, urlsplit
 
+from peaks.domain.models import normalize_player_card_id
+
 from .client import (
     DEFAULT_MAX_RESPONSE_BYTES,
     RiotClientError,
@@ -1220,6 +1222,16 @@ class ValorantClient:
         """
 
         return self.rank_optional(season_id) or ValorantRank(0, "Unranked", season_id=season_id)
+
+    def equipped_player_card(self) -> str | None:
+        """Read the current loadout for this authenticated player."""
+        if not _SUBJECT_PATTERN.fullmatch(self.puuid):
+            return None
+        payload = self._get_json("pd", f"/personalization/v3/players/{self.puuid}/playerloadout")
+        if not isinstance(payload, Mapping) or payload.get("Subject") != self.puuid:
+            return None
+        identity = payload.get("Identity")
+        return normalize_player_card_id(identity.get("PlayerCardID")) if isinstance(identity, Mapping) else None
 
     def account_level_optional(self) -> int | None:
         """Return only this authenticated client's bounded account level."""

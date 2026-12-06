@@ -119,6 +119,16 @@ describe('web bridge account connection', () => {
     await expect(invoke('enable_riot_mfa', {accountId: account.id})).rejects.toThrow('already saved')
   })
 
+  it('opens the browser add flow while signed out of Riot Client', async () => {
+    const current = await invoke<AppState>('pin', {pin: '2580'})
+    const signedOut = await invoke<AppState>('sign_out_riot', {accountId: current.accounts[0].id, closeGame: true})
+    expect(signedOut.riotClient.sessionState).toBe('signed_out')
+    const next = await invoke<AppState>('add_account', {source: 'automatic'})
+    expect(next.addAccountSourceRequired).toBeUndefined()
+    expect(next.accounts).toHaveLength(signedOut.accounts.length + 1)
+    expect(next.accounts.at(-1)).toMatchObject({id: next.openedAccountId, connected: true})
+  })
+
   it('requires the vault to be unlocked before one-click MFA', async () => {
     await invoke('lock')
     await expect(invoke('enable_riot_mfa', {accountId: 'any'})).rejects.toThrow('Unlock Peaks')

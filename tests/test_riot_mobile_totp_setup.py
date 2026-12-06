@@ -264,6 +264,72 @@ def test_one_click_missing_session_never_opens_browser_or_mutates() -> None:
     assert client.events == []
 
 
+def test_browser_enrollment_waits_for_email_in_the_same_window() -> None:
+    client = FakeMfaClient(factors=())
+    launches: list[Mapping[str, str] | None] = []
+
+    def login(*, reusable_sso_cookies: Mapping[str, str] | None, accept_session: Any, cancelled: Any) -> Any:
+        launches.append(reusable_sso_cookies)
+        assert not cancelled()
+        browser = _browser_session()
+        assert not accept_session(browser)
+        assert client.events == ["csrf", "identity", "factors"]
+        client.factors = (RiotMfaFactor("email", "enabled"),)
+        assert accept_session(browser)
+        return browser
+
+    service = RiotMobileTotpSetupService(
+        interactive_login=login, mfa_client_factory=lambda: client, importer_factory=FakeImporter,
+        timer_factory=FakeExpiryTimer,
+    )
+    result = service.enable_from_browser(
+        account_id="owned-puuid",
+        expected_puuid="owned-puuid",
+        expected_riot_id="Peak#EUW",
+        reusable_sso_cookies={"ssid": "SAVED-SESSION"},
+        persist_seed=lambda seed: client.events.append("persist") if seed == SEED else None,
+        cancelled=lambda: False,
+    )
+
+    assert launches == [{"ssid": "SAVED-SESSION"}]
+    assert result.verified is True
+    assert client.events[-3:] == ["enable", "persist", "verify"]
+    assert client.events.count("enable") == 1
+
+
+@pytest.mark.parametrize("wrong_account", [False, True])
+def test_browser_enrollment_never_changes_riot_after_cancel_or_wrong_identity(
+    wrong_account: bool,
+) -> None:
+    client = FakeMfaClient(
+        identity=RiotAccountIdentity("other-puuid", "Other", "EUW") if wrong_account else None,
+    )
+
+    def login(*, accept_session: Any, **_kwargs: Any) -> RiotAccountBrowserSession:
+        browser = _browser_session()
+        assert accept_session(browser)
+        return browser
+
+    service = RiotMobileTotpSetupService(
+        interactive_login=login, mfa_client_factory=lambda: client, importer_factory=FakeImporter,
+        timer_factory=FakeExpiryTimer,
+    )
+    with pytest.raises(
+        RiotMobileTotpIdentityMismatchError if wrong_account else RiotMobileTotpSetupCancelledError,
+    ):
+        service.enable_from_browser(
+            account_id="owned-puuid",
+            expected_puuid="owned-puuid",
+            expected_riot_id="Peak#EUW",
+            reusable_sso_cookies={},
+            persist_seed=lambda _seed: pytest.fail("must not persist"),
+            cancelled=lambda: not wrong_account,
+        )
+
+    assert "enable" not in client.events
+    assert service._pending == {}
+
+
 def test_default_reusable_session_path_is_http_and_reports_required_challenge(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -1,22 +1,20 @@
 /** Bundled with the app so the notes work offline. Update before each release. */
 export const releaseNotes = {
-  summary: 'See ranks in the account grid, set a favorite game per account, and find the installed version in Settings.',
+  summary: 'Set up Riot MFA from Peaks and launch your game when Riot Client finishes updating it.',
   added: [
-    'Choose a favorite game for each saved Riot account.',
-    'Check for updates manually in Settings. Automatic checks run in the background.',
+    'Start Riot MFA setup from your account and finish after any required verification in Riot’s browser window.',
+    'Use your equipped League profile icon or VALORANT player card for your Peaks account.',
+    'Choose whether Peaks opens at sign-in and starts minimized.',
   ],
   fixed: [
-    'Keep Settings open when Reduce Motion changes.',
-    'Keep tracking standalone TFT when the League client is also open.',
-    'Label your own hidden VALORANT player as You and keep match-tag tooltips open on click.',
+    'Recover QR sign-in when Riot Client restarts.',
+    'Wait for Riot Client to finish updating your selected game, then launch it automatically.',
   ],
   changed: [
-    'See ranked games beneath each account and a green cloud around the signed-in portrait.',
-    'Use a simpler Settings layout with icon actions, clearer status colors, and the installed version in the footer.',
-    'Player Search and Watchlist are labeled Experimental.',
+    'Add accounts in the browser when Riot Client is signed out, and connect local accounts from the account picker.',
   ],
-  removed: ['Table view is temporarily hidden from the account picker.'],
-  knownIssues: ['Set up MFA through your Riot account for now.'],
+  removed: [],
+  knownIssues: [],
 } satisfies {summary: string; added: string[]; fixed: string[]; changed: string[]; removed: string[]; knownIssues: string[]}
 
 export const releaseNoteSections = [

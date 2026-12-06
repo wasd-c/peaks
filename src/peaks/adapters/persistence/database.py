@@ -33,6 +33,8 @@ from peaks.domain.models import (
     _decode_datetime,
     _encode_datetime,
     normalize_account_nickname,
+    normalize_player_card_id,
+    normalize_summoner_icon_id,
 )
 
 
@@ -65,7 +67,7 @@ class Database(AbstractContextManager["Database"]):
     ``":memory:"`` for tests.
     """
 
-    SCHEMA_VERSION = 6
+    SCHEMA_VERSION = 7
 
     def __init__(self, path: str | os.PathLike[str] | None = None) -> None:
         self.path = Path(path) if path is not None and str(path) != ":memory:" else None
@@ -230,6 +232,10 @@ class Database(AbstractContextManager["Database"]):
                     self._connection.execute("ALTER TABLE accounts ADD COLUMN nickname TEXT NOT NULL DEFAULT ''")
                 if "favorite_game" not in account_columns:
                     self._connection.execute("ALTER TABLE accounts ADD COLUMN favorite_game TEXT")
+                if "league_profile_icon_id" not in account_columns:
+                    self._connection.execute("ALTER TABLE accounts ADD COLUMN league_profile_icon_id INTEGER")
+                if "valorant_player_card_id" not in account_columns:
+                    self._connection.execute("ALTER TABLE accounts ADD COLUMN valorant_player_card_id TEXT")
                 self._connection.execute(
                     "INSERT INTO schema_meta(key, value) VALUES ('version', ?) "
                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -359,6 +365,8 @@ class Database(AbstractContextManager["Database"]):
             _json(account.account_icon.to_dict()) if account.account_icon else None,
             account.nickname,
             account.favorite_game.value if account.favorite_game else None,
+            account.league_profile_icon_id,
+            account.valorant_player_card_id,
         )
 
     def add_account(self, account: Account) -> Account:
@@ -366,15 +374,20 @@ class Database(AbstractContextManager["Database"]):
             self._connection.execute(
                 """INSERT INTO accounts(
                     account_id, game_name, tag_line, region, puuid, is_owned,
-                    created_at, last_seen_at, account_level, valorant_region, account_icon_json, nickname, favorite_game
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    created_at, last_seen_at, account_level, valorant_region, account_icon_json, nickname, favorite_game,
+                    league_profile_icon_id, valorant_player_card_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(account_id) DO UPDATE SET
                     game_name=excluded.game_name, tag_line=excluded.tag_line,
                     region=excluded.region, puuid=excluded.puuid,
                     is_owned=excluded.is_owned, created_at=excluded.created_at,
                     last_seen_at=excluded.last_seen_at,
                     account_level=COALESCE(excluded.account_level, accounts.account_level),
-                    valorant_region=COALESCE(excluded.valorant_region, accounts.valorant_region)""",
+                    valorant_region=COALESCE(excluded.valorant_region, accounts.valorant_region),
+                    league_profile_icon_id=CASE WHEN accounts.puuid IS excluded.puuid
+                        THEN accounts.league_profile_icon_id ELSE excluded.league_profile_icon_id END,
+                    valorant_player_card_id=CASE WHEN accounts.puuid IS excluded.puuid
+                        THEN accounts.valorant_player_card_id ELSE excluded.valorant_player_card_id END""",
                 self._account_row(account),
             )
             for rank in account.ranks:
@@ -431,6 +444,21 @@ class Database(AbstractContextManager["Database"]):
         if cursor.rowcount != 1:
             raise KeyError("Owned account was not found")
 
+    def save_equipped_icons(
+        self, account_id: str, puuid: str, *, league: object, valorant: object,
+    ) -> bool:
+        league_id = normalize_summoner_icon_id(league)
+        card_id = normalize_player_card_id(valorant)
+        if league_id is None and card_id is None:
+            return False
+        cursor = self._execute(
+            "UPDATE accounts SET league_profile_icon_id = COALESCE(?, league_profile_icon_id), "
+            "valorant_player_card_id = COALESCE(?, valorant_player_card_id) "
+            "WHERE account_id = ? AND puuid = ? AND is_owned = 1",
+            (league_id, card_id, account_id, puuid),
+        )
+        return cursor.rowcount == 1
+
     def get_account(self, account_id: str) -> Account | None:
         row = self._execute("SELECT * FROM accounts WHERE account_id = ?", (account_id,)).fetchone()
         if row is None:
@@ -474,6 +502,8 @@ class Database(AbstractContextManager["Database"]):
             account_icon=icon,
             nickname=nickname,
             favorite_game=favorite_game,
+            league_profile_icon_id=row["league_profile_icon_id"],
+            valorant_player_card_id=row["valorant_player_card_id"],
         )
 
     def add_rank(self, account_id: str, rank: RankInfo) -> RankInfo:

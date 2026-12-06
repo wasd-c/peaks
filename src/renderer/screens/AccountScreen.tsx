@@ -15,9 +15,9 @@ import {invoke} from '../bridge'
 import {usePlayerPrivacy} from '../components/PlayerPrivacy'
 import {displayText, formatNumber, t, useLocale} from '../i18n'
 import {championArtwork, gameProfileIcon} from '../profileAssets'
-import {favoriteCharacter, PROFILE_GAMES, type ProfileGame} from '../riotProfile'
+import {favoriteCharacter, favoriteGameFor, PROFILE_GAMES, profileRankGames, type ProfileGame} from '../riotProfile'
 import {profileTheme} from '../theme/profileThemes'
-import type {Account, Match, ProfileActivity, Rank} from '../types'
+import type {Account, Game, Match, ProfileActivity, Rank} from '../types'
 import {useProfileActivity} from '../useProfileActivity'
 import {useProfileRefresh} from '../useProfileRefresh'
 import {AuthenticatedScreen, MatchList, RankMedia, rankLabel, rankRatingLabel} from './shared'
@@ -63,9 +63,10 @@ export function ProfileHero({account, game, isActive, owned = true, primary}: {a
   </div>
 }
 
-export function AccountScreen({account, isActive, initialGame = 'riot', isSynchronizing = false, onRefresh, onSelectMatch, onManage, onAdd, owned = true, actions, contextContent, activity: providedActivity}: {
+export function AccountScreen({account, isActive, globalFavoriteGame, initialGame = 'riot', isSynchronizing = false, onRefresh, onSelectMatch, onManage, onAdd, owned = true, actions, contextContent, activity: providedActivity}: {
   account?: Account
   isActive: boolean
+  globalFavoriteGame?: Game
   /** The game profile shown on arrival, e.g. the game the account is playing. */
   initialGame?: ProfileGame
   isSynchronizing?: boolean
@@ -106,7 +107,8 @@ export function AccountScreen({account, isActive, initialGame = 'riot', isSynchr
       extra={onAdd ? <AntButton type="primary" icon={<Plus size={16} />} onClick={onAdd}>{t('Add account')}</AntButton> : null} />
   </AuthenticatedScreen>
 
-  const games = PROFILE_GAMES.map(game => ({game, rank: account.ranks.find(rank => rank.game === game), peak: account.peakRanks?.find(rank => rank.game === game), matches: profileMatches(account.matches ?? [], game)}))
+  const rankedGames = owned ? profileRankGames(favoriteGameFor(account, globalFavoriteGame)) : PROFILE_GAMES
+  const games = rankedGames.map(game => ({game, rank: account.ranks.find(rank => rank.game === game), peak: account.peakRanks?.find(rank => rank.game === game)}))
   const gameName = (game: ProfileGame) => game === 'riot' ? t('Riot profile') : game
   const gameIcon = (game: ProfileGame) => game === 'riot' ? riotFist : gameProfileIcon(game)
   const switcher = <Segmented className="pd-game-switch" size="large" value={view.game} onChange={value => selectGame(value as ProfileGame)}

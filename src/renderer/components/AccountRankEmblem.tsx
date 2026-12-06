@@ -19,7 +19,7 @@ function valorantLabel(rank: string, tierId?: number) {
   return rank
 }
 
-export function AccountRankEmblem({game, rank, tierId, showLabel}: {game: Game; rank?: string; tierId?: number; showLabel?: boolean}) {
+export function AccountRankEmblem({game, rank, tierId, romanDivision}: {game: Game; rank?: string; tierId?: number; romanDivision?: boolean}) {
   useLocale()
   const name = (rank ?? '').trim().replace(/^(unknown|unavailable|rank unavailable|—|-)$/i, '')
   const label = game === 'VALORANT' ? valorantLabel(name, tierId) : name
@@ -27,10 +27,12 @@ export function AccountRankEmblem({game, rank, tierId, showLabel}: {game: Game; 
   const league = game !== 'VALORANT' && leagueRank.exec(label)
   const localized = displayText(label)
   if (!league && !(game === 'VALORANT' && hasExactValorantRankAsset(label))) return <span>{localized}</span>
+  const division = league ? league[2] : romanDivision ? /\s+([1-3])$/.exec(label)?.[1] : undefined
+  const numeral = romanDivision && division ? ['I', 'II', 'III', 'IV'][Number(division) - 1] ?? division : division
   return <Tooltip content={localized}>
-    <span className="account-rank-emblem" role={showLabel ? undefined : 'img'} aria-label={showLabel ? undefined : localized}>
+    <span className="account-rank-emblem" role="img" aria-label={localized}>
       <img src={rankAsset(game, label)} alt="" />
-      {showLabel ? <span>{localized}</span> : league && league[2] ? <small>{league[2].toUpperCase()}</small> : null}
+      {numeral ? <small aria-hidden="true">{numeral.toUpperCase()}</small> : null}
     </span>
   </Tooltip>
 }

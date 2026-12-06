@@ -1,16 +1,18 @@
 import {useEffect, useId, useRef, useState} from 'react'
 import {Avatar, Button, Dialog, DialogHeader, Grid, HStack, Icon, IconButton, Layout, LayoutContent, LayoutFooter, Text, TextInput, VStack} from '../ui'
-import {Globe, RotateCcw, Trash2} from 'lucide-react'
-import {accountGameIcon, accountIconOptions, findAccountIcon, resolveAccountIcon, type AccountIconGame} from '../accountIcons'
+import {Check, Globe, ImageOff, RotateCcw, Search, Trash2} from 'lucide-react'
+import {accountGameIcon, accountIconOptions, EQUIPPED_ACCOUNT_ICON, equippedAccountIcon, findAccountIcon, resolveAccountIcon, type AccountIconGame} from '../accountIcons'
 import {t, useLocale} from '../i18n'
 import {gameProfileIcon} from '../profileAssets'
 import {PROFILE_GAMES} from '../riotProfile'
-import type {Account, AccountIconSelection, Game} from '../types'
+import type {Account, AccountIconSelection, EquippedAccountIcons, Game} from '../types'
 import {usePlayerPrivacy} from './PlayerPrivacy'
 
 export interface EditAccountDialogProps {
   account: Account
+  globalFavorite?: Game
   onClose: () => void
+  onRefreshIcons?: () => Promise<void>
   onSave: (changes: {icon: AccountIconSelection | null; nickname: string; favoriteGame: Game | null}) => Promise<void>
   onDelete: () => Promise<void>
 }
@@ -18,17 +20,26 @@ export interface EditAccountDialogProps {
 const searchable = (value: string) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const games: AccountIconGame[] = ['League of Legends', 'VALORANT']
 
-export function AccountIconPicker({selection, initialGame, onSelect, onClose}: {
+export function AccountIconPicker({selection, initialGame, equippedIcons, refreshingIcons, onSelect, onClose}: {
   selection: AccountIconSelection | null
   initialGame: AccountIconGame
+  equippedIcons?: EquippedAccountIcons
+  refreshingIcons?: boolean
   onSelect: (icon: AccountIconSelection | null) => void
   onClose: () => void
 }) {
   const language = useLocale()
   const [game, setGame] = useState(initialGame)
   const [search, setSearch] = useState('')
+  const [failedImage, setFailedImage] = useState<string>()
   const panelId = useId()
-  const selected = findAccountIcon(selection)
+  const selected = findAccountIcon(selection, equippedIcons)
+  const equipped = equippedAccountIcon(game, equippedIcons)
+  const equippedImage = equipped?.image !== failedImage ? equipped?.image : undefined
+  const equippedLabel = t('Equipped icon')
+  const iconKnown = game === 'VALORANT' ? Boolean(equippedIcons?.valorant) : equippedIcons?.league != null
+  const equippedStatus = !equippedImage && t(refreshingIcons ? 'Loading'
+    : iconKnown ? 'Unavailable' : 'Open the game with this account to load its equipped icon.')
   const query = searchable(search.trim())
   const characters = accountIconOptions(game).filter(option => !query
     || [option.name, option.characterId, ...Object.values(option.names ?? {})]
@@ -50,10 +61,22 @@ export function AccountIconPicker({selection, initialGame, onSelect, onClose}: {
           </VStack>
           <VStack className="pd-account-picker__content" gap={3} minHeight={0} width="100%">
             <TextInput label={t('Search characters')} isLabelHidden placeholder={t('Search characters')}
-              startIcon="search" value={search} onChange={setSearch} hasClear />
+              startIcon={Search} value={search} onChange={setSearch} hasClear />
             <VStack className="pd-account-picker__roster" id={panelId} role="region"
               aria-label={game} minHeight={0} key={game}>
-              {characters.length ? <Grid columns={4} gap={2}>
+              <Grid columns={4} gap={2}>
+                <Button label={equippedStatus ? `${equippedLabel}. ${equippedStatus}` : equippedLabel}
+                  className="pd-account-picker__character pd-account-picker__equipped" variant="ghost"
+                  aria-pressed={selection?.game === game && selection.characterId === EQUIPPED_ACCOUNT_ICON}
+                  aria-busy={refreshingIcons && !equippedImage} isDisabled={!equippedImage} tooltip={equippedStatus || equippedLabel}
+                  onClick={() => onSelect({game, characterId: EQUIPPED_ACCOUNT_ICON})}>
+                  <VStack gap={1} align="center">
+                    {equippedImage ? <img src={equippedImage} alt="" decoding="async" referrerPolicy="no-referrer"
+                      onError={() => setFailedImage(equippedImage)} />
+                      : <span className="pd-account-picker__equipped-placeholder" aria-hidden="true"><Icon icon={ImageOff} /></span>}
+                    <Text type="supporting">{equippedLabel}</Text>
+                  </VStack>
+                </Button>
                 {characters.map(option => {
                   const active = selected?.game === option.game && selected.characterId === option.characterId
                   const label = option.names?.[language] ?? option.name
@@ -65,7 +88,8 @@ export function AccountIconPicker({selection, initialGame, onSelect, onClose}: {
                     </VStack>
                   </Button>
                 })}
-              </Grid> : <VStack padding={6} align="center"><Text color="secondary" role="status">{t('No characters found')}</Text></VStack>}
+              </Grid>
+              {!characters.length && <VStack padding={6} align="center"><Text color="secondary" role="status">{t('No characters found')}</Text></VStack>}
             </VStack>
           </VStack>
         </HStack>
@@ -82,7 +106,7 @@ export function EditAccountDialog(props: EditAccountDialogProps) {
   return <AccountEditor key={props.account.id} {...props} />
 }
 
-function AccountEditor({account, onClose, onSave, onDelete}: EditAccountDialogProps) {
+function AccountEditor({account, globalFavorite = 'VALORANT', onClose, onRefreshIcons, onSave, onDelete}: EditAccountDialogProps) {
   useLocale()
   const {displayName, enabled: privateMode} = usePlayerPrivacy()
   const name = displayName(account.riotId)
@@ -91,18 +115,25 @@ function AccountEditor({account, onClose, onSave, onDelete}: EditAccountDialogPr
   const [favoriteGame, setFavoriteGame] = useState<Game | null>(account.favoriteGame ?? null)
   const favoriteGameLabelId = useId()
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [refreshingIcons, setRefreshingIcons] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [pending, setPending] = useState<'save' | 'delete' | null>(null)
   const busy = useRef(false)
   const cancelRef = useRef<HTMLButtonElement>(null)
   const avatarRef = useRef<HTMLButtonElement>(null)
-  const preview = draft ? findAccountIcon(draft) : resolveAccountIcon({...account, accountIcon: undefined})
+  const preview = resolveAccountIcon({...account, accountIcon: draft ?? undefined})
 
   useEffect(() => {
     if (confirmDelete) cancelRef.current?.focus()
   }, [confirmDelete])
 
   const close = () => { if (!busy.current) onClose() }
+  const openPicker = () => {
+    setPickerOpen(true)
+    if (!onRefreshIcons || refreshingIcons) return
+    setRefreshingIcons(true)
+    void onRefreshIcons().finally(() => setRefreshingIcons(false))
+  }
   const closePicker = () => {
     setPickerOpen(false)
     requestAnimationFrame(() => avatarRef.current?.focus())
@@ -137,7 +168,7 @@ function AccountEditor({account, onClose, onSave, onDelete}: EditAccountDialogPr
           </VStack> : <VStack gap={5}>
             <VStack gap={3} align="center">
               <Button ref={avatarRef} className="pd-account-editor__avatar" variant="ghost" label={t('Choose an icon')}
-                isDisabled={Boolean(pending)} onClick={() => setPickerOpen(true)}>
+                isDisabled={Boolean(pending)} onClick={openPicker}>
                 <Avatar name={name} src={preview?.image} size="xl" shape="rounded" tooltip={false} />
               </Button>
               <Text className="pd-account-editor__identity" weight="semibold">{name}</Text>
@@ -149,12 +180,14 @@ function AccountEditor({account, onClose, onSave, onDelete}: EditAccountDialogPr
               <Text id={favoriteGameLabelId} weight="semibold">{t('Favorite game')}</Text>
               <HStack role="group" aria-labelledby={favoriteGameLabelId} gap={2} wrap>
                 {[null, ...PROFILE_GAMES].map(game => <IconButton key={game ?? 'global'}
-                  className="pd-account-editor__favorite-game" variant="secondary"
+                  className="pd-account-editor__favorite-game" variant={game === favoriteGame ? 'primary' : 'secondary'}
                   label={game ?? t('Use global favorite')} aria-pressed={game === favoriteGame}
-                  icon={game ? <img className="pd-account-editor__favorite-logo" src={gameProfileIcon(game)} alt="" />
-                    : <Icon icon={Globe} />}
+                  tooltip={game ? t(game) : t('Global favorite · {{game}}', {game: t(globalFavorite)})}
+                  icon={<>{game ? <img className="pd-account-editor__favorite-logo" src={gameProfileIcon(game)} alt="" />
+                    : <Icon icon={Globe} />}{game === favoriteGame && <span className="pd-account-editor__favorite-check"><Icon icon={Check} size="xsm" /></span>}</>}
                   isDisabled={Boolean(pending)} onClick={() => setFavoriteGame(game)} />)}
               </HStack>
+              {favoriteGame === null && <Text type="supporting" color="secondary">{t('Global favorite · {{game}}', {game: t(globalFavorite)})}</Text>}
             </VStack>
           </VStack>}
         </LayoutContent>}
@@ -172,7 +205,7 @@ function AccountEditor({account, onClose, onSave, onDelete}: EditAccountDialogPr
           </VStack>}
         </LayoutFooter>} />
     </Dialog>
-    {pickerOpen && <AccountIconPicker selection={draft} initialGame={preview?.game ?? 'VALORANT'}
-      onClose={closePicker} onSelect={icon => { setDraft(icon); closePicker() }} />}
+    {pickerOpen && <AccountIconPicker selection={draft} initialGame={draft?.game ?? preview?.game ?? 'VALORANT'}
+      equippedIcons={account.equippedIcons} refreshingIcons={refreshingIcons} onClose={closePicker} onSelect={icon => { setDraft(icon); closePicker() }} />}
   </>
 }

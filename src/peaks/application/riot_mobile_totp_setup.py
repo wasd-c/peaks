@@ -19,7 +19,9 @@ from threading import RLock, Timer
 from typing import Protocol
 
 from peaks.adapters.riot.account_session import (
+    RiotAccountSessionChallengeError,
     RiotAccountSessionError,
+    RiotAccountSessionHttpError,
     acquire_riot_account_session,
 )
 from peaks.adapters.riot.browser_login import (
@@ -37,6 +39,7 @@ from peaks.adapters.riot.mfa import (
 from peaks.adapters.riot.session_import import (
     AuthenticatedRiotIdentity,
     RiotSessionImporter,
+    SessionReauthenticationRequired,
 )
 from peaks.adapters.riot.totp import parse_seed
 
@@ -58,6 +61,14 @@ class RiotMobileTotpIdentityMismatchError(RiotMobileTotpSetupError):
 
 class RiotMobileTotpPrerequisiteError(RiotMobileTotpSetupError):
     """The selected account cannot safely begin enrollment."""
+
+
+class RiotMobileTotpSignInRequiredError(RiotMobileTotpSetupError):
+    """Riot needs a fresh proof from the account owner."""
+
+
+class RiotMobileTotpEmailRequiredError(RiotMobileTotpPrerequisiteError):
+    """Email MFA is not yet active on the selected Riot account."""
 
 
 class RiotMobileTotpConfirmationError(RiotMobileTotpSetupError):
@@ -175,13 +186,13 @@ def _assert_identity_binding(
 
 
 def _check_prerequisites(factors: tuple[RiotMfaFactor, ...]) -> None:
-    if not factor_is_enabled(factors, "email"):
-        raise RiotMobileTotpPrerequisiteError(
-            "Enable email multi-factor authentication in Riot account security, then try again"
-        )
     if factor_is_enabled(factors, "riotmobile"):
         raise RiotMobileTotpPrerequisiteError(
             "Riot Mobile authentication is already enabled; Peaks will not rotate it"
+        )
+    if not factor_is_enabled(factors, "email"):
+        raise RiotMobileTotpEmailRequiredError(
+            "Enable email multi-factor authentication in Riot account security, then try again"
         )
 
 
@@ -203,6 +214,7 @@ class RiotMobileTotpSetupService:
         browser_login_with_session: Callable[
             [Mapping[str, str]], RiotAccountBrowserSession | None
         ] = _login_with_reusable_session,
+        interactive_login: Callable[..., RiotAccountBrowserSession | None] = login_riot_account_for_mfa,
         mfa_client_factory: Callable[[], _MfaClient] = RiotMfaClient,
         importer_factory: Callable[[], _SessionImporter] = RiotSessionImporter,
         confirmation_ttl: float = DEFAULT_CONFIRMATION_TTL_SECONDS,
@@ -215,6 +227,7 @@ class RiotMobileTotpSetupService:
             raise ValueError("confirmation_ttl must be between 30 and 900 seconds")
         self._browser_login = browser_login
         self._browser_login_with_session = browser_login_with_session
+        self._interactive_login = interactive_login
         self._mfa_client_factory = mfa_client_factory
         self._importer_factory = importer_factory
         self._confirmation_ttl = float(confirmation_ttl)
@@ -326,6 +339,7 @@ class RiotMobileTotpSetupService:
         expected_puuid: str,
         expected_riot_id: str,
         reusable_sso_cookies: Mapping[str, str] | None = None,
+        browser_session: RiotAccountBrowserSession | None = None,
     ) -> RiotMobileTotpSetupProposal:
         """Authenticate and inspect factors without changing Riot account state."""
 
@@ -335,16 +349,22 @@ class RiotMobileTotpSetupService:
         self._logger.info("riot_mobile_totp.prepare.start")
         self._purge_expired()
         try:
-            browser = (
+            browser = browser_session if browser_session is not None else (
                 self._browser_login_with_session(reusable_sso_cookies)
                 if reusable_sso_cookies is not None
                 else self._browser_login()
             )
+        except RiotAccountSessionChallengeError as exc:
+            raise RiotMobileTotpSignInRequiredError(str(exc)) from None
         except RiotAccountSessionError as exc:
             self._logger.warning(
                 "riot_mobile_totp.prepare.session_failed error_type=%s",
                 type(exc).__name__,
             )
+            if isinstance(exc, RiotAccountSessionHttpError) and exc.browser_challenge:
+                raise RiotMobileTotpSignInRequiredError(
+                    "Riot needs you to continue in the browser before enabling MFA"
+                ) from None
             raise RiotMobileTotpSetupError(str(exc)) from None
         except Exception as exc:
             self._logger.warning(
@@ -402,6 +422,10 @@ class RiotMobileTotpSetupService:
                 raise RiotMobileTotpIdentityMismatchError(
                     "The Riot browser session does not match the selected account"
                 )
+        except SessionReauthenticationRequired:
+            raise RiotMobileTotpSignInRequiredError(
+                "Riot needs you to verify this account again before enabling MFA"
+            ) from None
         except RiotMobileTotpSetupError:
             raise
         except RiotMfaError as exc:
@@ -411,6 +435,10 @@ class RiotMobileTotpSetupService:
                 type(exc).__name__,
                 status_code if isinstance(status_code, int) else "unknown",
             )
+            if status_code == 401:
+                raise RiotMobileTotpSignInRequiredError(
+                    "Riot needs you to verify this account again before enabling MFA"
+                ) from None
             raise RiotMobileTotpSetupError(str(exc)) from None
         except Exception as exc:
             self._logger.warning(
@@ -470,7 +498,7 @@ class RiotMobileTotpSetupService:
         """
 
         if not isinstance(reusable_sso_cookies, Mapping) or not reusable_sso_cookies.get("ssid"):
-            raise RiotMobileTotpSetupError(
+            raise RiotMobileTotpSignInRequiredError(
                 "Reconnect this account in Peaks before enabling MFA"
             )
         proposal = self.prepare(
@@ -479,11 +507,64 @@ class RiotMobileTotpSetupService:
             expected_riot_id=expected_riot_id,
             reusable_sso_cookies=reusable_sso_cookies,
         )
+        return self._finish(proposal, persist_seed=persist_seed)
+
+    def enable_from_browser(
+        self,
+        *,
+        account_id: str,
+        expected_puuid: str,
+        expected_riot_id: str,
+        reusable_sso_cookies: Mapping[str, str],
+        persist_seed: Callable[[str], None],
+        cancelled: Callable[[], bool],
+    ) -> RiotMobileTotpSetupResult:
+        """Complete enrollment from the same official account window used for sign-in."""
+
+        proposal = None
+        failure: RiotMobileTotpSetupError | None = None
+
+        def check_browser_session(browser: RiotAccountBrowserSession) -> bool:
+            nonlocal proposal, failure
+            try:
+                proposal = self.prepare(
+                    account_id=account_id,
+                    expected_puuid=expected_puuid,
+                    expected_riot_id=expected_riot_id,
+                    browser_session=browser,
+                )
+            except (RiotMobileTotpEmailRequiredError, RiotMobileTotpSignInRequiredError):
+                return False
+            except RiotMobileTotpSetupError as exc:
+                failure = exc
+            return True
+
+        browser = self._interactive_login(
+            reusable_sso_cookies=reusable_sso_cookies or None,
+            accept_session=check_browser_session,
+            cancelled=cancelled,
+        )
+        if failure is not None:
+            raise failure
+        if browser is None or proposal is None:
+            raise RiotMobileTotpSetupCancelledError(
+                "Riot browser sign-in was cancelled, closed, or timed out"
+            )
+        return self._finish(proposal, persist_seed=persist_seed, cancelled=cancelled)
+
+    def _finish(
+        self,
+        proposal: RiotMobileTotpSetupProposal,
+        *,
+        persist_seed: Callable[[str], None],
+        cancelled: Callable[[], bool] | None = None,
+    ) -> RiotMobileTotpSetupResult:
         try:
             return self.confirm(
                 confirmation_id=proposal.confirmation_id,
-                account_id=account_id,
+                account_id=proposal.account_id,
                 persist_seed=persist_seed,
+                cancelled=cancelled,
             )
         finally:
             self.cancel(proposal.confirmation_id)
@@ -508,6 +589,7 @@ class RiotMobileTotpSetupService:
         confirmation_id: str,
         account_id: str,
         persist_seed: Callable[[str], None],
+        cancelled: Callable[[], bool] | None = None,
     ) -> RiotMobileTotpSetupResult:
         """Enable, persist, then verify after the user explicitly confirms."""
 
@@ -572,6 +654,8 @@ class RiotMobileTotpSetupService:
 
             # This is the first external mutation.  It can only run after the
             # opaque one-time confirmation has been consumed above.
+            if cancelled is not None and cancelled():
+                raise RiotMobileTotpSetupCancelledError("Riot MFA setup was cancelled")
             self._logger.info("riot_mobile_totp.confirm.enable_request")
             try:
                 seed = parse_seed(

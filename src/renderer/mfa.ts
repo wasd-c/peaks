@@ -7,14 +7,8 @@ export function riotMfaError(error: unknown): string {
   if (/Riot could not complete the account connection|HTTP (401|403)/i.test(message)) {
     return 'Riot could not complete the account connection. Please try again.'
   }
-  if (/Riot requires a verification code before changing MFA/i.test(message)) {
-    return 'Riot requires a verification code to enable MFA. Choose Refresh Riot sign-in from this account’s connection menu, then retry.'
-  }
-  if (/verify this account again before enabling MFA|Riot requires a fresh sign-in before changing MFA/i.test(message)) {
-    return 'Riot requires a fresh sign-in to enable MFA. Choose Refresh Riot sign-in from this account’s connection menu, then retry.'
-  }
-  if (/MFA_SESSION_REQUIRED|reusable Riot session|requires sign-in again|reauthentication|session.*expired|sign in.*again|sign-in.*required|session.*unavailable|Reconnect this account/i.test(message)) {
-    return 'Sign in to Riot again from this account’s profile, then retry.'
+  if (/does not match the selected account/i.test(message)) {
+    return 'The Riot window was signed in to a different account. Continue with the account shown above.'
   }
   if (/Enable email (multi-factor authentication in Riot account security|MFA in your Riot account first)/i.test(message)) {
     return 'Enable email MFA in your Riot account first, then try again.'

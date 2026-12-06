@@ -28,6 +28,8 @@ LOGGER = logging.getLogger(__name__)
 # bound here prevents a compromised/local process from making the desktop app
 # buffer an unbounded response before JSON parsing.
 DEFAULT_MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+AUTHORIZATION_PATH = "/rso-auth/v1/authorization"
+EXTERNAL_SESSIONS_PATH = "/product-session/v1/external-sessions"
 
 
 class RiotClientError(RuntimeError):
@@ -282,3 +284,19 @@ class RiotClientHTTP:
 
 RiotClient = RiotClientHTTP
 LocalRiotClient = RiotClientHTTP
+
+
+def local_authorization_subject(client: RiotClientHTTP) -> str | None:
+    """Read desktop sign-in independently of game credential readiness."""
+    try:
+        authorization = client.get_json(AUTHORIZATION_PATH)
+    except RiotClientError as error:
+        if error.status_code == 404 or (error.status_code == 400 and error.detail_code == "authorization_missing"):
+            return None
+        raise
+    if not isinstance(authorization, dict):
+        raise RiotClientError("Riot Client returned an invalid sign-in state")
+    subject = authorization.get("subject")
+    if subject is not None and not isinstance(subject, str):
+        raise RiotClientError("Riot Client returned an invalid sign-in state")
+    return subject or None

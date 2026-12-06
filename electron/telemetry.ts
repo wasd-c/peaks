@@ -11,7 +11,7 @@ const EVENTS = new Set(['app.started', 'backend.started', 'backend.failed', 'bac
 const COMMANDS = new Set([
   'state', 'activity', 'refresh', 'search', 'settings',
   'add_account', 'remove_account', 'set_account_icon', 'import_session', 'connect_riot_client', 'connect_riot_qr_image', 'cancel_connection',
-  'sign_out_riot', 'launch_favorite_game',
+  'sign_out_riot', 'launch_favorite_game', 'open_riot_account', 'refresh_equipped_icons',
   'pin', 'lock', 'change_pin', 'reset_application', 'api_key',
   'prepare_totp_setup', 'confirm_totp_setup', 'cancel_totp_setup', 'copy_totp', 'enable_riot_mfa',
   'toggle_follow', 'toggle_watchlist', 'copy_match_image', 'discord_presence',

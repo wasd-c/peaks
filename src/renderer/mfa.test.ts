@@ -2,29 +2,9 @@ import {describe, expect, it} from 'vitest'
 import {riotMfaError} from './mfa'
 
 describe('MFA user-facing failures', () => {
-  it.each([
-    'Save a reusable Riot session for this account before setting up Riot MFA',
-    'Riot session expired',
-    'MFA_SESSION_REQUIRED',
-    'Reconnect this account in Peaks before enabling MFA',
-  ])('explains when a fresh Riot sign-in is required: %s', message => {
-    expect(riotMfaError(new Error(message)))
-      .toBe('Sign in to Riot again from this account’s profile, then retry.')
-  })
-
-  it('points a real Riot verification challenge to the fresh sign-in action, not the QR action', () => {
-    expect(riotMfaError(new Error('Riot needs you to verify this account again before enabling MFA')))
-      .toBe('Riot requires a fresh sign-in to enable MFA. Choose Refresh Riot sign-in from this account’s connection menu, then retry.')
-  })
-
-  it('explains a confirmed verification-code challenge without exposing Riot data', () => {
-    expect(riotMfaError(new Error("Riot requires a verification code before changing MFA. Use Refresh Riot sign-in from this account's connection menu.")))
-      .toBe('Riot requires a verification code to enable MFA. Choose Refresh Riot sign-in from this account’s connection menu, then retry.')
-  })
-
-  it('explains the confirmed password challenge', () => {
-    expect(riotMfaError(new Error("Riot requires a fresh sign-in before changing MFA. Use Refresh Riot sign-in from this account's connection menu.")))
-      .toBe('Riot requires a fresh sign-in to enable MFA. Choose Refresh Riot sign-in from this account’s connection menu, then retry.')
+  it('helps recover a wrong-account browser sign-in without exposing the signed-in identity', () => {
+    expect(riotMfaError(new Error('The Riot browser session does not match the selected account: Private#EUW')))
+      .toBe('The Riot window was signed in to a different account. Continue with the account shown above.')
   })
 
   it.each([

@@ -2,12 +2,13 @@ import {t, useLocale, displayText} from '../i18n'
 import {useState, useSyncExternalStore, type ReactNode} from 'react'
 import {Tabs} from 'antd'
 import {Button, FormLayout, HStack, Icon, List, ListItem, Selector, Switch, Text, TextInput, Tooltip, VStack, type IconType} from '../ui'
-import {Check, CircleAlert, ClipboardCheck, Database, Download, EyeOff, FileText, Gamepad2, KeyRound, Languages, LockKeyhole, MessageCircle, Monitor, Pencil, RefreshCw, Rocket, Save, Search, ShieldCheck, Sparkles} from 'lucide-react'
+import {Check, CircleAlert, ClipboardCheck, Database, Download, EyeOff, FileText, Gamepad2, KeyRound, Languages, LockKeyhole, MessageCircle, Monitor, Pencil, Power, RefreshCw, Rocket, Save, Search, ShieldCheck, Sparkles} from 'lucide-react'
 import {version} from '../../../package.json'
 import type {AppState} from '../types'
 import {gameProfileIcon} from '../profileAssets'
 import {DiscordPresenceSettings} from '../components/DiscordPresenceSettings'
 import {TelemetrySettings} from '../components/TelemetrySettings'
+import {WindowBehaviorSettings} from '../components/WindowBehaviorSettings'
 import {LanguageSelector} from '../components/LanguageSelector'
 import {ReleaseNotesDialog} from '../components/ReleaseNotesDialog'
 import {passcodeErrorMessage} from '../passcodeMessages'
@@ -180,6 +181,7 @@ export function SettingsScreen({state, action, installedVersion = version}: Sett
         endContent={<Switch label={t("Reduce motion")} isLabelHidden size="sm" value={settings.reduceMotion}
           changeAction={value => action('settings', {reduceMotion: value})} />} />
     </>)},
+    {key: 'startup', icon: Power, label: t('Startup & window'), children: <WindowBehaviorSettings />},
     {key: 'games', icon: Gamepad2, label: t('Games'), children: section(
       <ListItem startContent={<Icon icon={Rocket} />} label={t('Game launch on sign-in')}
         description={<span className="pd-settings-favorite"><img src={gameProfileIcon(favoriteGame)} alt="" />{t('Favorite game: {{game}}', {game: t(favoriteGame)})}</span>}

@@ -19,12 +19,14 @@ from __future__ import annotations
 import logging
 import re
 import tempfile
+import threading
 import time
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
 from types import MappingProxyType
 from typing import Any
+from urllib.parse import urlsplit
 
 from .session_import import ALLOWED_COOKIE_NAMES
 
@@ -157,9 +159,82 @@ def _default_playwright_factory() -> Any:
     return sync_playwright()
 
 
+class RiotAccountBrowser:
+    """An isolated account-management window, independent of Riot Client."""
+
+    def __init__(self) -> None:
+        self._stop = threading.Event()
+        self._worker: threading.Thread | None = None
+
+    def open(self, cookies: Mapping[str, str] | None = None) -> bool:
+        """Open the account site and report whether it needs interactive sign-in."""
+        self.close()
+        self._stop = stop = threading.Event()
+        ready = threading.Event()
+        opened = threading.Event()
+        sign_in_required = threading.Event()
+        initial = _reusable_auth_cookies(cookies)
+        self._worker = threading.Thread(
+            target=self._show, args=(initial, stop, ready, opened, sign_in_required), daemon=True,
+            name="peaks-riot-account-browser",
+        )
+        self._worker.start()
+        if not ready.wait(16) or not opened.is_set():
+            stop.set()
+            raise RiotBrowserLoginError("Could not open your Riot account in the browser")
+        return sign_in_required.is_set()
+
+    def close(self) -> None:
+        self._stop.set()
+        if self._worker is not None:
+            self._worker.join(timeout=1)
+
+    @staticmethod
+    def _show(
+        cookies: list[dict[str, str]], stop: threading.Event, ready: threading.Event, opened: threading.Event,
+        sign_in_required: threading.Event,
+    ) -> None:
+        try:
+            with tempfile.TemporaryDirectory(prefix="peaks_riot_account_") as profile_dir, _default_playwright_factory() as playwright:
+                context = playwright.chromium.launch_persistent_context(profile_dir, headless=False, no_viewport=True)
+                try:
+                    if stop.is_set():
+                        return
+                    if cookies:
+                        context.add_cookies([
+                            {**cookie, "secure": True, "httpOnly": cookie["name"] == "ssid"}
+                            for cookie in cookies
+                        ])
+                    page = context.pages[0] if context.pages else context.new_page()
+                    with suppress(Exception):
+                        page.goto(RIOT_ACCOUNT_URL, wait_until="domcontentloaded", timeout=10_000)
+                    if not context.pages or stop.is_set():
+                        return
+                    destination = urlsplit(page.url)
+                    if (
+                        not cookies or destination.hostname == "authenticate.riotgames.com"
+                        or (destination.hostname == RIOT_ACCOUNT_HOST and destination.path.rstrip("/") == "/log-in")
+                    ):
+                        sign_in_required.set()
+                    opened.set()
+                    ready.set()
+                    while context.pages and not stop.wait(0.25):
+                        # Pump browser events to notice the window closing.
+                        context.pages[0].wait_for_timeout(100)
+                finally:
+                    with suppress(Exception):
+                        context.close()
+        except Exception as exc:
+            if not opened.is_set():
+                LOGGER.warning("riot_browser.account_open_failed error_type=%s", type(exc).__name__)
+        finally:
+            ready.set()
+
+
 def _capture_riot_browser_session(
     *,
     reusable_sso_cookies: Mapping[str, str] | None = None,
+    accept_cookies: Callable[[dict[str, str], dict[str, str]], bool] | None = None,
     cancelled: Callable[[], bool] | None = None,
     timeout: float = DEFAULT_LOGIN_TIMEOUT_SECONDS,
     poll_interval: float = DEFAULT_POLL_INTERVAL_SECONDS,
@@ -209,6 +284,7 @@ def _capture_riot_browser_session(
                     # interactive login; cookie polling is authoritative.
 
                 deadline = clock() + timeout
+                next_check = clock()
                 while clock() < deadline:
                     if is_cancelled():
                         diagnostic.info("riot_browser.cancelled reason=requested")
@@ -226,7 +302,16 @@ def _capture_riot_browser_session(
 
                     account = _jar_for_host(cookies, RIOT_ACCOUNT_HOST)
                     auth = _jar_for_host(cookies, RIOT_AUTH_HOST)
-                    if auth.get("ssid") and account.get(ACCOUNT_CSRF_COOKIE_NAME):
+                    if (
+                        auth.get("ssid")
+                        and account.get(ACCOUNT_CSRF_COOKIE_NAME)
+                        and clock() >= next_check
+                    ):
+                        # Email activation can happen in another browser. Keep
+                        # this signed-in account page open between status checks.
+                        if accept_cookies is not None and not accept_cookies(account, auth):
+                            next_check = clock() + 10
+                            continue
                         diagnostic.info(
                             "riot_browser.authenticated account_cookie_count=%s "
                             "auth_cookie_count=%s",
@@ -294,6 +379,7 @@ def login_riot_account(
 def login_riot_account_for_mfa(
     *,
     reusable_sso_cookies: Mapping[str, str] | None = None,
+    accept_session: Callable[[RiotAccountBrowserSession], bool] | None = None,
     cancelled: Callable[[], bool] | None = None,
     timeout: float = DEFAULT_LOGIN_TIMEOUT_SECONDS,
     poll_interval: float = DEFAULT_POLL_INTERVAL_SECONDS,
@@ -309,8 +395,19 @@ def login_riot_account_for_mfa(
     confirmation-gated MFA setup service and never persisted.
     """
 
+    def build_session(account: dict[str, str], auth: dict[str, str]) -> RiotAccountBrowserSession:
+        return RiotAccountBrowserSession(
+            account_cookies=account,
+            sso_cookies={name: auth[name] for name in ALLOWED_COOKIE_NAMES if auth.get(name)},
+            csrf_token=account[ACCOUNT_CSRF_COOKIE_NAME],
+        )
+
+    def accept_cookies(account: dict[str, str], auth: dict[str, str]) -> bool:
+        return accept_session is None or accept_session(build_session(account, auth))
+
     captured = _capture_riot_browser_session(
         reusable_sso_cookies=reusable_sso_cookies,
+        accept_cookies=accept_cookies if accept_session is not None else None,
         cancelled=cancelled,
         timeout=timeout,
         poll_interval=poll_interval,
@@ -321,23 +418,13 @@ def login_riot_account_for_mfa(
     )
     if captured is None:
         return None
-    account, auth = captured
-    csrf_token = account[ACCOUNT_CSRF_COOKIE_NAME]
-    allowed = {
-        name: auth[name]
-        for name in ALLOWED_COOKIE_NAMES
-        if isinstance(auth.get(name), str) and auth[name]
-    }
-    return RiotAccountBrowserSession(
-        account_cookies=account,
-        sso_cookies=allowed,
-        csrf_token=csrf_token,
-    )
+    return build_session(*captured)
 
 
 __all__ = [
     "ACCOUNT_CSRF_COOKIE_NAME",
     "RIOT_ACCOUNT_URL",
+    "RiotAccountBrowser",
     "RiotAccountBrowserSession",
     "RiotBrowserLoginError",
     "RiotBrowserUnavailableError",

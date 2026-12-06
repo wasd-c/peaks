@@ -444,7 +444,7 @@ wheels = [
 
 [[package]]
 name = "peaks-desktop"
-version = "0.7.3"
+version = "0.7.4"
 source = { editable = "." }
 dependencies = [
     { name = "cryptography" },

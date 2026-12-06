@@ -1,9 +1,9 @@
 """Authenticate and identify a Riot account without asking for a Riot ID.
 
-When the exact VALORANT game process is active, onboarding uses the verified
-Riot Client lockfile and its local entitlement token.  Otherwise it opens the
-short-lived headed browser flow.  Access tokens stay inside this service and
-are never included in results, representations, or error messages.
+An explicit source uses either the verified local Riot Client or an isolated
+browser. Automatic selection uses the client when VALORANT is active and the
+browser otherwise. Access tokens stay inside this service and are never
+included in results, representations, or error messages.
 """
 
 from __future__ import annotations
@@ -184,10 +184,14 @@ class AccountOnboardingService:
         self._sleep = sleep
         self._logger = logger or LOGGER
 
-    def add_account(self) -> AccountOnboardingResult:
+    def add_account(self, *, source: AccountOnboardingSource | None = None) -> AccountOnboardingResult:
         """Authenticate the active account without accepting user-supplied identity text."""
 
         self._logger.info("account_onboarding.start")
+        if source == "browser":
+            return self._add_from_browser()
+        if source == "local_client":
+            return self._add_from_local_client()
         try:
             process_names = tuple(self._process_names_provider())
         except Exception as exc:

@@ -6,7 +6,12 @@ from unittest.mock import Mock, call
 import pytest
 
 from peaks.adapters.riot import qr_session
-from peaks.adapters.riot.client import RiotClientError, RiotClientUnavailable
+from peaks.adapters.riot.client import (
+    AUTHORIZATION_PATH,
+    EXTERNAL_SESSIONS_PATH,
+    RiotClientError,
+    RiotClientUnavailable,
+)
 from peaks.adapters.riot.discovery import RiotLockfile
 from peaks.adapters.riot.qr import QRLoginPayload
 
@@ -18,8 +23,9 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Mock:
     monkeypatch.setattr(qr_session, "sleep", Mock())
     monkeypatch.setattr(qr_session, "discover_riot_client", Mock(return_value=SimpleNamespace(lockfile=lock)))
     transport = Mock()
+    transport.lockfile = lock
     transport.get_json.side_effect = lambda path: {
-        qr_session._AUTHORIZATION: {}, qr_session._READY: {"ready": True},
+        AUTHORIZATION_PATH: {}, qr_session._READY: {"ready": True},
         qr_session._AUTHENTICATION: {"type": "auth", "auth": {"auth_method": "riot_identity"}},
     }[path]
     transport.request.return_value = SimpleNamespace(status_code=204)
@@ -37,13 +43,14 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Mock:
 
 def test_closed_client_opens_before_creating_a_native_qr(client: Mock) -> None:
     discovered = qr_session.discover_riot_client.return_value
-    qr_session.discover_riot_client.side_effect = [SimpleNamespace(lockfile=None), SimpleNamespace(lockfile=None), discovered]
+    closed = SimpleNamespace(lockfile=None, client_process_running=False)
+    qr_session.discover_riot_client.side_effect = [closed, closed, discovered]
     qr = qr_session.start_local_qr("selected", language="fr")
     assert qr is not None and qr.as_tuple() == ("local-qr-secret", "eu")
     qr_session.open_riot_client.assert_called_once_with()
     qr_session.sleep.assert_called_once_with(0.5)
     assert client.method_calls == [
-        call.get_json(qr_session._AUTHORIZATION), call.get_json(qr_session._READY), call.get_json(qr_session._AUTHENTICATION),
+        call.get_json(AUTHORIZATION_PATH), call.get_json(qr_session._READY), call.get_json(qr_session._AUTHENTICATION),
         call.request("DELETE", qr_session._AUTHENTICATION),
         call.json("POST", qr_session._AUTHENTICATION + "/qrcode", json_body={"language": "fr_FR", "productId": "riot-client"}),
     ]
@@ -57,6 +64,13 @@ def test_current_selected_identity_needs_no_logout_or_qr(client: Mock) -> None:
     client.json.assert_not_called()
 
 
+def test_existing_signed_out_client_creates_qr_without_restarting(client: Mock) -> None:
+    assert qr_session.start_local_qr("selected") is not None
+    client.request.assert_called_once_with("DELETE", qr_session._AUTHENTICATION)
+    qr_session.RiotClientHTTP.assert_called_once()
+    qr_session.open_riot_client.assert_not_called()
+
+
 def test_cold_start_waits_for_authentication_routes(client: Mock) -> None:
     client.get_json.side_effect = [
         RiotClientError("initializing", status_code=400),
@@ -66,6 +80,28 @@ def test_cold_start_waits_for_authentication_routes(client: Mock) -> None:
     ]
     assert qr_session.start_local_qr("selected", restart_existing_client=False) is not None
     assert qr_session.sleep.call_count == 2
+    qr_session.open_riot_client.assert_not_called()
+
+
+def test_starting_riot_service_gets_time_to_publish_its_lockfile(client: Mock) -> None:
+    discovered = qr_session.discover_riot_client.return_value
+    starting = SimpleNamespace(lockfile=None, client_process_running=True)
+    qr_session.discover_riot_client.side_effect = [starting, starting, discovered]
+    assert qr_session.start_local_qr("selected") is not None
+    qr_session.open_riot_client.assert_not_called()
+
+
+def test_qr_preparation_rebinds_after_startup_replaces_the_lockfile(client: Mock) -> None:
+    old = qr_session.discover_riot_client.return_value
+    new = SimpleNamespace(lockfile=RiotLockfile("Riot Client", 43, 12346, "new-local-test-secret"))
+    qr_session.discover_riot_client.side_effect = [old, new, new]
+    client.get_json.side_effect = [RiotClientUnavailable("restarting"), {}, {"ready": True}, {"type": "auth"}]
+
+    challenge = qr_session.start_local_qr("selected")
+
+    assert challenge is not None and challenge.lockfile == new.lockfile
+    assert qr_session.RiotClientHTTP.call_args_list == [call(old.lockfile, timeout=3.0), call(new.lockfile, timeout=3.0)]
+    qr_session.open_riot_client.assert_not_called()
 
 
 def test_switch_uses_riot_signout_and_waits_for_authorization_to_clear(client: Mock) -> None:
@@ -95,16 +131,16 @@ def test_signout_must_finish_before_preparing_qr(client: Mock) -> None:
 
 
 def test_client_startup_timeout_is_bounded(client: Mock) -> None:
-    qr_session.discover_riot_client.return_value = SimpleNamespace(lockfile=None)
+    qr_session.discover_riot_client.return_value = SimpleNamespace(lockfile=None, client_process_running=False)
     with pytest.raises(RuntimeError, match="taking too long"):
         qr_session.start_local_qr("selected")
-    assert qr_session.discover_riot_client.call_count == 41
-    assert qr_session.sleep.call_count == 39
+    assert qr_session.discover_riot_client.call_count == 71
+    assert qr_session.sleep.call_count == 69
     client.get_json.assert_not_called()
 
 
 def test_auth_readiness_timeout_does_not_create_qr(client: Mock) -> None:
-    client.get_json.side_effect = lambda path: {} if path == qr_session._AUTHORIZATION else {"ready": False}
+    client.get_json.side_effect = lambda path: {} if path == AUTHORIZATION_PATH else {"ready": False}
     with pytest.raises(RuntimeError, match="not ready for QR"):
         qr_session.start_local_qr("selected", restart_existing_client=False)
     client.request.assert_not_called()
@@ -157,25 +193,31 @@ def test_existing_client_restarts_after_logout_before_preparing_qr(client: Mock)
         call("POST", "/riot-client-lifecycle/v1/quit"),
         call("DELETE", qr_session._AUTHENTICATION),
     ]
-    assert qr_session.open_riot_client.call_count == 2
+    qr_session.open_riot_client.assert_called_once_with()
     assert qr_session.RiotClientHTTP.call_args_list[-1] == call(new_lock, timeout=3.0)
 
 
 def test_rejected_restart_never_forces_exit_or_creates_qr(client: Mock) -> None:
-    client.request.return_value.status_code = 403
+    client.get_json.side_effect = [{"subject": "previous"}, {}]
+    client.request.side_effect = [client.request.return_value, SimpleNamespace(status_code=403)]
     with pytest.raises(RuntimeError, match="could not restart"):
         qr_session.start_local_qr("selected")
-    client.request.assert_called_once_with("POST", "/riot-client-lifecycle/v1/quit")
-    qr_session.open_riot_client.assert_called_once()
+    assert client.request.call_args_list == [
+        call("DELETE", qr_session._SESSION), call("POST", "/riot-client-lifecycle/v1/quit"),
+    ]
+    qr_session.open_riot_client.assert_not_called()
     client.json.assert_not_called()
 
 
 def test_restart_wait_is_bounded_without_force_killing_the_client(client: Mock) -> None:
+    client.get_json.side_effect = [{"subject": "previous"}, {}]
     with pytest.raises(RuntimeError, match="has not finished closing"):
         qr_session.start_local_qr("selected")
-    client.request.assert_called_once_with("POST", "/riot-client-lifecycle/v1/quit")
+    assert client.request.call_args_list == [
+        call("DELETE", qr_session._SESSION), call("POST", "/riot-client-lifecycle/v1/quit"),
+    ]
     assert qr_session.sleep.call_count == 39
-    qr_session.open_riot_client.assert_called_once()
+    qr_session.open_riot_client.assert_not_called()
     client.json.assert_not_called()
 
 
@@ -184,16 +226,19 @@ def test_deferred_quit_without_a_reply_still_waits_for_the_restart(client: Mock)
     old = qr_session.discover_riot_client.return_value
     new_lock = RiotLockfile("Riot Client", 43, 12346, "new-local-test-secret")
     qr_session.discover_riot_client.side_effect = [old, old, old, SimpleNamespace(lockfile=new_lock)]
-    ok = SimpleNamespace(status_code=204)
-    client.request.side_effect = [RiotClientUnavailable("timed out"), ok]
+    client.get_json.side_effect = [{"subject": "previous"}, {}, {}, {"ready": True}, {"type": "auth"}]
+    ok = client.request.return_value
+    client.request.side_effect = [ok, RiotClientUnavailable("timed out"), ok]
     assert qr_session.start_local_qr("selected") is not None
     assert client.request.call_args_list == [
-        call("POST", "/riot-client-lifecycle/v1/quit"), call("DELETE", qr_session._AUTHENTICATION),
+        call("DELETE", qr_session._SESSION), call("POST", "/riot-client-lifecycle/v1/quit"),
+        call("DELETE", qr_session._AUTHENTICATION),
     ]
 
 
 def test_deferred_quit_that_never_closes_reports_a_busy_client(client: Mock) -> None:
-    client.request.side_effect = RiotClientUnavailable("timed out")
+    client.get_json.side_effect = [{"subject": "previous"}, {}]
+    client.request.side_effect = [client.request.return_value, RiotClientUnavailable("timed out")]
     with pytest.raises(RuntimeError, match=r"has not finished closing\. A game may still be starting"):
         qr_session.start_local_qr("selected")
     client.json.assert_not_called()
@@ -224,6 +269,33 @@ def test_another_signed_in_identity_is_never_accepted(client: Mock) -> None:
     with pytest.raises(RuntimeError, match="different account"):
         qr_session.wait_for_local_sign_in("selected", QRLoginPayload("approved-qr", "eu"))
     client.request.assert_not_called()
+
+
+def test_approved_qr_detects_a_client_restart_after_connection_loss(client: Mock) -> None:
+    old = qr_session.discover_riot_client.return_value
+    new_lock = RiotLockfile("Riot Client", 43, 12346, "new-local-test-secret")
+    unavailable = SimpleNamespace(lockfile=None)
+    qr_session.discover_riot_client.side_effect = [old, unavailable, unavailable, SimpleNamespace(lockfile=new_lock)]
+    client.get_json.side_effect = RiotClientUnavailable("old endpoint closed")
+
+    with pytest.raises(qr_session.LocalQRClientRestarted):
+        qr_session.wait_for_local_sign_in("selected", QRLoginPayload("approved-qr", "eu"))
+
+    client.get_json.assert_called_once_with(AUTHORIZATION_PATH)
+    qr_session.sleep.assert_not_called()
+    qr_session.open_riot_client.assert_not_called()
+
+
+def test_approved_qr_detects_replacement_before_first_confirmation_request(client: Mock) -> None:
+    challenge = qr_session.start_local_qr("selected")
+    assert challenge is not None
+    client.reset_mock()
+    qr_session.discover_riot_client.return_value = SimpleNamespace(
+        lockfile=RiotLockfile("Riot Client", 43, 12346, "new-local-test-secret"),
+    )
+    with pytest.raises(qr_session.LocalQRClientRestarted):
+        qr_session.wait_for_local_sign_in("selected", challenge)
+    client.get_json.assert_not_called()
 
 
 def test_local_sign_in_wait_is_bounded_and_hides_errors(client: Mock) -> None:
@@ -284,7 +356,7 @@ def test_confirmed_sign_out_closes_games_only_after_identity_check(
 
 def _riot_replies(sessions: list[object], subjects: list[object]):
     """Answer each route from its own queue, in the order Riot would."""
-    queues = {qr_session._EXTERNAL_SESSIONS: list(sessions), qr_session._AUTHORIZATION: list(subjects)}
+    queues = {EXTERNAL_SESSIONS_PATH: list(sessions), AUTHORIZATION_PATH: list(subjects)}
 
     def reply(path: str) -> object:
         value = queues[path].pop(0) if len(queues[path]) > 1 else queues[path][0]
@@ -306,7 +378,7 @@ def test_sign_out_after_closing_a_game_waits_for_riot_to_release_it(
 
     assert qr_session.sign_out_local_riot("selected", close_games=True) is True
     # The sign-out is sent only once Riot no longer tracks the closed game.
-    assert order.index("sign-out") > max(i for i, path in enumerate(order) if path == qr_session._EXTERNAL_SESSIONS)
+    assert order.index("sign-out") > max(i for i, path in enumerate(order) if path == EXTERNAL_SESSIONS_PATH)
 
 
 def test_sign_out_asks_again_when_riot_ignores_the_first_request(client: Mock) -> None:

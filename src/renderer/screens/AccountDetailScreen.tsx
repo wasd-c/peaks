@@ -2,9 +2,9 @@ import {accountRegionLabels} from '../accountRegions'
 import {t, useLocale, displayText} from '../i18n'
 import {usePlayerPrivacy} from '../components/PlayerPrivacy'
 import {useState} from 'react'
-import {AlertDialog, Avatar, HStack, Icon, Text, VisuallyHidden, VStack} from '../ui'
-import {Badge, Button as AntButton, Descriptions, Dropdown, Flex, Space, Spin, Tabs, Tooltip, Typography, type MenuProps} from 'antd'
-import {ArrowLeft, BarChart3, Copy, Ellipsis, History, KeyRound, QrCode, Radio, RefreshCw, ShieldCheck, Trash2} from 'lucide-react'
+import {AlertDialog, Avatar, Button, HStack, Icon, Text, VisuallyHidden, VStack} from '../ui'
+import {Badge, Button as AntButton, Descriptions, Dropdown, Flex, Space, Tabs, Tooltip, Typography, type MenuProps} from 'antd'
+import {ArrowLeft, BarChart3, Copy, Ellipsis, ExternalLink, History, KeyRound, QrCode, Radio, RefreshCw, ShieldCheck, Trash2} from 'lucide-react'
 import {gameProfileIcon} from '../profileAssets'
 import {resolveAccountIcon} from '../accountIcons'
 import {AccountRankEmblem} from '../components/AccountRankEmblem'
@@ -23,13 +23,13 @@ export interface AccountDetailScreenProps {
   onBack: () => void
   onCopy: () => void | Promise<void>
   onConnect: () => void
-  onEnableMfa: () => Promise<void>
-  isEnablingMfa?: boolean
+  onSetupMfa: () => void
   onDelete: () => void | Promise<void>
   onPasteQr: (payload: QrImageRequest) => Promise<void>
   onRefresh: () => void | Promise<void>
   onSelectMatch: (match: Match) => void
   onOpenProfile?: () => void
+  onOpenRiotAccount?: () => Promise<void>
 }
 
 export function AccountDetailScreen({
@@ -37,13 +37,13 @@ export function AccountDetailScreen({
   onBack,
   onCopy,
   onConnect,
-  onEnableMfa,
-  isEnablingMfa = false,
+  onSetupMfa,
   onDelete,
   onPasteQr,
   onRefresh,
   onSelectMatch,
   onOpenProfile,
+  onOpenRiotAccount,
 }: AccountDetailScreenProps) {
   useLocale()
   const {displayName} = usePlayerPrivacy()
@@ -74,6 +74,7 @@ export function AccountDetailScreen({
   }
 
   const canQr = account.canConnectQr ?? account.connected
+  const canStartMfa = account.owned !== false && (account.canSaveRiotSession ?? true) && !account.hasTotp
   const iconButton = (label: string, Glyph: typeof RefreshCw, onClick: () => void) =>
     <Tooltip title={label}><AntButton type="text" icon={<Glyph size={18} />} aria-label={label} onClick={onClick} /></Tooltip>
   const tabLabel = (label: string, glyph: typeof History, count?: number) => <Tooltip title={label}>
@@ -82,9 +83,11 @@ export function AccountDetailScreen({
     </HStack>
   </Tooltip>
   const menu: MenuProps['items'] = [
+    ...(onOpenRiotAccount && account.owned !== false ? [{key: 'riot-account', icon: <ExternalLink size={16} />,
+      label: t('Open Riot account in browser'), onClick: () => { void onOpenRiotAccount() }}] : []),
     ...(canQr ? [{key: 'paste-qr', icon: <QrCode size={16} />, label: t('Paste a QR'), onClick: () => setPasteQrOpen(true)}] : []),
-    {key: 'enable-mfa', icon: <ShieldCheck size={16} />, label: account.hasTotp ? t('Authenticator saved') : t('Enable MFA'),
-      disabled: Boolean(account.hasTotp) || account.owned === false, onClick: () => { void onEnableMfa().catch(() => undefined) }},
+    ...(canStartMfa ? [{key: 'enable-mfa', icon: <ShieldCheck size={16} />,
+      label: t('Set up Riot MFA'), onClick: onSetupMfa}] : []),
     {key: 'copy-totp', icon: <Copy size={16} />, label: t('Copy authenticator code'), disabled: !account.hasTotp, onClick: () => { void onCopy() }},
     {type: 'divider'},
     {key: 'delete-account', icon: <Trash2 size={16} />, label: t('Delete account'), danger: true, onClick: () => setDeleteOpen(true)},
@@ -108,12 +111,11 @@ export function AccountDetailScreen({
           {onOpenProfile ? iconButton(t('VALORANT profile'), BarChart3, onOpenProfile) : null}
           {iconButton(t("Refresh account data"), RefreshCw, () => { void onRefresh() })}
           <Space.Compact>
-            <AntButton type="primary" icon={<Radio size={16} />} disabled={isEnablingMfa} onClick={onConnect}>
+            <AntButton type="primary" icon={<Radio size={16} />} onClick={onConnect}>
               {canQr ? t("Connect Riot Client") : t("Sign in to Riot again")}
             </AntButton>
-            <Dropdown menu={{items: menu}} trigger={['click']} placement="bottomRight" disabled={isEnablingMfa}>
-              <AntButton type="primary" aria-label={isEnablingMfa ? t('Enabling MFA…') : t("More Riot account actions")}
-                icon={isEnablingMfa ? <Spin size="small" /> : <Ellipsis size={16} />} />
+            <Dropdown menu={{items: menu}} trigger={['click']} placement="bottomRight">
+              <AntButton type="primary" aria-label={t("More Riot account actions")} icon={<Ellipsis size={16} />} />
             </Dropdown>
           </Space.Compact>
         </>}>
@@ -149,7 +151,9 @@ export function AccountDetailScreen({
                   {key: 'session', label: <Flex gap={8} align="center"><Radio size={14} />{t("Riot session")}</Flex>,
                     children: <Badge status={account.connected ? 'success' : 'warning'} text={canQr ? t("Ready to connect through a Riot QR code.") : t("Sign in to Riot again to reconnect this account.")} />},
                   {key: 'totp', label: <Flex gap={8} align="center"><KeyRound size={14} />{t("Authenticator")}</Flex>,
-                    children: <Badge status={account.hasTotp ? 'success' : 'default'} text={account.hasTotp ? t("Available") : t("Not configured")} />},
+                    children: canStartMfa
+                      ? <Button label={t('Set up Riot MFA')} variant="secondary" onClick={onSetupMfa} />
+                      : <Badge status={account.hasTotp ? 'success' : 'default'} text={account.hasTotp ? t("Available") : t("Not configured")} />},
                 ]} />},
               ]} />
         </VStack>

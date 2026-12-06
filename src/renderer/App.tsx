@@ -52,11 +52,11 @@ import {
   type PostMatchReview,
   type PostMatchTracker,
 } from './postMatch'
-import type {Account, AppState, Game, Player, TotpSetupResult} from './types'
+import type {Account, AppState, Game, Player, RiotMfaSetupResult} from './types'
 import {GameChooser} from './components/GameChooser'
 import {gameLaunchMode} from './components/GameLaunchModeButton'
 import {EditAccountDialog} from './components/EditAccountDialog'
-import {accountConnectionError} from './accountConnection'
+import {accountConnectionError, needsSavedRiotSession} from './accountConnection'
 import {useAccountConnection} from './useAccountConnection'
 import {approvedProfileAccount, profileAccount} from './accountProfile'
 import {AccountScreen} from './screens/AccountScreen'
@@ -64,7 +64,7 @@ import {runningProfileGame} from './riotProfile'
 import {AccountArrival} from './components/AccountArrival'
 import {WorkspaceHistory} from './components/WorkspaceHistory'
 import {initialWorkspaceNavigation, workspaceNavigation} from './workspaceNavigation'
-import {MFA_VERIFICATION_WARNING, riotMfaError} from './mfa'
+import {riotMfaError} from './mfa'
 
 export function App() {
   useLocale()
@@ -504,6 +504,18 @@ function Workspace({
   useLocale()
   const showToast = useToast()
   const {redact, displayName} = usePlayerPrivacy()
+  const updateGame = state.gameLaunchUpdate?.game
+  const updatePhase = state.gameLaunchUpdate?.phase
+  useEffect(() => {
+    if (!updateGame || !updatePhase) return
+    const message = {
+      waiting: '{{game}} has an update. Peaks will launch it when Riot Client is ready.',
+      launched: '{{game}} is up to date. Launch request sent to Riot Client.',
+      failed: '{{game}} could not launch after the update. Check Riot Client.',
+    }[updatePhase]
+    showToast({body: t(message, {game: updateGame}), type: updatePhase === 'failed' ? 'error' : 'info',
+      isAutoHide: true, uniqueID: 'riot-game-update'})
+  }, [showToast, updateGame, updatePhase])
   const editingAccount = state.accounts.find(account => account.id === editingAccountId)
   const signingOutAccount = state.accounts.find(account => account.id === signingOutAccountId)
   const [isSigningOut, setSigningOut] = useState(false)
@@ -511,8 +523,7 @@ function Workspace({
   const [mustCloseGame, setMustCloseGame] = useState(false)
   const closesGame = state.gameDetected || mustCloseGame
   const closeSignOut = () => { setSigningOutAccountId(null); setMustCloseGame(false) }
-  const pendingMfa = useRef(new Map<string, Promise<TotpSetupResult>>())
-  const [enablingMfaAccounts, setEnablingMfaAccounts] = useState<ReadonlySet<string>>(new Set())
+  const [mfaAccountId, setMfaAccountId] = useState<string | null>(null)
   const [stoppedReport, setStoppedReport] = useState<string | null>(null)
   const [profileLookup, setProfileLookup] = useState<{riotId: string; players: Player[]; loading: boolean} | null>(null)
   const [profileRevision, setProfileRevision] = useState(0)
@@ -561,7 +572,7 @@ function Workspace({
           remove_account: 'Account and its local data deleted',
           refresh: 'Local intelligence refreshed',
         }
-        const successMessage = next.operationNotice ?? successMessages[command]
+        const successMessage = next.addAccountSourceRequired ? undefined : next.operationNotice ?? successMessages[command]
         if (next.operationWarning) {
           showToast({body: redact(displayText(next.operationWarning)), type: 'info', uniqueID: 'game-launch-warning'})
         } else if (successMessage && !quiet) {
@@ -601,6 +612,20 @@ function Workspace({
     },
     onError: error => showToast({body: t(accountConnectionError(error)), type: 'error', uniqueID: 'account-connection', isAutoHide: true}),
   })
+
+  const startAccount = (account: Account, game?: Game | null) => {
+    if (account.id === state.activeAccountId) {
+      if (game || gameLaunchMode(state) === 'favorite') {
+        void action('launch_favorite_game', {accountId: account.id, ...(game ? {game} : {})})
+      } else {
+        onOpenAccountProfile(account)
+      }
+      return
+    }
+    launchChoice.current.clear()
+    if (game) launchChoice.current.set(account.id, game)
+    void connect(account.id)
+  }
   // Taskbar shortcuts sign in directly, in the background: there is no window to ask for a game.
   const knownAccounts = useRef(state.accounts)
   useEffect(() => { knownAccounts.current = state.accounts }, [state.accounts])
@@ -632,38 +657,25 @@ function Workspace({
     return () => { cancelled = true; window.clearTimeout(timer) }
   }, [page, profileId])
 
-  const enableRiotMfa = (account: Account): Promise<TotpSetupResult> => {
-    const pending = pendingMfa.current.get(account.id)
-    if (pending) return pending
-    setEnablingMfaAccounts(previous => new Set(previous).add(account.id))
-    const operation = runWithAutoLockPaused(async () => {
+  const enableRiotMfa = (account: Account, useBrowser: boolean): Promise<RiotMfaSetupResult> =>
+    runWithAutoLockPaused(async () => {
       try {
-        const result = await invoke<TotpSetupResult>('enable_riot_mfa', {accountId: account.id})
+        const result = await invoke<RiotMfaSetupResult>('enable_riot_mfa', {accountId: account.id, useBrowser})
+        if ('nextStep' in result) return result
         setState(result.state)
         if (!result.seedSaved) throw new Error('MFA setup did not complete')
-        const complete = result.seedSaved && result.verified && !result.warning
-        showToast({
-          body: t(complete ? 'MFA enabled' : MFA_VERIFICATION_WARNING),
-          isAutoHide: complete,
-          uniqueID: `mfa-${account.id}`,
-        })
+        if (result.verified && !result.warning) {
+          showToast({
+            body: t('MFA enabled. Copy a code from the account actions menu.'),
+            isAutoHide: true,
+            uniqueID: `mfa-${account.id}`,
+          })
+        }
         return result
       } catch (error) {
-        const message = t(riotMfaError(error))
-        showToast({body: message, type: 'error', uniqueID: `mfa-${account.id}`})
-        throw new Error(message, {cause: error})
-      } finally {
-        pendingMfa.current.delete(account.id)
-        setEnablingMfaAccounts(previous => {
-          const next = new Set(previous)
-          next.delete(account.id)
-          return next
-        })
+        throw new Error(t(riotMfaError(error)), {cause: error})
       }
     })
-    pendingMfa.current.set(account.id, operation)
-    return operation
-  }
 
   const report = selectedMatch
     ? resolveMatchReport(selectedMatch, state.accounts, state.followed, selectedAccount?.id)
@@ -714,8 +726,22 @@ function Workspace({
       account={selectedAccount}
       onBack={onClearAccount}
       onConnect={() => onConnectAccount(selectedAccount.id)}
-      onEnableMfa={async () => { await enableRiotMfa(selectedAccount) }}
-      isEnablingMfa={enablingMfaAccounts.has(selectedAccount.id)}
+      onOpenRiotAccount={async () => {
+        if (!window.peaks) {
+          window.open('https://account.riotgames.com/', '_blank', 'noopener,noreferrer')
+          showToast({body: t('Saved Riot sessions are available in the desktop app.'), type: 'info', uniqueID: 'riot-account-browser'})
+          return
+        }
+        try {
+          const result = await invoke<{signInRequired: boolean}>('open_riot_account', {accountId: selectedAccount.id})
+          if (result.signInRequired) showToast({body: t('Riot needs a fresh sign-in for the account website. Continue in the browser.'), type: 'info', uniqueID: 'riot-account-browser'})
+        }
+        catch { showToast({body: t('Could not open your Riot account in the browser'), type: 'error', uniqueID: 'riot-account-browser'}) }
+      }}
+      onSetupMfa={() => {
+        setMfaAccountId(selectedAccount.id)
+        onConnectAccount(selectedAccount.id)
+      }}
       onCopy={() => action('copy_totp', {accountId: selectedAccount.id})}
       onDelete={async () => {
         await action('remove_account', {accountId: selectedAccount.id}, true)
@@ -734,6 +760,7 @@ function Workspace({
     <AccountScreen key={currentProfile?.id ?? 'empty'} account={currentProfile}
       isSynchronizing={profileLoading}
       isActive={Boolean(currentProfile && state.activeAccountId === currentProfile.id)}
+      globalFavoriteGame={state.settings.favoriteGame}
       // Signed in and playing: open on that game's profile instead of the Riot overview.
       initialGame={currentProfile && state.activeAccountId === currentProfile.id ? runningProfileGame(state.riotClient.game) : undefined}
       onRefresh={() => action('refresh', {accountId: currentProfile?.id}, true)}
@@ -744,7 +771,11 @@ function Workspace({
     <OverviewScreen
       onAdd={() => onAddOpen(true)}
       onSelect={onSelectAccount}
-      onUse={account => gameLaunchMode(state) === 'ask' ? setChoosingGameFor(account) : void connect(account.id)}
+      onUse={account => {
+        if (needsSavedRiotSession(account, account.id === state.activeAccountId)) onConnectAccount(account.id)
+        else if (gameLaunchMode(state) === 'ask') setChoosingGameFor(account)
+        else startAccount(account)
+      }}
       onCancel={() => { void cancelAccountConnection() }}
       onEdit={account => setEditingAccountId(account.id)}
       connection={connection}
@@ -773,18 +804,20 @@ function Workspace({
         const account = choosingGameFor
         setChoosingGameFor(null)
         if (!account) return
-        launchChoice.current.clear()
-        if (game) launchChoice.current.set(account.id, game)
-        void connect(account.id)
+        startAccount(account, game)
       }} onCancel={() => setChoosingGameFor(null)} />
       <AddAccountDialog
         isOpen={isAddOpen}
         onOpenChange={onAddOpen}
-        onConnect={() => action('add_account', {}, true)}
+        onConnect={async source => {
+          const result = await runAction('add_account', {source}, true)
+          return result?.addAccountSourceRequired ? 'choose' : 'complete'
+        }}
         onCancel={async () => { await invoke('cancel_connection') }}
       />
-      {editingAccount && <EditAccountDialog key={editingAccount.id} account={editingAccount}
+      {editingAccount && <EditAccountDialog key={editingAccount.id} account={editingAccount} globalFavorite={state.settings.favoriteGame}
         onClose={() => setEditingAccountId(null)}
+        onRefreshIcons={() => action('refresh_equipped_icons', {accountId: editingAccount.id}, false, true)}
         onSave={async preferences => { await action('set_account_icon', {accountId: editingAccount.id, ...preferences}, true) }}
         onDelete={async () => { await action('remove_account', {accountId: editingAccount.id}, true) }} />}
       <AlertDialog isOpen={Boolean(signingOutAccount)} onOpenChange={isOpen => { if (!isOpen && !isSigningOut) closeSignOut() }}
@@ -810,12 +843,17 @@ function Workspace({
       <ConnectDialog
         account={connectAccount}
         isOpen={Boolean(connectAccount)}
+        mfaOnly={Boolean(connectAccount && connectAccount.id === mfaAccountId)}
         onConnectQr={account => action('connect_riot_client', {accountId: account.id}, true)}
         onCopyTotp={account => action('copy_totp', {accountId: account.id})}
         onAction={(command, account) => action(command, {accountId: account.id, forceSignIn: true}, true)}
         onCancel={async () => { await invoke('cancel_connection') }}
         onEnableMfa={enableRiotMfa}
-        onOpenChange={isOpen => !isOpen && onConnectAccount(null)}
+        onOpenChange={isOpen => {
+          if (isOpen) return
+          setMfaAccountId(null)
+          onConnectAccount(null)
+        }}
       />
     </>
   )

@@ -19,6 +19,17 @@ describe('account character artwork', () => {
     }
   })
 
+  it('resolves equipped VALORANT card art from the local bank by exact ID', () => {
+    const selection = {game: 'VALORANT', characterId: '@equipped'} as const
+    const valorant = 'f0dd8074-4675-88bb-4824-f9b8e9091b30'
+    const card = findAccountIcon(selection, {valorant: valorant.toUpperCase()})
+    expect(card?.image).toContain(`${valorant}-icon.webp`)
+    expect(card?.bannerImage).toContain(`${valorant}-card.webp`)
+    expect(card?.image).not.toMatch(/^https?:/)
+    expect(card?.bannerImage).not.toMatch(/^https?:/)
+    expect(findAccountIcon(selection, {valorant: 'ffffffff-ffff-ffff-ffff-ffffffffffff'})).toBeUndefined()
+  })
+
   it('resolves client names, stable IDs and numeric League IDs', () => {
     const ahri = findAccountIcon({game: 'League of Legends', characterId: '103'})
     expect(ahri?.characterId).toBe('Ahri')

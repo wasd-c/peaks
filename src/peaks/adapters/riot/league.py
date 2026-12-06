@@ -8,6 +8,7 @@ from math import isfinite
 from typing import Any, cast
 from urllib.parse import quote
 
+from peaks.domain.models import normalize_summoner_icon_id
 from peaks.domain.regions import (
     LEAGUE_PLATFORM_ALIASES,
     league_region_from_userinfo,
@@ -165,6 +166,7 @@ class LeagueSummonerProfile:
     tag_line: str
     level: int | None = None
     region: str | None = None
+    profile_icon_id: int | None = None
 
     @property
     def riot_id(self) -> str:
@@ -346,6 +348,7 @@ def parse_summoner_profile(
         game_name=game_name,
         tag_line=tag_line,
         level=level,
+        profile_icon_id=normalize_summoner_icon_id(payload.get("profileIconId")),
     )
 
 

@@ -19,8 +19,8 @@ from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, datetime
 from pathlib import Path
-from time import monotonic, sleep
-from typing import Any
+from time import monotonic
+from typing import TYPE_CHECKING, Any
 
 from platformdirs import user_data_path
 
@@ -37,7 +37,13 @@ from peaks.application.demo_data import (
     search_demo,
 )
 from peaks.diagnostic_policy import failure_type
+from peaks.domain.models import normalize_player_card_id, normalize_summoner_icon_id
 from peaks.domain.regions import normalize_league_region, normalize_valorant_region
+
+if TYPE_CHECKING:
+    from peaks.adapters.riot.browser_login import RiotAccountBrowser
+    from peaks.adapters.riot.launcher import PendingGameLaunch
+    from peaks.application.account_onboarding import AccountOnboardingSource
 
 # Electron starts this module with -m, where __name__ is __main__. Keep its
 # diagnostics under the configured peaks logger in both launch modes.
@@ -45,7 +51,6 @@ LOGGER = logging.getLogger("peaks.bridge")
 RESET_APPLICATION_CONFIRMATION = "clear-encrypted-data"
 SESSION_REFRESH_INTERVAL_SECONDS = 6 * 60 * 60
 SESSION_REFRESH_RETRY_SECONDS = 5 * 60
-QR_GAME_LAUNCH_DELAY_SECONDS = 3.0
 
 
 class ConnectionCancelled(RuntimeError):
@@ -125,6 +130,8 @@ def _account_capabilities(value: Mapping[str, Any]) -> dict[str, bool]:
             and reusable_session
         ),
         "canSaveRiotSession": owned and identity_complete,
+        "localOnly": owned and identity_complete and not reusable_session
+        and value.get("sessionStatus") != "reauth_required",
         "canSetupMfa": (
             owned
             and identity_complete
@@ -132,6 +139,15 @@ def _account_capabilities(value: Mapping[str, Any]) -> dict[str, bool]:
             and not bool(value.get("hasTotp"))
         ),
     }
+
+
+def _equipped_icons_view(league: object, valorant: object) -> dict[str, int | str]:
+    icons: dict[str, int | str] = {}
+    if (icon_id := normalize_summoner_icon_id(league)) is not None:
+        icons["league"] = icon_id
+    if (card_id := normalize_player_card_id(valorant)) is not None:
+        icons["valorant"] = card_id
+    return icons
 
 
 def _optional_int(value: object) -> int | None:
@@ -513,6 +529,7 @@ class Bridge:
         self._qr_approval_factory = qr_approval_factory
         self._qr_decoder = qr_decoder
         self._riot_browser_login = riot_browser_login
+        self._riot_account_browser: RiotAccountBrowser | None = None
         self._riot_mobile_totp_setup_factory = riot_mobile_totp_setup_factory
         self._riot_mobile_totp_setup_service: Any = None
         self._current_game_factory = current_game_factory
@@ -521,6 +538,8 @@ class Bridge:
         self._session_refresh_due_at: dict[str, float] = {}
         self._session_import_in_progress = False
         self._connection_cancel_event: threading.Event | None = None
+        self._pending_game_launch: PendingGameLaunch | None = None
+        self._game_update_notice: dict[str, str] | None = None
         self._observed_live_match: tuple[str, str, str] | None = None
         self._post_match_refresh: dict[str, Any] | None = None
         self._next_tft_local_history_at = 0.0
@@ -776,6 +795,10 @@ class Bridge:
                         matches = [_match(match) for game in Game for match in list_matches(str(item.id), game=game, limit=20)]
                         matches.sort(key=lambda match: match.get("playedAtTimestamp", 0), reverse=True)
                 league_region = normalize_league_region(item.region)
+                equipped = _equipped_icons_view(
+                    getattr(item, "league_profile_icon_id", None),
+                    getattr(item, "valorant_player_card_id", None),
+                )
                 loaded.append(
                     {
                         "id": str(item.id),
@@ -787,6 +810,7 @@ class Bridge:
                             "game": item.account_icon.game.label,
                             "characterId": item.account_icon.character_id,
                         }} if getattr(item, "account_icon", None) else {}),
+                        **({"equippedIcons": equipped} if equipped else {}),
                         **({"nickname": item.nickname} if getattr(item, "nickname", "") else {}),
                         **({"favoriteGame": item.favorite_game.label} if getattr(item, "favorite_game", None) else {}),
                         "puuid": getattr(item, "puuid", None),
@@ -900,29 +924,62 @@ class Bridge:
 
         return {game.label for game in Game}
 
-    def _launch_favorite_game(self, *, after_qr_account_id: str | None = None, game: object = None) -> str:
+    def _launch_favorite_game(
+        self, *, after_qr_account_id: str | None = None, active_account_id: str | None = None, game: object = None,
+    ) -> str:
         if self.demo:
             return "Game launch is unavailable in preview mode."
-        from peaks.adapters.riot.launcher import launch_game
+        from peaks.adapters.riot.launcher import PendingGameLaunch, launch_game
         from peaks.domain.models import Game
 
-        account_id = after_qr_account_id or getattr(self, "_active_account_id", None)
+        current_account_id = getattr(self, "_active_account_id", None)
+        if active_account_id is not None and current_account_id != active_account_id:
+            raise ValueError("The selected Riot account is no longer signed in")
+        account_id = after_qr_account_id or current_account_id
         account = next((item for item in self.accounts if item.get("id") == account_id), None)
         favorite = (account or {}).get("favoriteGame") or self.settings["favoriteGame"]
         # An explicit choice from the sign-in picker takes precedence.
         game = Game.parse(str(game)).value if game else str(favorite)
-        if after_qr_account_id is None:
-            launch_game(game)
+        puuid = str((account or {}).get("puuid") or "").strip()
+        pending = getattr(self, "_pending_game_launch", None)
+        if pending and pending.subject == puuid and pending.game == Game.parse(game):
+            return ""
+        self._clear_pending_game_launch()
+        if after_qr_account_id is None and active_account_id is None:
+            pending = launch_game(game)
         else:
-            if account is None or not (puuid := str(account.get("puuid") or "").strip()):
+            if not puuid or account is None:
                 raise ValueError("The selected account identity is incomplete")
-            # Approval is acknowledged before Riot's desktop QR polling catches up.
-            sleep(QR_GAME_LAUNCH_DELAY_SECONDS)
-            launch_game(
+            pending = launch_game(
                 game, expected_puuid=puuid,
                 league_region=normalize_league_region(account.get("leagueRegion") or account.get("region")),
+                **({"cancelled": self._is_connection_cancelled} if getattr(self, "_connection_cancel_event", None) is not None else {}),
             )
+        if isinstance(pending, PendingGameLaunch):
+            self._pending_game_launch = pending
+            self._game_update_notice = {"game": pending.game.label, "phase": "waiting"}
+            return ""
         return "Launch request sent to Riot Client."
+
+    def _clear_pending_game_launch(self) -> None:
+        self._pending_game_launch = None
+        self._game_update_notice = None
+
+    def _poll_pending_game_launch(self) -> None:
+        pending = getattr(self, "_pending_game_launch", None)
+        if pending is None:
+            return
+        from peaks.adapters.riot.launcher import resume_game_launch
+
+        try:
+            if resume_game_launch(pending) is not None:
+                return
+            phase = "launched"
+        except RuntimeError as exc:
+            self._logger.warning("bridge.game.auto_launch_failed error_type=%s", type(exc).__name__)
+            phase = "failed"
+        self._pending_game_launch = None
+        self._game_update_notice = {"game": pending.game.label, "phase": phase}
 
     def _refresh_account_secret_flags(self) -> None:
         """Hydrate presentation flags only after the encrypted vault is unlocked."""
@@ -995,6 +1052,7 @@ class Bridge:
         """Return presentation state to a fresh, locked local profile."""
 
         self._clear_sensitive_configuration()
+        self._close_riot_account_browser()
         self._close_totp_setup_service()
         for attribute in ("_current_game_service", "_riot_search_service"):
             service = getattr(self, attribute, None)
@@ -1015,6 +1073,7 @@ class Bridge:
         self._secrets = {}
         self._current_match = {}
         self._game_detected = False
+        self._clear_pending_game_launch()
         self._riot_client_status = {
             "detected": False,
             "label": "Not detected",
@@ -1345,6 +1404,7 @@ class Bridge:
             "puuid": puuid,
             "level": (existing or {}).get("level"),
             "connected": has_saved_session,
+            **({"sessionStatus": "ready"} if cookies is not None else {}),
             "hasTotp": bool(getattr(previous_secret, "totp_secret", None))
             or bool((existing or {}).get("hasTotp")),
             "owned": True,
@@ -1365,7 +1425,26 @@ class Bridge:
             has_saved_session,
         )
 
-    def _add_authenticated_account(self) -> dict[str, Any]:
+    def _should_add_account_in_browser(self) -> bool:
+        if self.demo:
+            return True
+
+        from peaks.application.runtime import CurrentGameService
+
+        factory = getattr(self, "_current_game_factory", None) or CurrentGameService
+        try:
+            service = factory()
+            subject = service.active_riot_subject()
+        except Exception:
+            return False
+        if not subject:
+            return getattr(service, "riot_session_state", None) == "signed_out"
+        return any(
+            account.get("puuid") == subject and account.get("owned", True)
+            for account in self.accounts
+        )
+
+    def _add_authenticated_account(self, source: AccountOnboardingSource | None = None) -> dict[str, Any]:
         self._check_connection_cancelled()
         if self.demo:
             account_id = f"demo-connected-{uuid.uuid4()}"
@@ -1375,12 +1454,12 @@ class Bridge:
                 "region": "EUW",
                 "puuid": account_id,
                 "level": None,
-                "connected": True,
+                "connected": source != "local_client",
                 "hasTotp": False,
                 "owned": True,
                 "ranks": [],
                 "matches": [],
-                "lastUpdated": "Demo browser sign-in",
+                "lastUpdated": "Demo local Riot account" if source == "local_client" else "Demo browser sign-in",
             }
             self.accounts.insert(0, account)
             return account
@@ -1391,7 +1470,7 @@ class Bridge:
 
             factory = AccountOnboardingService
         service = factory(browser_login=self._login_for_reusable_session) if self._account_onboarding_factory is None else factory()
-        result = service.add_account()
+        result = service.add_account(source=source) if source is not None else service.add_account()
         self._check_connection_cancelled()
         self._persist_authenticated_account(result)
         identity = getattr(result, "identity", None)
@@ -1921,6 +2000,9 @@ class Bridge:
                     unavailable += 1
                 continue
             for snapshot in snapshots:
+                icons = snapshot.get("equippedIcons")
+                if isinstance(icons, Mapping):
+                    self._save_equipped_icons(account, league=icons.get("league"), valorant=icons.get("valorant"))
                 self._persist_account_snapshot(str(account.get("id", "")), snapshot)
                 self._merge_account_snapshot(account, snapshot, priority_match_id=priority_match_id)
             updated += 1
@@ -2236,12 +2318,14 @@ class Bridge:
                 ) from None
             self._logger.info("bridge.riot_qr.session.identity_bound")
             from peaks.adapters.riot.qr_session import (
+                LocalQRClientRestarted,
                 LocalQRSessionReplaced,
                 start_local_qr,
                 wait_for_local_sign_in,
             )
 
-            for attempt in range(2):
+            qr_retries: set[type[RuntimeError]] = set()
+            while True:
                 self._check_connection_cancelled()
                 if qr is None:
                     # Validate reusable credentials before opening or switching Riot.
@@ -2249,7 +2333,7 @@ class Bridge:
                     # never from renderer-controlled pixels or a supplied URL.
                     qr_options: dict[str, Any] = {
                         "language": str(self.settings.get("language", "en")),
-                        "restart_existing_client": attempt == 0,
+                        "restart_existing_client": not qr_retries,
                     }
                     if getattr(self, "_connection_cancel_event", None) is not None:
                         qr_options["cancelled"] = self._is_connection_cancelled
@@ -2258,6 +2342,7 @@ class Bridge:
                     if qr is None:
                         account["connected"] = True
                         account["lastUpdated"] = "Riot Client connected just now"
+                        self._record_local_riot_connection(account_id)
                         return
                 try:
                     approver.session_info(
@@ -2321,17 +2406,20 @@ class Bridge:
                         else:
                             wait_for_local_sign_in(puuid, qr, cancelled=self._is_connection_cancelled)
                         self._check_connection_cancelled()
-                    except LocalQRSessionReplaced:
-                        if attempt:
+                    except (LocalQRClientRestarted, LocalQRSessionReplaced) as exc:
+                        if type(exc) in qr_retries:
                             raise RuntimeError("Riot Client could not finish signing in. Try Connect again shortly.") from None
-                        # Riot's login form may mount late after account switch.
-                        # One retry obtains a new local challenge and verifies
-                        # its details again before approving the same identity.
+                        # Allow one retry for each interruption. Every fresh
+                        # challenge is verified for the same selected account.
+                        qr_retries.add(type(exc))
+                        self._logger.info("bridge.riot_qr.session.retry error_type=%s", type(exc).__name__)
                         qr = None
                         continue
                 break
             account["connected"] = True
             account["lastUpdated"] = "Riot Client connected just now"
+            if capture_state == "automatic":
+                self._record_local_riot_connection(account_id)
         finally:
             access_token = ""
             for service in (approver, importer):
@@ -2339,6 +2427,10 @@ class Bridge:
                 if callable(close):
                     with suppress(Exception):
                         close()
+
+    def _record_local_riot_connection(self, account_id: str) -> None:
+        self._active_account_id = account_id
+        self._riot_client_status = {**getattr(self, "_riot_client_status", {}), "detected": True, "sessionState": "active"}
 
     def _captured_riot_qr(self, captures: object, capture_state: object) -> QRLoginPayload:
         capture_state_text = str(capture_state or "invalid")
@@ -2404,6 +2496,62 @@ class Bridge:
     def _is_connection_cancelled(self) -> bool:
         event = getattr(self, "_connection_cancel_event", None)
         return event is not None and event.is_set()
+
+    def _open_riot_account(self, account_id: str) -> dict[str, bool]:
+        account = next((item for item in self.accounts if item.get("id") == account_id and item.get("owned", True)), None)
+        if account is None:
+            raise ValueError("Choose an owned account")
+        if self.demo:
+            return {"opened": True, "signInRequired": False}
+        if not self._vault:
+            raise RuntimeError("Secure vault is unavailable")
+        entry = self._vault.get_entry(account_id)
+        saved = getattr(entry, "cookies", {})
+        cookies = None
+        if saved.get("ssid") and getattr(entry, "metadata", {}).get("riot_session_status") != "reauth_required":
+            if saved.get("sub") and saved["sub"] != account.get("puuid"):
+                raise _SessionIdentityMismatchError("This Riot session belongs to a different account")
+            cookies = self._renew_riot_browser_cookies(account, entry)
+        from peaks.adapters.riot.browser_login import RiotAccountBrowser
+
+        if self._riot_account_browser is None:
+            self._riot_account_browser = RiotAccountBrowser()
+        sign_in_required = self._riot_account_browser.open(cookies)
+        return {"opened": True, "signInRequired": sign_in_required}
+
+    def _renew_riot_browser_cookies(self, account: dict[str, Any], entry: Any) -> dict[str, str] | None:
+        from peaks.adapters.riot.session_import import (
+            SessionAuthorizationError,
+            SessionReauthenticationRequired,
+        )
+
+        saved = self._validated_session_cookies(entry.cookies)
+        importer = self._new_session_importer()
+        try:
+            # The desktop refresh grant can keep QR Connect working even when
+            # the web cookie has expired. Use Riot's cookie-based renewal here.
+            authorization = importer.refresh_authorization(saved)
+            identity = importer.fetch_identity(authorization.access_token)
+            cookies = self._validated_session_cookies(authorization.cookies)
+            self._validate_session_binding(
+                account, session_puuid=str(cookies.get("sub") or getattr(identity, "puuid", "")), identity=identity,
+            )
+            if cookies != saved:
+                self._save_rotated_session_cookies(str(account["id"]), entry, cookies, refresh_token=entry.refresh_token)
+            return cookies
+        except SessionReauthenticationRequired:
+            # A rejected browser cookie does not invalidate a desktop refresh token.
+            return None
+        except SessionAuthorizationError:
+            # Browser navigation can still reuse the cookie if renewal was temporarily unavailable.
+            return saved
+        finally:
+            importer.close()
+
+    def _close_riot_account_browser(self) -> None:
+        browser = getattr(self, "_riot_account_browser", None)
+        if browser is not None:
+            browser.close()
 
     def _check_connection_cancelled(self) -> None:
         if self._is_connection_cancelled():
@@ -2793,7 +2941,9 @@ class Bridge:
             "expiresInSeconds": int(proposal.expires_in_seconds),
         }
 
-    def _totp_setup_cookies(self, account_id: str) -> dict[str, str]:
+    def _totp_setup_cookies(
+        self, account_id: str, *, require_session: bool = True,
+    ) -> dict[str, str]:
         if not self._vault:
             raise RuntimeError("Secure vault is unavailable")
         existing = self._vault.get_entry(account_id)
@@ -2802,14 +2952,21 @@ class Bridge:
                 "An authenticator secret is already saved for this account; Peaks will not replace it"
             )
         reusable_cookies = dict(getattr(existing, "cookies", {}) or {})
-        if not reusable_cookies:
+        if require_session and not reusable_cookies:
             raise ValueError(
                 "Save a reusable Riot session for this account before setting up Riot MFA"
             )
-        return self._validated_session_cookies(reusable_cookies)
+        cookies = self._validated_session_cookies(reusable_cookies, require_ssid=require_session)
+        return cookies if cookies.get("ssid") else {}
 
-    def _enable_riot_mfa(self, account_id: str) -> dict[str, Any]:
+    def _enable_riot_mfa(self, account_id: str, *, use_browser: bool) -> dict[str, Any]:
         """The user's Enable MFA click authorizes enrollment for this account."""
+        from peaks.application.riot_mobile_totp_setup import (
+            RiotMobileTotpEmailRequiredError,
+            RiotMobileTotpSetupCancelledError,
+            RiotMobileTotpSignInRequiredError,
+        )
+
         account = self._totp_setup_account(account_id)
         account_id = str(account["id"])
         if self.demo:
@@ -2818,14 +2975,39 @@ class Bridge:
             return self._confirm_riot_mobile_totp(
                 account_id=account_id, confirmation_id=f"demo:{account_id}",
             )
-        reusable_cookies = self._totp_setup_cookies(account_id)
-        result = self._totp_setup_service().enable(
-            account_id=account_id,
-            expected_puuid=str(account["puuid"]),
-            expected_riot_id=str(account["riotId"]),
-            reusable_sso_cookies=reusable_cookies,
-            persist_seed=lambda seed: self._save_totp_seed(account, seed),
-        )
+        reusable_cookies = self._totp_setup_cookies(account_id, require_session=False)
+        if not reusable_cookies and not use_browser:
+            return {"nextStep": "sign_in"}
+        service = self._totp_setup_service()
+        identity = {
+            "account_id": account_id,
+            "expected_puuid": str(account["puuid"]),
+            "expected_riot_id": str(account["riotId"]),
+        }
+
+        def persist_seed(seed: str) -> None:
+            self._save_totp_seed(account, seed)
+
+        try:
+            enrollment_args = {
+                **identity,
+                "reusable_sso_cookies": reusable_cookies,
+                "persist_seed": persist_seed,
+            }
+            if use_browser:
+                result = service.enable_from_browser(
+                    **enrollment_args, cancelled=self._is_connection_cancelled,
+                )
+            else:
+                result = service.enable(**enrollment_args)
+        except RiotMobileTotpSignInRequiredError:
+            if use_browser:
+                raise
+            return {"nextStep": "sign_in"}
+        except RiotMobileTotpEmailRequiredError:
+            return {"nextStep": "email"}
+        except RiotMobileTotpSetupCancelledError:
+            return {"nextStep": "cancelled"}
         return {
             "state": self.state(),
             "seedSaved": bool(result.seed_saved),
@@ -2985,6 +3167,8 @@ class Bridge:
             from peaks.adapters.riot.qr_session import sign_out_local_riot
 
             sign_out_local_riot(puuid, close_games=close_game)
+            if (pending := getattr(self, "_pending_game_launch", None)) and pending.subject == puuid:
+                self._clear_pending_game_launch()
         if close_game:
             self._current_match = {}
             self._game_detected = False
@@ -2993,6 +3177,28 @@ class Bridge:
         if getattr(self, "_active_account_id", None) == account_id:
             self._active_account_id = None
         self._riot_client_status = {**getattr(self, "_riot_client_status", {}), "sessionState": "signed_out"}
+
+    def _refresh_equipped_icons(self, account: dict[str, Any]) -> None:
+        puuid = account.get("puuid")
+        if self.demo or self._repository is None or not isinstance(puuid, str) or not puuid:
+            return
+        from peaks.application.runtime import CurrentGameService
+
+        factory = self._account_refresh_factory or CurrentGameService
+        league, valorant = factory().owned_equipped_icons(puuid)
+        self._save_equipped_icons(account, league=league, valorant=valorant)
+
+    def _save_equipped_icons(self, account: dict[str, Any], *, league: object, valorant: object) -> None:
+        puuid = account.get("puuid")
+        if self._repository is None or not isinstance(puuid, str) or not puuid:
+            return
+        equipped = _equipped_icons_view(league, valorant)
+        previous = account.get("equippedIcons", {})
+        updated = {**previous, **equipped}
+        if updated != previous and self._repository.save_equipped_icons(
+            str(account["id"]), puuid, league=league, valorant=valorant,
+        ):
+            account["equippedIcons"] = updated
 
     def _set_account_icon(self, account_id: str, value: Any, **preferences: Any) -> None:
         account = next(
@@ -3113,6 +3319,8 @@ class Bridge:
             "gameDetected": bool(current_match.get("game")),
             "settings": self.settings,
             "riotClient": riot_client,
+            "gameLaunchPending": getattr(self, "_pending_game_launch", None) is not None,
+            "gameLaunchUpdate": getattr(self, "_game_update_notice", None) if visible else None,
             "activeAccountId": (
                 visible_accounts[0]["id"] if self.demo and visible_accounts and not getattr(self, "_demo_signed_out", False)
                 else self._renderer_account_id(str(active_id))
@@ -3157,6 +3365,7 @@ class Bridge:
             if not self._vault.is_unlocked:
                 self._locked = True
                 self._clear_sensitive_configuration()
+                self._close_riot_account_browser()
                 self._close_totp_setup_service()
 
     def handle(self, command: str, payload: dict[str, Any]) -> Any:
@@ -3166,6 +3375,7 @@ class Bridge:
             # The lock hides account data and locks secrets, but local match
             # capture continues while Peaks is running in the tray.
             self._poll_activity()
+            self._poll_pending_game_launch()
             self._refresh_local_tft_history_if_due()
             self._refresh_completed_match_if_due()
             self._refresh_owned_accounts_if_due()
@@ -3216,11 +3426,14 @@ class Bridge:
             return self._reset_application(payload.get("confirmation"))
         if self._locked:
             raise PermissionError("Unlock Peaks to continue")
-        if command in {"account_activity", "account_match"}:
+        if command in {"account_activity", "account_match", "refresh_equipped_icons"}:
             account_id = self._internal_account_id(str(payload.get("accountId", "")))
             account = next((item for item in self.accounts if item.get("id") == account_id and item.get("owned", True)), None)
             if account is None:
                 raise ValueError("Choose an owned account")
+            if command == "refresh_equipped_icons":
+                self._refresh_equipped_icons(account)
+                return self.state()
             if self.demo:
                 if command == "account_match":
                     return next((match for match in account.get("matches", []) if match.get("id") == payload.get("matchId")), None)
@@ -3239,6 +3452,7 @@ class Bridge:
             return _match(match) if match is not None else None
         if command == "lock":
             self._clear_sensitive_configuration()
+            self._close_riot_account_browser()
             self._close_totp_setup_service()
             if self._vault:
                 self._vault.lock()
@@ -3253,12 +3467,21 @@ class Bridge:
         elif command == "settings":
             self._update_settings(payload)
         elif command == "launch_favorite_game":
-            notice = self._launch_favorite_game(game=payload.get("game") if isinstance(payload, dict) else None)
+            active_launch_id = self._internal_account_id(str(payload["accountId"])) if "accountId" in payload else None
+            notice = self._launch_favorite_game(active_account_id=active_launch_id, game=payload.get("game"))
             return {**self.state(), "operationNotice": notice}
         elif command == "change_pin":
             self._change_security_code(payload)
         elif command == "add_account":
-            account = self._add_authenticated_account()
+            source = payload.get("source")
+            if source == "automatic":
+                self._check_connection_cancelled()
+                if not self._should_add_account_in_browser():
+                    return {**self.state(), "addAccountSourceRequired": True}
+                source = "browser"
+            if source not in (None, "browser", "local_client"):
+                raise ValueError("Choose a supported Riot sign-in method")
+            account = self._add_authenticated_account(source)
             result = self.state()
             result["openedAccountId"] = str(account["id"]) if self.demo else self._renderer_account_id(str(account["id"]))
             if not account.get("connected"):
@@ -3267,12 +3490,16 @@ class Bridge:
                     "not available. Use Save reusable Riot session and complete Riot sign-in."
                 )
             return result
+        elif command == "open_riot_account":
+            return self._open_riot_account(self._internal_account_id(str(payload.get("accountId", ""))))
         elif command == "remove_account":
             internal_id = self._internal_account_id(str(payload.get("accountId", "")))
             removed = next((account for account in self.accounts if account.get("id") == internal_id), None)
             self._remove_account(internal_id)
             if removed:
                 self._dismissed_active_subject = removed.get("puuid")
+                if (pending := getattr(self, "_pending_game_launch", None)) and pending.subject == removed.get("puuid"):
+                    self._clear_pending_game_launch()
         elif command == "sign_out_riot":
             from peaks.adapters.riot.qr_session import GameCloseConfirmationRequired
 
@@ -3360,21 +3587,23 @@ class Bridge:
             return result
         elif command in {"connect_riot_client", "connect_riot_qr_image"}:
             account_id = self._internal_account_id(str(payload.get("accountId", "")))
+            pending = getattr(self, "_pending_game_launch", None)
+            if pending and not any(account.get("id") == account_id and account.get("puuid") == pending.subject for account in self.accounts):
+                self._clear_pending_game_launch()
             self._connect_riot_client(
                 account_id,
                 payload.get("qrCaptures"),
                 payload.get("qrCaptureState"),
             )
-            result = self.state()
-            result["openedAccountId"] = str(payload.get("accountId", ""))
             self._next_owned_account_refresh_at = 0.0
-            result["operationNotice"] = (
+            notice = (
                 "Pasted Riot QR connected to the selected identity"
                 if command == "connect_riot_qr_image"
                 else "Riot Client connected to the selected identity"
             )
             launch_requested = self.settings.get("autoLaunchFavoriteGame") is True
             launch_game: object = None
+            warning = None
             if not launch_requested and self.settings.get("gameLaunchMode") == "ask":
                 # The renderer asked which game to start before this sign-in;
                 # no game (the chooser was dismissed) means no launch.
@@ -3383,20 +3612,27 @@ class Bridge:
                     launch_requested, launch_game = True, chosen
             if launch_requested:
                 try:
-                    result["operationNotice"] += " · " + self._launch_favorite_game(
-                        after_qr_account_id=account_id, **({"game": launch_game} if launch_game else {}),
+                    launch_notice = self._launch_favorite_game(
+                        after_qr_account_id=account_id, game=launch_game,
                     )
+                    if launch_notice:
+                        notice += " · " + launch_notice
                 except Exception as exc:
                     # A launcher failure must not turn an approved sign-in into
                     # a failed connection or cause a second QR approval.
-                    self._logger.warning("bridge.game.auto_launch_failed error_type=%s", type(exc).__name__)
-                    result["operationWarning"] = (
-                        "Riot account connected, but your favorite game could not be launched. Try the launch button."
-                    )
-            return result
+                    if not self._is_connection_cancelled():
+                        self._logger.warning("bridge.game.auto_launch_failed error_type=%s", type(exc).__name__)
+                        warning = (
+                            "Riot account connected, but your favorite game could not be launched. Try the launch button."
+                        )
+            return {
+                **self.state(), "openedAccountId": str(payload.get("accountId", "")), "operationNotice": notice,
+                **({"operationWarning": warning} if warning else {}),
+            }
         elif command == "enable_riot_mfa":
             return self._enable_riot_mfa(
-                self._internal_account_id(str(payload.get("accountId", "")))
+                self._internal_account_id(str(payload.get("accountId", ""))),
+                use_browser=payload.get("useBrowser") is True,
             )
         elif command == "prepare_totp_setup":
             internal_account_id = self._internal_account_id(
@@ -3511,9 +3747,11 @@ _DIAGNOSTIC_BRIDGE_COMMANDS = frozenset(
         "import_session",
         "launch_favorite_game",
         "lock",
+        "open_riot_account",
         "pin",
         "prepare_totp_setup",
         "refresh",
+        "refresh_equipped_icons",
         "remove_account",
         "set_account_icon",
         "sign_out_riot",
@@ -3526,7 +3764,9 @@ _DIAGNOSTIC_BRIDGE_COMMANDS = frozenset(
         "toggle_watchlist",
     }
 )
-_CONNECTION_COMMANDS = frozenset({"add_account", "import_session", "connect_riot_client", "connect_riot_qr_image"})
+_CONNECTION_COMMANDS = frozenset(
+    {"add_account", "import_session", "connect_riot_client", "connect_riot_qr_image", "enable_riot_mfa"}
+)
 _COMMANDS_DURING_SESSION_IMPORT = frozenset({"activity", "copy_totp", "lock", "state"})
 # The connection worker reads these when sign-in completes, so changing them
 # mid-connection decides whether the favorite game launches afterwards.
@@ -3534,6 +3774,9 @@ _SETTINGS_DURING_CONNECTION = frozenset({"autoLaunchFavoriteGame", "favoriteGame
 
 
 def _allowed_during_connection(command: str, request: object, active_command: str) -> bool:
+    if active_command == "enable_riot_mfa":
+        # Enrollment and encrypted seed persistence must finish together.
+        return command in {"copy_totp", "state"}
     if command in (_COMMANDS_DURING_SESSION_IMPORT if active_command == "import_session" else {"copy_totp", "lock", "state"}):
         return True
     if command != "settings" or not isinstance(request, Mapping):
@@ -3598,11 +3841,11 @@ class _BridgeRequestDispatcher:
         self._write({"id": None, "error": str(error) or type(error).__name__})
 
     def _run_session_import(self, request: object, cancel_event: threading.Event) -> None:
+        response = None
         try:
             response = _execute_bridge_request(self._bridge, request)
-            if cancel_event.is_set():
+            if cancel_event.is_set() and _bridge_request_command(request) != "enable_riot_mfa":
                 response = {"id": response["id"], "error": "Connection cancelled", "errorType": "CancelledError"}
-            self._write(response)
         finally:
             worker = threading.current_thread()
             with self._state_lock:
@@ -3611,7 +3854,11 @@ class _BridgeRequestDispatcher:
                 self._bridge._session_import_in_progress = False
                 self._connection_cancel_event = None
                 self._bridge._connection_cancel_event = None
-                self._workers.discard(worker)
+                try:
+                    if response is not None:
+                        self._write(response)
+                finally:
+                    self._workers.discard(worker)
 
     def dispatch(self, request: object) -> None:
         command = _bridge_request_command(request)
@@ -3676,17 +3923,20 @@ def main() -> int:
     _configure_bridge_stdio()
     bridge = Bridge()
     dispatcher = _BridgeRequestDispatcher(bridge)
-    for line in sys.stdin:
-        try:
-            request = json.loads(line)
-        except Exception as exc:
-            LOGGER.warning(
-                "bridge.command.failed command=unknown error_type=%s",
-                type(exc).__name__,
-            )
-            dispatcher.write_protocol_error(exc)
-            continue
-        dispatcher.dispatch(request)
+    try:
+        for line in sys.stdin:
+            try:
+                request = json.loads(line)
+            except Exception as exc:
+                LOGGER.warning(
+                    "bridge.command.failed command=unknown error_type=%s",
+                    type(exc).__name__,
+                )
+                dispatcher.write_protocol_error(exc)
+                continue
+            dispatcher.dispatch(request)
+    finally:
+        bridge._close_riot_account_browser()
     return 0
 
 

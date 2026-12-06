@@ -6,6 +6,8 @@ import {t, useLocale} from '../i18n'
 import type {Account, AppState} from '../types'
 import {AccountSelectionTile} from '../components/AccountSelectionTile'
 import {AccountCarousel} from '../components/AccountCarousel'
+import {gameLaunchMode} from '../components/GameLaunchModeButton'
+import {favoriteGameFor} from '../riotProfile'
 import type {AccountConnection} from '../accountConnection'
 import {usePlayerPrivacy} from '../components/PlayerPrivacy'
 import {Grid} from '../ui'
@@ -31,6 +33,8 @@ export function OverviewScreen({state, view, onView, onSelect, onAdd, onUse, onC
     `${displayName(account.riotId)} ${privacyEnabled ? '' : account.nickname ?? ''} ${accountRegionLabel(account)}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
   ))
   const hasAccounts = state.accounts.length > 0
+  const launchGameFor = (account: Account) => gameLaunchMode(state) === 'favorite'
+    ? favoriteGameFor(account, state.settings.favoriteGame) : undefined
 
   return (
     <AuthenticatedScreen screen="overview" title={t('Accounts')}
@@ -56,12 +60,13 @@ export function OverviewScreen({state, view, onView, onSelect, onAdd, onUse, onC
             <Button onClick={() => setQuery('')}>{t('Clear search')}</Button>
           </Empty>
           : view === 'carousel' ? <AccountCarousel accounts={visible} activeAccountId={state.activeAccountId} connection={connection}
-            onSelect={onSelect} onUse={onUse} onEdit={onEdit} />
+            launchGameFor={launchGameFor} onSelect={onSelect} onUse={onUse} onEdit={onEdit} />
           : <Flex vertical align="center" className="pd-account-stage" data-sparse={visible.length <= 4}>
             <Grid columns={{minWidth: 218, max: 5, repeat: 'fit'}} gap={5} width="100%"
               maxWidth={`calc(${visible.length} * var(--spacing-12) * 5.5)`}
               className="pd-account-grid" role="list" aria-label={t('Your Riot accounts')}>
               {visible.map(account => <AccountSelectionTile key={account.id} account={account} isActive={account.id === state.activeAccountId}
+                globalFavoriteGame={state.settings.favoriteGame} launchGame={launchGameFor(account)}
                 phase={connection?.accountId === account.id ? connection.phase : undefined}
                 isBusy={Boolean(connection)} onUse={() => onUse(account)} onEdit={() => onEdit(account)} onSelect={() => onSelect(account)} />)}
             </Grid>

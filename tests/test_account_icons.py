@@ -4,6 +4,7 @@ import sqlite3
 from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -41,6 +42,37 @@ def icon_bridge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Bri
 
 def _payload(bridge: Bridge, icon: Any) -> dict[str, Any]:
     return {"accountId": bridge.state()["accounts"][0]["id"], "icon": icon}
+
+
+def test_equipped_choices_keep_the_latest_verified_icons_across_refresh_and_reload(
+    icon_bridge: Bridge, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    repository = icon_bridge._repository
+    owner = repository.update_account("owner", puuid="signed-in-owner")
+    icon_bridge._load_database()
+    card = "f0dd8074-4675-88bb-4824-f9b8e9091b30"
+    observations = iter([(0, card.upper()), (685, None), (None, None)])
+    subjects: list[str] = []
+
+    def read_icons(puuid: str) -> tuple[int | None, str | None]:
+        subjects.append(puuid)
+        return next(observations)
+
+    monkeypatch.setattr(icon_bridge, "_account_refresh_factory", lambda: SimpleNamespace(owned_equipped_icons=read_icons))
+    selection = {"game": "League of Legends", "characterId": "@equipped"}
+    payload = _payload(icon_bridge, selection)
+    state = icon_bridge.handle("refresh_equipped_icons", {"accountId": payload["accountId"]})
+    assert state["accounts"][0]["equippedIcons"] == {"league": 0, "valorant": card}
+    assert "puuid" not in state["accounts"][0]
+    assert icon_bridge.handle("set_account_icon", payload)["accounts"][0]["accountIcon"] == selection
+    assert not repository.save_equipped_icons("owner", "different-subject", league=1, valorant=None)
+    icon_bridge.handle("refresh_equipped_icons", {"accountId": payload["accountId"]})
+    repository.add_account(owner)
+    icon_bridge._load_database()
+    state = icon_bridge.handle("refresh_equipped_icons", {"accountId": payload["accountId"]})
+    assert state["accounts"][0]["equippedIcons"] == {"league": 685, "valorant": card}
+    assert state["accounts"][0]["accountIcon"] == selection
+    assert subjects == ["signed-in-owner"] * 3
 
 
 def test_favorite_game_survives_refresh_and_can_return_to_global(icon_bridge: Bridge) -> None:

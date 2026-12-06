@@ -9,6 +9,7 @@ import pytest
 
 from peaks.adapters.riot.browser_login import (
     RIOT_ACCOUNT_URL,
+    RiotAccountBrowserSession,
     login_riot_account,
     login_riot_account_for_mfa,
 )
@@ -80,6 +81,22 @@ class CapturingImporter(FakeImporter):
 
 def _unexpected() -> Any:
     raise AssertionError("unexpected dependency call")
+
+
+def test_explicit_browser_onboarding_skips_the_local_valorant_session() -> None:
+    identity = AuthenticatedRiotIdentity("second-account", "Second", "EUW")
+    importer = FakeImporter(identity, minted_token="browser-token")
+    onboarding = AccountOnboardingService(
+        process_names_provider=lambda: ["VALORANT-Win64-Shipping.exe"],
+        discovery_provider=_unexpected,
+        importer_factory=lambda: importer,
+        browser_login=lambda: {"ssid": "browser-session", "sub": identity.puuid},
+    )
+
+    result = onboarding.add_account(source="browser")
+
+    assert result.source == "browser"
+    assert result.identity == identity
 
 
 def test_automatic_local_recognition_does_not_import_sessions_or_open_a_browser() -> None:
@@ -378,9 +395,13 @@ def test_closed_browser_is_reported_as_cancelled_without_importing_a_session() -
 class FakePage:
     def __init__(self) -> None:
         self.navigation: tuple[str, str] | None = None
+        self.url = "https://account.riotgames.com/"
 
-    def goto(self, url: str, *, wait_until: str) -> None:
+    def goto(self, url: str, *, wait_until: str, timeout: int | None = None) -> None:
         self.navigation = (url, wait_until)
+
+    def wait_for_timeout(self, _timeout: int) -> None:
+        pass
 
 
 class FakeBrowserContext:
@@ -430,6 +451,33 @@ class FakePlaywright:
 
     def __exit__(self, exc_type: object, exc: object, traceback: object) -> None:
         return None
+
+
+@pytest.mark.parametrize("needs_sign_in", [False, True])
+def test_account_management_opens_riot_in_an_isolated_browser(
+    monkeypatch: pytest.MonkeyPatch, needs_sign_in: bool,
+) -> None:
+    from peaks.adapters.riot import browser_login
+
+    context = FakeBrowserContext([])
+    if needs_sign_in:
+        context.page.url = "https://authenticate.riotgames.com/"
+    chromium = FakeChromium(context)
+    monkeypatch.setattr(browser_login, "_default_playwright_factory", lambda: FakePlaywright(chromium))
+    browser = browser_login.RiotAccountBrowser()
+    try:
+        assert browser.open({"ssid": "browser-session"}) is needs_sign_in
+        assert context.page.navigation == (browser_login.RIOT_ACCOUNT_URL, "domcontentloaded")
+        assert context.added_cookies == [{
+            "name": "ssid", "value": "browser-session", "url": browser_login.RIOT_AUTH_URL,
+            "secure": True, "httpOnly": True,
+        }]
+        assert chromium.options["headless"] is False
+        assert not context.closed
+    finally:
+        browser.close()
+    assert context.closed
+    assert chromium.profile_dir is not None and not chromium.profile_dir.exists()
 
 
 def test_headed_browser_polls_auth_and_account_completion_then_returns_allowlist() -> None:
@@ -542,6 +590,36 @@ def test_mfa_browser_reuses_only_allowlisted_sso_cookies_in_ephemeral_context() 
         },
     ]
     assert "saved-session" not in repr(result)
+
+
+def test_mfa_browser_keeps_the_account_page_open_while_waiting_for_email() -> None:
+    cookies = [
+        {"domain": ".auth.riotgames.com", "name": "ssid", "value": "signed-in"},
+        {"domain": ".account.riotgames.com", "name": "a12l-csrf-prod", "value": "csrf"},
+    ]
+    context = FakeBrowserContext([cookies])
+    now = 0.0
+    readiness_checks: list[float] = []
+
+    def sleep(delay: float) -> None:
+        nonlocal now
+        now += delay
+
+    def ready(session: RiotAccountBrowserSession) -> bool:
+        assert session.sso_cookies["ssid"] == "signed-in"
+        assert not context.closed
+        readiness_checks.append(now)
+        return len(readiness_checks) == 2
+
+    result = login_riot_account_for_mfa(
+        accept_session=ready, timeout=30, poll_interval=1,
+        playwright_factory=lambda: FakePlaywright(FakeChromium(context)),
+        clock=lambda: now, sleep=sleep,
+    )
+
+    assert result is not None
+    assert readiness_checks == [0, 10]
+    assert context.closed
 
 
 def test_mfa_browser_rejects_non_allowlisted_reusable_cookie_before_navigation() -> None:

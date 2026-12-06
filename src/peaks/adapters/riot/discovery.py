@@ -56,6 +56,7 @@ class DiscoveryResult:
     lockfile: RiotLockfile | None
     executable: Path | None
     reason: str
+    client_process_running: bool = False
 
     @property
     def available(self) -> bool:
@@ -349,15 +350,16 @@ def discover_riot_client(
         else running_process_names(platform_name=platform_name)
     )
     process_running = is_riot_process_running(names)
-    def existing_lock(path: Path) -> RiotLockfile | None:
-        try:
-            return read_lockfile(path) if path.is_file() else None
-        except OSError:
-            return None
-
-    lock = next((lock for path in candidates.lockfile if (lock := existing_lock(path)) is not None), None)
+    client_process_running = "riotclientservices.exe" in names
     executable = find_client_executable(candidates)
-    if lock is not None:
+    unverified_lockfile = False
+    for path in candidates.lockfile:
+        try:
+            lock = read_lockfile(path) if path.is_file() else None
+        except OSError:
+            continue
+        if lock is None:
+            continue
         # ``process_names`` is an explicit test/integration override. Normal
         # runtime discovery always binds the lockfile PID to the executable.
         verified_executable = (
@@ -372,16 +374,23 @@ def discover_riot_client(
                 lock,
                 verified_executable or executable,
                 "Verified Riot lockfile found",
+                client_process_running=True,
             )
+        unverified_lockfile = True
+    if unverified_lockfile:
         return DiscoveryResult(
             True,
             process_running,
             None,
             executable,
             "Riot lockfile process identity could not be verified",
+            client_process_running=client_process_running,
         )
     if process_running:
-        return DiscoveryResult(True, True, None, executable, "Riot process is running; lockfile unavailable")
+        return DiscoveryResult(
+            True, True, None, executable, "Riot process is running; lockfile unavailable",
+            client_process_running=client_process_running,
+        )
     return DiscoveryResult(True, False, None, executable, "Riot client is not running")
 
 

@@ -128,6 +128,7 @@ def test_local_identity_read_uses_only_verified_lockfile_and_closes_transport(mo
     monkeypatch.setattr(discovery, "discover_riot_client", lambda: SimpleNamespace(lockfile=None))
     service = CurrentGameService()
     assert service.active_riot_subject() is None
+    assert service.riot_session_state == "signed_out"
     called = []
     class Local:
         def __init__(self, lockfile):
@@ -140,7 +141,7 @@ def test_local_identity_read_uses_only_verified_lockfile_and_closes_transport(mo
     monkeypatch.setattr(discovery, "discover_riot_client", lambda: SimpleNamespace(lockfile="verified-fixture"))
     monkeypatch.setattr(client, "RiotClientHTTP", Local)
     assert service.active_riot_subject() == "owned-subject"
-    assert called == ["/entitlements/v1/token", "close"]
+    assert called == ["/rso-auth/v1/authorization", "close"]
 
 
 def test_local_signout_is_distinct_from_a_temporary_identity_read_failure(monkeypatch):
@@ -167,7 +168,11 @@ def test_local_signout_is_distinct_from_a_temporary_identity_read_failure(monkey
         result = failure
         assert service.active_riot_subject() is None
         assert service.riot_session_state == 'unavailable'
-    for failure in ({}, client.RiotClientError('No session', status_code=404)):
+    for failure in (
+        {},
+        client.RiotClientError('No session', status_code=404),
+        client.RiotClientError('No client authorization', status_code=400, detail_code='authorization_missing'),
+    ):
         result = failure
         assert service.active_riot_subject() is None
         assert service.riot_session_state == 'signed_out'

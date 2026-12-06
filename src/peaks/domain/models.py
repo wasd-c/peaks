@@ -248,9 +248,23 @@ class RankInfo:
 Rank = RankInfo
 
 
+EQUIPPED_ACCOUNT_ICON = "@equipped"
+_PLAYER_CARD_ID = re.compile(r"[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}", re.I)
+
+
+def normalize_player_card_id(value: object) -> str | None:
+    if isinstance(value, str) and _PLAYER_CARD_ID.fullmatch(value) and value.strip("0-"):
+        return value.lower()
+    return None
+
+
+def normalize_summoner_icon_id(value: object) -> int | None:
+    return value if type(value) is int and 0 <= value <= 99999 else None
+
+
 @dataclass(frozen=True, slots=True)
 class AccountIcon:
-    """A character asset identifier, never a user-supplied URL or local path."""
+    """A character selection or the equipped icon of one game."""
 
     game: Game
     character_id: str
@@ -265,7 +279,7 @@ class AccountIcon:
             r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
             if game is Game.VALORANT else r"[A-Za-z][A-Za-z0-9]{0,63}"
         )
-        if re.fullmatch(pattern, self.character_id) is None:
+        if self.character_id != EQUIPPED_ACCOUNT_ICON and re.fullmatch(pattern, self.character_id) is None:
             raise ValueError("Choose a valid character icon")
         object.__setattr__(self, "game", game)
         if game is Game.VALORANT:
@@ -311,12 +325,16 @@ class Account:
     account_icon: AccountIcon | None = None
     nickname: str = ""
     favorite_game: Game | None = None
+    league_profile_icon_id: int | None = None
+    valorant_player_card_id: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "nickname", normalize_account_nickname(self.nickname))
         if self.favorite_game is not None:
             object.__setattr__(self, "favorite_game", Game.parse(self.favorite_game))
         object.__setattr__(self, "valorant_region", normalize_valorant_region(self.valorant_region))
+        object.__setattr__(self, "league_profile_icon_id", normalize_summoner_icon_id(self.league_profile_icon_id))
+        object.__setattr__(self, "valorant_player_card_id", normalize_player_card_id(self.valorant_player_card_id))
         if not self.account_id.strip():
             raise ValueError("account_id cannot be empty")
         if not self.game_name.strip():
@@ -366,6 +384,8 @@ class Account:
             account_icon=self.account_icon,
             nickname=self.nickname,
             favorite_game=self.favorite_game,
+            league_profile_icon_id=self.league_profile_icon_id,
+            valorant_player_card_id=self.valorant_player_card_id,
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -384,6 +404,8 @@ class Account:
             "account_icon": self.account_icon.to_dict() if self.account_icon else None,
             "nickname": self.nickname,
             "favorite_game": self.favorite_game.value if self.favorite_game else None,
+            "league_profile_icon_id": self.league_profile_icon_id,
+            "valorant_player_card_id": self.valorant_player_card_id,
         }
 
     @classmethod
@@ -404,6 +426,8 @@ class Account:
             if data.get("account_icon") is not None else None,
             nickname=data.get("nickname", ""),
             favorite_game=data.get("favorite_game"),
+            league_profile_icon_id=data.get("league_profile_icon_id"),
+            valorant_player_card_id=data.get("valorant_player_card_id"),
         )
 
 
