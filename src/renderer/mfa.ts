@@ -1,6 +1,12 @@
 /** Only known user-facing messages leave the MFA boundary; never show Riot responses. */
 export function riotMfaError(error: unknown): string {
   const message = error instanceof Error ? error.message : ''
+  if (/Riot refused account verification for MFA setup/i.test(message)) {
+    return 'Riot refused to verify this account. If you use a VPN, turn it off and try again.'
+  }
+  if (/Riot rejected authenticator enrollment|Riot account state may have changed|Riot issued an authenticator secret, but Peaks could not encrypt it/i.test(message)) {
+    return 'Peaks could not finish activating the authenticator. Check the MFA status on your Riot account before trying again.'
+  }
   if (/Riot blocked the account connection/i.test(message)) {
     return 'Riot blocked the account connection. Please try again later.'
   }

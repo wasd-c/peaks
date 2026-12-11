@@ -265,6 +265,11 @@ export interface Settings {
   clipboardClearSeconds: number
 }
 
+export interface LockedRiotStatus {
+  account: Pick<Account, 'accountIcon' | 'equippedIcons'> & {riotId?: string} | null
+  sessionState: 'active' | 'signed_out' | 'unavailable'
+}
+
 export interface AppState {
   locked: boolean
   hasPasscode: boolean
@@ -277,7 +282,7 @@ export interface AppState {
   gameDetected: boolean
   settings: Settings
   riotClient: {detected: boolean; label: string; game?: string; sessionState?: 'active' | 'signed_out' | 'unavailable'}
-  gameLaunchUpdate?: {game: Game; phase: 'waiting' | 'launched' | 'failed'} | null
+  gameLaunchUpdate?: {game: Game; phase: 'waiting' | 'launched' | 'failed' | 'reconnect'} | null
   operationNotice?: string
   /** The command needs the user's go-ahead first, e.g. closing a running game to sign out. */
   confirmationRequired?: 'close_game'
@@ -304,7 +309,7 @@ export interface TotpSetupResult {
   warning?: string | null
 }
 
-export type RiotMfaSetupResult = TotpSetupResult | {nextStep: 'sign_in' | 'email' | 'cancelled'}
+export type RiotMfaSetupResult = TotpSetupResult | {nextStep: 'browser' | 'sign_in' | 'email' | 'cancelled'}
 
 declare global {
   interface Window {

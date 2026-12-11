@@ -124,6 +124,7 @@ def test_automatic_launch_follows_qr_approval_and_uses_selected_identity(
     if enabled:
         launch.assert_called_once_with(
             account_favorite or "Teamfight Tactics", expected_puuid="selected-account", league_region="PBE",
+            require_existing_session=False, cancelled=None,
         )
     else:
         launch.assert_not_called()
@@ -196,11 +197,43 @@ def test_active_account_launch_is_bound_to_the_selected_identity(bridge: Bridge,
     monkeypatch.setattr(launcher, "launch_game", launch)
 
     bridge.handle("launch_favorite_game", {"accountId": renderer_id})
-    launch.assert_called_once_with("Teamfight Tactics", expected_puuid="selected-account", league_region="PBE")
+    launch.assert_called_once_with(
+        "Teamfight Tactics", expected_puuid="selected-account", league_region="PBE", require_existing_session=True,
+        cancelled=None,
+    )
     bridge._active_account_id = None
     with pytest.raises(ValueError, match="no longer signed in"):
         bridge.handle("launch_favorite_game", {"accountId": renderer_id})
     assert launch.call_count == 1
+
+
+def test_locked_account_viewer_exposes_only_the_verified_badge(bridge: Bridge) -> None:
+    account = bridge.accounts[0]
+    bridge.demo = False
+    service = Mock(riot_session_state="active")
+    service.active_riot_subject.return_value = account["puuid"]
+    bridge._current_game_service = service
+
+    with pytest.raises(PermissionError):
+        bridge.handle("locked_riot_status", {})
+    bridge.handle("lock", {})
+    status = bridge.handle("locked_riot_status", {})
+    assert status["sessionState"] == "active"
+    assert status["account"]["riotId"] == account["riotId"]
+    assert status["account"].keys() <= {"riotId", "accountIcon", "equippedIcons"}
+    assert bridge.handle("state", {})["accounts"] == []
+    with pytest.raises(PermissionError):
+        bridge.handle("sign_out_riot", {"accountId": account["id"]})
+
+    service.active_riot_subject.return_value = None
+    service.riot_session_state = "unavailable"
+    assert bridge.handle("locked_riot_status", {}) == {**status, "sessionState": "unavailable"}
+    bridge.settings["streamerMode"] = True
+    assert bridge.handle("locked_riot_status", {})["account"] == {}
+    service.riot_session_state = "signed_out"
+    assert bridge.handle("locked_riot_status", {})["account"] is None
+    service.riot_session_state = "unavailable"
+    assert bridge.handle("locked_riot_status", {})["account"] is None
 
 
 @pytest.fixture
@@ -232,6 +265,39 @@ def local_riot_client(monkeypatch: pytest.MonkeyPatch) -> Mock:
     monkeypatch.setattr(launcher, "RiotClientHTTP", factory)
     monkeypatch.setattr(launcher.subprocess, "Popen", Mock(side_effect=AssertionError("Must launch through the Play API")))
     return client
+
+
+def test_existing_session_launch_retries_an_unavailable_client_without_requesting_sign_in(local_riot_client: Mock) -> None:
+    read = local_riot_client.get_json.side_effect
+
+    def interrupted_read(path: str) -> object:
+        local_riot_client.get_json.side_effect = read
+        raise RiotClientUnavailable("Riot restarting")
+
+    local_riot_client.get_json.side_effect = interrupted_read
+    launcher.launch_game(Game.TFT, expected_puuid="selected-account", require_existing_session=True)
+    launcher.sleep.assert_called_once_with(0.5)
+    local_riot_client.request.assert_called_once_with("POST", "/product-launcher/v1/products/teamfighttactics/patchlines/live")
+
+
+def test_existing_session_launch_cannot_start_an_update_when_riot_requires_action(
+    local_riot_client: Mock, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(launcher, "_patch_state", Mock(return_value={"state": "OutOfDate"}))
+    local_riot_client.get_json.side_effect = [
+        {"subject": "selected-account"}, _READY_ENTITLEMENTS, {**_READY_SESSION, "actionRequired": True},
+    ]
+    with pytest.raises(RuntimeError, match="needs attention"):
+        launcher.launch_game(Game.TFT, expected_puuid="selected-account", require_existing_session=True)
+    local_riot_client.request.assert_not_called()
+
+
+@pytest.mark.parametrize("subject", [None, "different-account"])
+def test_existing_session_launch_rejects_stale_identity(local_riot_client: Mock, subject: str | None) -> None:
+    local_riot_client.get_json.side_effect = [{"subject": subject}]
+    with pytest.raises(launcher.RiotSignInRequired):
+        launcher.launch_game(Game.VALORANT, expected_puuid="selected-account", require_existing_session=True)
+    local_riot_client.request.assert_not_called()
 
 
 @pytest.mark.parametrize(("game", "product"), [

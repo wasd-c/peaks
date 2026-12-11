@@ -164,7 +164,7 @@ export function ConnectDialog({
   const busyRef = useRef(false)
   const [totpError, setTotpError] = useState('')
   const [mfaStarted, setMfaStarted] = useState(false)
-  const [mfaNextStep, setMfaNextStep] = useState<'sign_in' | 'email' | null>(null)
+  const [mfaNextStep, setMfaNextStep] = useState<'browser' | 'sign_in' | 'email' | null>(null)
   const [connectionKind, setConnectionKind] = useState<'qr' | 'session' | null>(null)
   const connectionAttempt = useRef(0)
   const [cancelling, setCancelling] = useState(false)
@@ -246,7 +246,12 @@ export function ConnectDialog({
     setTotpError('')
     setTotpState(useBrowser ? 'browser' : 'enabling')
     try {
-      const result = await onEnableMfa(account, useBrowser)
+      let result = await onEnableMfa(account, useBrowser)
+      if (!useBrowser && 'nextStep' in result && result.nextStep === 'browser') {
+        setMfaNextStep('browser')
+        setTotpState('browser')
+        result = await onEnableMfa(account, true)
+      }
       if ('nextStep' in result) {
         if (result.nextStep === 'cancelled') {
           setTotpError(t('The Riot window closed before setup finished. You can reopen it to continue.'))
@@ -344,7 +349,7 @@ export function ConnectDialog({
                     <VStack gap={1}>
                       <Text type="large" weight="semibold">
                         {totpState === 'browser'
-                          ? t('Finish in the Riot window')
+                          ? t('Verifying your Riot account for MFA…')
                           : totpState === 'enabling'
                           ? t('Enabling MFA…')
                           : connectionKind === 'session'
@@ -353,13 +358,18 @@ export function ConnectDialog({
                       </Text>
                       <Text color="secondary" role="status">
                         {totpState === 'browser'
-                          ? t('Sign in if prompted. If Email MFA is off, choose Enable or Resend under Multi-Factor Authentication and follow the link Riot emails you. Leave the Riot window open and Peaks will finish automatically.')
+                          ? t('Peaks opens the Riot Account website. If Riot asks you to sign in, use the account shown above. If email MFA is off, enable it and follow the link from Riot. Leave the window open so Peaks can finish setup.')
                           : totpState === 'enabling'
                           ? t('Peaks is checking your saved sign-in and setting up your authenticator.')
                           : connectionKind === 'session'
                             ? t("Finish signing in through the Riot window opened by Peaks. Use the selected account shown above.")
                             : t("Peaks opens Riot Client and connects the account shown above automatically.")}
                       </Text>
+                      {totpState === 'browser' && mfaStep === 'browser' && (
+                        <Text color="secondary">
+                          {t('If Riot shows an access error and you use a VPN, turn it off and try again.')}
+                        </Text>
+                      )}
                     </VStack>
                   </HStack>
                   {totpState === 'connecting' && connectionKind === 'session' && account?.hasTotp ? (
@@ -383,7 +393,7 @@ export function ConnectDialog({
                     <Alert type="error" showIcon role="alert" title={redact(displayText(totpError))} />
                   )}
 
-                  {mfaMode ? (
+                  {mfaMode ? mfaStep !== 'browser' && (
                     <Text color="secondary">
                       {mfaStep === 'email'
                         ? t('Turn on Email MFA in your Riot account. Follow the link Riot sends you, then Peaks will finish automatically.')

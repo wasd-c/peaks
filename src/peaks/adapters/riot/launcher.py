@@ -41,11 +41,19 @@ _READINESS_POLLS = 60
 _LOGGER = logging.getLogger(__name__)
 
 
+class RiotSignInRequired(RuntimeError):
+    """The selected local Riot session can no longer authorize this launch."""
+
+    def __init__(self) -> None:
+        super().__init__("Riot Client is no longer signed in to the selected account. Connect it again and retry.")
+
+
 @dataclass(frozen=True, slots=True)
 class PendingGameLaunch:
     game: Game
     subject: str = field(repr=False)
     patchline: str
+    require_existing_session: bool = False
 
 
 def find_riot_executable() -> Path | None:
@@ -91,15 +99,20 @@ def open_riot_client() -> None:
 
 def launch_game(
     game: Game | str, *, expected_puuid: str | None = None, league_region: str | None = None,
-    cancelled: Callable[[], bool] | None = None,
+    cancelled: Callable[[], bool] | None = None, require_existing_session: bool = False,
 ) -> PendingGameLaunch | None:
     """Request Play, or return an account-bound launch waiting for a Riot patch."""
     game = Game.parse(game)
     if platform.system() != "Windows":
         raise RuntimeError("Game launch is available on Windows only.")
+    if require_existing_session and not expected_puuid:
+        raise ValueError("The selected account identity is incomplete")
     discovered = discover_riot_client()
     if discovered.lockfile is not None or discovered.client_process_running or expected_puuid is not None:
-        return _launch_when_ready(game, discovered, expected_puuid, league_region, cancelled=cancelled)
+        return _launch_when_ready(
+            game, discovered, expected_puuid, league_region, cancelled=cancelled,
+            require_existing_session=require_existing_session,
+        )
     executable = find_riot_executable()
     if executable is None:
         raise RuntimeError("Riot Client was not found. Install or open it, then try again.")
@@ -119,12 +132,16 @@ def launch_game(
 
 def resume_game_launch(launch: PendingGameLaunch) -> PendingGameLaunch | None:
     """Advance a queued launch once per activity poll, without waiting on the patch."""
-    return _launch_when_ready(launch.game, discover_riot_client(), launch.subject, None, pending=launch)
+    return _launch_when_ready(
+        launch.game, discover_riot_client(), launch.subject, None, pending=launch,
+        require_existing_session=launch.require_existing_session,
+    )
 
 
 def _launch_when_ready(
     game: Game, discovered: DiscoveryResult, expected_puuid: str | None, league_region: str | None,
     *, pending: PendingGameLaunch | None = None, cancelled: Callable[[], bool] | None = None,
+    require_existing_session: bool = False,
 ) -> PendingGameLaunch | None:
     product = _PRODUCTS[game]
     session_product = _SESSION_PRODUCTS.get(product)
@@ -146,6 +163,8 @@ def _launch_when_ready(
             lockfile = discovered.lockfile
             if lockfile is None:
                 stage = "lockfile"
+                if require_existing_session and not discovered.process_running:
+                    raise RiotSignInRequired()
                 continue
             if client is None or client.lockfile != lockfile:
                 connection.close()
@@ -155,6 +174,8 @@ def _launch_when_ready(
             try:
                 stage = "authorization"
                 subject = local_authorization_subject(client)
+                if require_existing_session and subject != expected_puuid:
+                    raise RiotSignInRequired()
                 if pending and subject is not None and subject != pending.subject:
                     raise RuntimeError("Riot Client changed accounts before the game could launch.")
                 if not subject or (expected_puuid is not None and subject != expected_puuid):
@@ -166,16 +187,23 @@ def _launch_when_ready(
                     and entitlements.get("accessToken") and entitlements.get("token")
                 ):
                     continue
-                if not pending and game != Game.VALORANT and routed_subject != subject:
+                player_session = None
+                route_league = not pending and game != Game.VALORANT and routed_subject != subject
+                if require_existing_session or route_league:
                     stage = "player_session"
                     player_session = client.get_json(PLAYER_SESSION_PATH)
                     if not isinstance(player_session, dict) or player_session.get("puuid") != subject:
                         continue
-                    region = league_region_from_player_session(player_session, subject)
-                    if region is None and subject == expected_puuid:
-                        region = normalize_league_region(league_region)
-                    patchline = "pbe" if region == "PBE" else "live"
-                    routed_subject = subject
+                    if require_existing_session:
+                        _check_session_action(player_session)
+                        if player_session.get("actionRequired") is not False:
+                            continue
+                    if route_league:
+                        region = league_region_from_player_session(player_session, subject)
+                        if region is None and subject == expected_puuid:
+                            region = normalize_league_region(league_region)
+                        patchline = "pbe" if region == "PBE" else "live"
+                        routed_subject = subject
 
                 target = f"/products/{product}/patchlines/{patchline}"
                 stage = "patch_state"
@@ -183,8 +211,10 @@ def _launch_when_ready(
                 patch_status = _patch_status(patch)
                 if patch_status in _PATCHING_STATES:
                     if not pending and patch_status == "OutOfDate":
+                        if require_existing_session and local_authorization_subject(client) != subject:
+                            raise RiotSignInRequired()
                         _start_patch(client, target)
-                    return pending or PendingGameLaunch(game, subject, patchline)
+                    return pending or PendingGameLaunch(game, subject, patchline, require_existing_session)
                 if patch_status in _PATCH_ERROR_STATES:
                     raise RuntimeError("Riot Client needs attention before the game can launch. Check the game in Riot Client.")
                 if isinstance(patch, dict) and (patch_status != "UpToDate" or patch.get("launchable") is not True):
@@ -194,7 +224,9 @@ def _launch_when_ready(
                 context = {"productId": session_product, "patchlineId": patchline}
                 if session_product is not None:
                     stage = "product_context"
-                    session = client.get_json(PLAYER_SESSION_PATH) if pending else None
+                    session = player_session if require_existing_session else None
+                    if pending and session is None:
+                        session = client.get_json(PLAYER_SESSION_PATH)
                     if isinstance(session, dict) and session.get("puuid") != subject:
                         continue
                     if isinstance(session, dict) and session.get("productContext") == context:
@@ -211,6 +243,8 @@ def _launch_when_ready(
                         session = None
                     if session is None:
                         session = client.get_json(PLAYER_SESSION_PATH)
+                    if require_existing_session and isinstance(session, dict) and session.get("puuid") == subject:
+                        _check_session_action(session)
                     if not (
                         isinstance(session, dict) and session.get("loginState") == "Authorized"
                         and session.get("actionRequired") is False and session.get("puuid") == subject
@@ -232,18 +266,27 @@ def _launch_when_ready(
                 product_path = f"/product-launcher/v1{target}"
                 if client.get_json(f"{product_path}/eligibility") is not True:
                     continue
+                if require_existing_session and local_authorization_subject(client) != subject:
+                    raise RiotSignInRequired()
             except RiotClientError:
                 continue
 
             if cancelled is not None and cancelled():
                 raise RuntimeError("Connection cancelled")
-            return _play(client, product_path, target, pending or PendingGameLaunch(game, subject, patchline))
+            return _play(client, product_path, target, pending or PendingGameLaunch(game, subject, patchline, require_existing_session))
     if pending:
         return pending
     _LOGGER.warning("riot_launcher.readiness_failed stage=%s", stage)
+    if require_existing_session:
+        raise RuntimeError("Riot Client is temporarily unavailable. Try again shortly.")
     if stage == "lockfile":
         raise RuntimeError("Riot Client is not ready after sign-in. Open it and try the launch button shortly.")
     raise RuntimeError("Riot Client has not finished signing in to the selected account. Try the launch button shortly.")
+
+
+def _check_session_action(session: dict[str, object]) -> None:
+    if session.get("actionRequired") is True or session.get("loginState") == "PendingEulaAcceptance":
+        raise RuntimeError("Riot Client needs attention before the game can launch. Check the game in Riot Client.")
 
 
 def _patch_state(client: RiotClientHTTP, target: str) -> object:
@@ -335,6 +378,8 @@ def _play(
                 patch_status = None
             if patch_status in _PATCHING_STATES:
                 if patch_status == "OutOfDate":
+                    if launch.require_existing_session and local_authorization_subject(client) != launch.subject:
+                        raise RiotSignInRequired()
                     _start_patch(client, target)
                 return launch
     raise RuntimeError("Riot Client could not start the game. Check its sign-in and update status, then try again.")

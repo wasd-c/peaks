@@ -329,8 +329,10 @@ def _prepare_local_qr(
                     if subject is not None:
                         raise RuntimeError("Riot Client signed in to a different account. Try Connect again.")
 
+            opened_for_sign_in = False
             for attempt in range(20):
                 _check_cancelled(cancelled)
+                ready = None
                 try:
                     ready = client.get_json(_READY)
                     if isinstance(ready, dict) and ready.get("ready") is True:
@@ -345,6 +347,11 @@ def _prepare_local_qr(
                         raise LocalQRClientRestarted from None
                     if error.status_code not in {None, 404, 503}:
                         raise
+                    if ready is None and error.status_code == 404 and not opened_for_sign_in:
+                        # Riot's background process publishes a lockfile but can
+                        # leave the sign-in routes unmounted until opened normally.
+                        open_riot_client()
+                        opened_for_sign_in = True
                 if attempt < 19:
                     sleep(0.5)
             else:

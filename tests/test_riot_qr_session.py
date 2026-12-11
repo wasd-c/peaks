@@ -165,7 +165,25 @@ def test_qr_waits_for_the_initial_signin_prompt_to_finish_loading(client: Mock) 
     ]
     assert qr_session.start_local_qr("selected", restart_existing_client=False) is not None
     qr_session.sleep.assert_called_once_with(0.5)
+    qr_session.open_riot_client.assert_not_called()
     assert client.method_calls.index(call.request("DELETE", qr_session._AUTHENTICATION)) == 5
+
+
+def test_missing_readiness_route_opens_background_client_once(client: Mock) -> None:
+    missing_route = RiotClientError("readiness route missing", status_code=404)
+    client.get_json.side_effect = [
+        {}, missing_route, missing_route, {"ready": True}, {"type": "auth"},
+    ]
+    client.attach_mock(qr_session.open_riot_client, "open_riot_client")
+
+    assert qr_session.start_local_qr("selected") is not None
+    assert client.method_calls[:6] == [
+        call.get_json(AUTHORIZATION_PATH), call.get_json(qr_session._READY),
+        call.open_riot_client(), call.get_json(qr_session._READY),
+        call.get_json(qr_session._READY), call.get_json(qr_session._AUTHENTICATION),
+    ]
+    qr_session.open_riot_client.assert_called_once_with()
+    client.request.assert_called_once_with("DELETE", qr_session._AUTHENTICATION)
 
 
 @pytest.mark.parametrize("challenge", [

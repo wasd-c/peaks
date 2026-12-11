@@ -512,8 +512,9 @@ function Workspace({
       waiting: '{{game}} has an update. Peaks will launch it when Riot Client is ready.',
       launched: '{{game}} is up to date. Launch request sent to Riot Client.',
       failed: '{{game}} could not launch after the update. Check Riot Client.',
+      reconnect: 'Riot Client is no longer signed in to the selected account. Connect it again and retry.',
     }[updatePhase]
-    showToast({body: t(message, {game: updateGame}), type: updatePhase === 'failed' ? 'error' : 'info',
+    showToast({body: t(message, {game: updateGame}), type: updatePhase === 'failed' || updatePhase === 'reconnect' ? 'error' : 'info',
       isAutoHide: true, uniqueID: 'riot-game-update'})
   }, [showToast, updateGame, updatePhase])
   const editingAccount = state.accounts.find(account => account.id === editingAccountId)

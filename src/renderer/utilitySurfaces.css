@@ -296,6 +296,16 @@
   min-height: var(--spacing-12);
 }
 
+.pd-sidebar-account.pd-lock-riot-account {
+  position: fixed;
+  inset-inline-start: var(--spacing-7);
+  inset-block-end: var(--spacing-6);
+  z-index: 3;
+  width: max-content;
+  max-width: min(calc(var(--spacing-7) * 8), calc(100vw - var(--spacing-7) * 2));
+  cursor: default;
+}
+
 .pd-entry-lock-assurance {
   position: fixed;
   inset-inline-start: var(--spacing-10);

@@ -25,6 +25,7 @@ from peaks.adapters.riot.mfa import (
 )
 from peaks.adapters.riot.session_import import AuthenticatedRiotIdentity
 from peaks.application.riot_mobile_totp_setup import (
+    RiotMobileTotpBrowserRequiredError,
     RiotMobileTotpConfirmationError,
     RiotMobileTotpIdentityMismatchError,
     RiotMobileTotpPrerequisiteError,
@@ -264,6 +265,30 @@ def test_one_click_missing_session_never_opens_browser_or_mutates() -> None:
     assert client.events == []
 
 
+def test_saved_session_refused_on_recheck_offers_browser_before_enrollment() -> None:
+    class RefusedOnRecheck(FakeMfaClient):
+        def refresh_csrf_token(self, cookies: Mapping[str, str]) -> str:
+            if "csrf" in self.events:
+                raise RiotMfaHttpError("account session refresh", 403)
+            return super().refresh_csrf_token(cookies)
+
+    client = RefusedOnRecheck()
+    service = RiotMobileTotpSetupService(
+        browser_login_with_session=lambda _cookies: _browser_session(),
+        mfa_client_factory=lambda: client, importer_factory=FakeImporter,
+        timer_factory=FakeExpiryTimer,
+    )
+    with pytest.raises(RiotMobileTotpBrowserRequiredError):
+        service.enable(
+            account_id="owned-puuid", expected_puuid="owned-puuid", expected_riot_id="Peak#EUW",
+            reusable_sso_cookies={"ssid": "SAVED-SESSION"},
+            persist_seed=lambda _seed: pytest.fail("must not persist"),
+        )
+
+    assert client.events == ["csrf", "identity", "factors"]
+    assert service._pending == service._expiry_timers == {}
+
+
 def test_browser_enrollment_waits_for_email_in_the_same_window() -> None:
     client = FakeMfaClient(factors=())
     launches: list[Mapping[str, str] | None] = []
@@ -306,10 +331,13 @@ def test_browser_enrollment_never_changes_riot_after_cancel_or_wrong_identity(
     )
 
     def login(*, accept_session: Any, **_kwargs: Any) -> RiotAccountBrowserSession:
+        nonlocal closed
         browser = _browser_session()
         assert accept_session(browser)
+        closed = not wrong_account
         return browser
 
+    closed = False
     service = RiotMobileTotpSetupService(
         interactive_login=login, mfa_client_factory=lambda: client, importer_factory=FakeImporter,
         timer_factory=FakeExpiryTimer,
@@ -323,7 +351,7 @@ def test_browser_enrollment_never_changes_riot_after_cancel_or_wrong_identity(
             expected_riot_id="Peak#EUW",
             reusable_sso_cookies={},
             persist_seed=lambda _seed: pytest.fail("must not persist"),
-            cancelled=lambda: not wrong_account,
+            cancelled=lambda: closed,
         )
 
     assert "enable" not in client.events

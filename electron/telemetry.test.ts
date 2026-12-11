@@ -49,12 +49,13 @@ describe('optional bounded app diagnostics', () => {
   })
   it('covers tracked backend operations without copying sensitive fields', () => {
     for (const command of BACKEND_COMMANDS) {
-      expect(safeTelemetryEvent('command.completed', {
+      const event = safeTelemetryEvent('command.completed', {
         command, outcome: 'failure', duration_ms: 149,
         accountId: 'private-account', riotId: 'Private#EU', pin: '1234', code: '123456',
         token: 'private-token', cookies: {ssid: 'private-cookie'}, qrImage: 'private-image',
         error: new Error('private error'), payload: {key: 'private-api-key'},
-      }, '0.3.0', 'win32')).toEqual({
+      }, '0.3.0', 'win32')
+      expect(event).toEqual(command === 'locked_riot_status' ? null : {
         event: 'command.completed', version: '0.3.0', platform: 'win32',
         command: command === 'account_activity' ? 'account' : command === 'account_match' ? 'match' : command, outcome: 'failure', duration_ms: 100,
         error_type: 'Unclassified',

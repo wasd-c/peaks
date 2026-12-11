@@ -22,6 +22,11 @@ from peaks.adapters.riot.account_session import (
     RiotAccountSessionHttpError,
     acquire_riot_account_session,
 )
+from peaks.application.riot_mobile_totp_setup import (
+    RiotMobileTotpBrowserRequiredError,
+    RiotMobileTotpSetupError,
+    RiotMobileTotpSetupService,
+)
 
 STATE = "generated-account-state"
 AUTHORIZE = "https://auth.riotgames.com/authorize?" + urlencode({
@@ -392,6 +397,31 @@ def test_http_rejection_is_not_reported_as_required_identity_verification(status
         acquire_riot_account_session({"ssid": "SSO-SECRET"}, session=session)
     assert caught.value.status_code == status
     assert not isinstance(caught.value, RiotAccountSessionChallengeError)
+
+
+@pytest.mark.parametrize("status", [401, 403, 429, 500])
+def test_mfa_background_account_home_rejection_only_offers_browser_for_access_errors(
+    status: int,
+) -> None:
+    session = FakeSession([FakeResponse(status)])
+    service = RiotMobileTotpSetupService(
+        browser_login_with_session=lambda cookies: acquire_riot_account_session(cookies, session=session),
+        interactive_login=lambda **_kwargs: pytest.fail("requires an explicit browser continuation"),
+        mfa_client_factory=lambda: pytest.fail("no authenticated account session"),
+    )
+
+    with pytest.raises(RiotMobileTotpSetupError) as error:
+        service.enable(
+            account_id="peaks-account", expected_puuid="riot-puuid", expected_riot_id="Peak#EUW",
+            reusable_sso_cookies={"ssid": "SAVED-SESSION"},
+            persist_seed=lambda _seed: pytest.fail("must not persist"),
+        )
+
+    assert isinstance(error.value, RiotMobileTotpBrowserRequiredError) is (status in {401, 403})
+    assert [(method, url, cookie) for method, url, _, cookie in session.requests] == [
+        ("GET", "https://account.riotgames.com/", ""),
+    ]
+    assert not session.cookies
 
 
 def test_diagnostics_distinguish_browser_block_from_identity_challenge() -> None:

@@ -1,18 +1,15 @@
 /** Bundled with the app so the notes work offline. Update before each release. */
 export const releaseNotes = {
-  summary: 'Set up Riot MFA from Peaks and launch your game when Riot Client finishes updating it.',
+  summary: 'Riot sign-in and MFA fixes, plus an account viewer on the lock screen.',
   added: [
-    'Start Riot MFA setup from your account and finish after any required verification in Riot’s browser window.',
-    'Use your equipped League profile icon or VALORANT player card for your Peaks account.',
-    'Choose whether Peaks opens at sign-in and starts minimized.',
+    'See the active Riot account at the bottom left of the Peaks lock screen.',
   ],
   fixed: [
-    'Recover QR sign-in when Riot Client restarts.',
-    'Wait for Riot Client to finish updating your selected game, then launch it automatically.',
+    'Recover QR sign-in when Riot Client is running in the background.',
+    'Verify the signed-in Riot account before starting its game or update.',
+    'Continue Riot MFA setup in the browser when Riot requires it, with clearer feedback if verification fails.',
   ],
-  changed: [
-    'Add accounts in the browser when Riot Client is signed out, and connect local accounts from the account picker.',
-  ],
+  changed: [],
   removed: [],
   knownIssues: [],
 } satisfies {summary: string; added: string[]; fixed: string[]; changed: string[]; removed: string[]; knownIssues: string[]}

@@ -16,7 +16,7 @@ from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
 from threading import RLock, Timer
-from typing import Protocol
+from typing import Literal, Protocol
 
 from peaks.adapters.riot.account_session import (
     RiotAccountSessionChallengeError,
@@ -65,6 +65,10 @@ class RiotMobileTotpPrerequisiteError(RiotMobileTotpSetupError):
 
 class RiotMobileTotpSignInRequiredError(RiotMobileTotpSetupError):
     """Riot needs a fresh proof from the account owner."""
+
+
+class RiotMobileTotpBrowserRequiredError(RiotMobileTotpSetupError):
+    """Riot rejected read-only account verification outside the sign-in flow."""
 
 
 class RiotMobileTotpEmailRequiredError(RiotMobileTotpPrerequisiteError):
@@ -162,24 +166,8 @@ def _expected_text(value: object, label: str, *, max_length: int = 256) -> str:
     return value
 
 
-def _assert_identity_binding(
-    *,
-    expected_puuid: str,
-    expected_riot_id: str,
-    account_identity: RiotAccountIdentity,
-    sso_identity: AuthenticatedRiotIdentity,
-) -> None:
-    sso_riot_id = (
-        f"{sso_identity.game_name}#{sso_identity.tag_line}"
-        if sso_identity.game_name and sso_identity.tag_line
-        else ""
-    )
-    if not (
-        account_identity.puuid == expected_puuid
-        and sso_identity.puuid == expected_puuid
-        and account_identity.riot_id == expected_riot_id
-        and sso_riot_id == expected_riot_id
-    ):
+def _assert_identity_binding(pending: _PendingSetup, *, puuid: str, riot_id: str) -> None:
+    if puuid != pending.expected_puuid or riot_id != pending.expected_riot_id:
         raise RiotMobileTotpIdentityMismatchError(
             "The Riot browser session does not match the selected account"
         )
@@ -308,29 +296,72 @@ class RiotMobileTotpSetupService:
         for confirmation_id in expired:
             self._discard_pending(confirmation_id)
 
-    def _authenticate_bound_session(
+    def _inspect_bound_session(
         self,
         pending: _PendingSetup,
         client: _MfaClient,
         importer: _SessionImporter,
-        csrf_token: str,
-    ) -> tuple[RiotAccountIdentity, str]:
+        *,
+        phase: Literal["prepare", "confirm"],
+    ) -> tuple[str, str]:
+        """Check account ownership and prerequisites before an enrollment request."""
+
         browser = pending.browser_session
-        account_identity = client.fetch_identity(
-            browser.account_cookies,
-            csrf_token,
-        )
-        access_token = importer.mint_access_token(browser.sso_cookies)
-        sso_identity = importer.fetch_identity(access_token)
-        if not isinstance(sso_identity, AuthenticatedRiotIdentity):
-            raise RiotMobileTotpSetupError("Riot returned invalid account identity data")
-        _assert_identity_binding(
-            expected_puuid=pending.expected_puuid,
-            expected_riot_id=pending.expected_riot_id,
-            account_identity=account_identity,
-            sso_identity=sso_identity,
-        )
-        return account_identity, access_token
+        try:
+            self._logger.info("riot_mobile_totp.%s.csrf_refresh.start", phase)
+            try:
+                csrf_token = client.refresh_csrf_token(browser.account_cookies)
+            except RiotMfaError as exc:
+                self._logger.warning(
+                    "riot_mobile_totp.%s.csrf_refresh.failed error_type=%s status=%s",
+                    phase, type(exc).__name__,
+                    exc.status_code if isinstance(exc, RiotMfaHttpError) else "unknown",
+                )
+                raise
+            self._logger.info("riot_mobile_totp.%s.csrf_refresh.complete", phase)
+            account = client.fetch_identity(browser.account_cookies, csrf_token)
+            _assert_identity_binding(pending, puuid=account.puuid, riot_id=account.riot_id)
+
+            access_token = importer.mint_access_token(browser.sso_cookies)
+            identity = importer.fetch_identity(access_token)
+            if not isinstance(identity, AuthenticatedRiotIdentity):
+                raise RiotMobileTotpSetupError("Riot returned invalid account identity data")
+            riot_id = (
+                f"{identity.game_name}#{identity.tag_line}"
+                if identity.game_name and identity.tag_line else ""
+            )
+            _assert_identity_binding(pending, puuid=identity.puuid, riot_id=riot_id)
+            self._logger.info(
+                "riot_mobile_totp.prepare.identity_verified" if phase == "prepare"
+                else "riot_mobile_totp.confirm.identity_reverified"
+            )
+
+            _check_prerequisites(client.fetch_factors(browser.account_cookies, csrf_token))
+            self._logger.info(
+                "riot_mobile_totp.prepare.factors_checked email_enabled=true riotmobile_enabled=false"
+                if phase == "prepare" else
+                "riot_mobile_totp.confirm.factors_rechecked email_enabled=true riotmobile_enabled=false"
+            )
+        except SessionReauthenticationRequired:
+            raise RiotMobileTotpSignInRequiredError(
+                "Riot needs you to verify this account again before enabling MFA"
+            ) from None
+        except RiotMfaError as exc:
+            status = exc.status_code if isinstance(exc, RiotMfaHttpError) else "unknown"
+            self._logger.warning(
+                "riot_mobile_totp.%s.riot_request_failed error_type=%s status=%s",
+                phase, type(exc).__name__, status,
+            )
+            if status == 401:
+                raise RiotMobileTotpSignInRequiredError(
+                    "Riot needs you to verify this account again before enabling MFA"
+                ) from None
+            if status == 403:
+                raise RiotMobileTotpBrowserRequiredError(
+                    "Riot refused account verification for MFA setup"
+                ) from None
+            raise RiotMobileTotpSetupError(str(exc)) from None
+        return csrf_token, access_token
 
     def prepare(
         self,
@@ -357,13 +388,16 @@ class RiotMobileTotpSetupService:
         except RiotAccountSessionChallengeError as exc:
             raise RiotMobileTotpSignInRequiredError(str(exc)) from None
         except RiotAccountSessionError as exc:
+            status = exc.status_code if isinstance(exc, RiotAccountSessionHttpError) else "unknown"
             self._logger.warning(
-                "riot_mobile_totp.prepare.session_failed error_type=%s",
-                type(exc).__name__,
+                "riot_mobile_totp.prepare.session_failed error_type=%s status=%s",
+                type(exc).__name__, status,
             )
-            if isinstance(exc, RiotAccountSessionHttpError) and exc.browser_challenge:
-                raise RiotMobileTotpSignInRequiredError(
-                    "Riot needs you to continue in the browser before enabling MFA"
+            if isinstance(exc, RiotAccountSessionHttpError) and (
+                exc.browser_challenge or status in {401, 403}
+            ):
+                raise RiotMobileTotpBrowserRequiredError(
+                    "Riot refused account verification for MFA setup"
                 ) from None
             raise RiotMobileTotpSetupError(str(exc)) from None
         except Exception as exc:
@@ -392,54 +426,9 @@ class RiotMobileTotpSetupService:
         try:
             client = self._mfa_client_factory()
             importer = self._importer_factory()
-            self._logger.info("riot_mobile_totp.prepare.csrf_refresh.start")
-            try:
-                csrf_token = client.refresh_csrf_token(browser.account_cookies)
-            except RiotMfaError as exc:
-                status_code = getattr(exc, "status_code", None)
-                self._logger.warning(
-                    "riot_mobile_totp.prepare.csrf_refresh.failed "
-                    "error_type=%s status=%s",
-                    type(exc).__name__,
-                    status_code if isinstance(status_code, int) else "unknown",
-                )
-                raise
-            self._logger.info("riot_mobile_totp.prepare.csrf_refresh.complete")
-            identity, _ = self._authenticate_bound_session(
-                pending,
-                client,
-                importer,
-                csrf_token,
-            )
-            self._logger.info("riot_mobile_totp.prepare.identity_verified")
-            factors = client.fetch_factors(browser.account_cookies, csrf_token)
-            _check_prerequisites(factors)
-            self._logger.info(
-                "riot_mobile_totp.prepare.factors_checked email_enabled=true "
-                "riotmobile_enabled=false"
-            )
-            if identity.riot_id != expected_riot_id:
-                raise RiotMobileTotpIdentityMismatchError(
-                    "The Riot browser session does not match the selected account"
-                )
-        except SessionReauthenticationRequired:
-            raise RiotMobileTotpSignInRequiredError(
-                "Riot needs you to verify this account again before enabling MFA"
-            ) from None
+            self._inspect_bound_session(pending, client, importer, phase="prepare")
         except RiotMobileTotpSetupError:
             raise
-        except RiotMfaError as exc:
-            status_code = getattr(exc, "status_code", None)
-            self._logger.warning(
-                "riot_mobile_totp.prepare.riot_request_failed error_type=%s status=%s",
-                type(exc).__name__,
-                status_code if isinstance(status_code, int) else "unknown",
-            )
-            if status_code == 401:
-                raise RiotMobileTotpSignInRequiredError(
-                    "Riot needs you to verify this account again before enabling MFA"
-                ) from None
-            raise RiotMobileTotpSetupError(str(exc)) from None
         except Exception as exc:
             self._logger.warning(
                 "riot_mobile_totp.prepare.failed error_type=%s",
@@ -489,6 +478,7 @@ class RiotMobileTotpSetupService:
         expected_riot_id: str,
         reusable_sso_cookies: Mapping[str, str],
         persist_seed: Callable[[str], None],
+        cancelled: Callable[[], bool] | None = None,
     ) -> RiotMobileTotpSetupResult:
         """Enroll after an explicit Enable MFA click without opening a browser.
 
@@ -501,13 +491,20 @@ class RiotMobileTotpSetupService:
             raise RiotMobileTotpSignInRequiredError(
                 "Reconnect this account in Peaks before enabling MFA"
             )
+        if cancelled is not None and cancelled():
+            raise RiotMobileTotpSetupCancelledError("Riot MFA setup was cancelled")
         proposal = self.prepare(
             account_id=account_id,
             expected_puuid=expected_puuid,
             expected_riot_id=expected_riot_id,
             reusable_sso_cookies=reusable_sso_cookies,
         )
-        return self._finish(proposal, persist_seed=persist_seed)
+        return self.confirm(
+            confirmation_id=proposal.confirmation_id,
+            account_id=proposal.account_id,
+            persist_seed=persist_seed,
+            cancelled=cancelled,
+        )
 
     def enable_from_browser(
         self,
@@ -521,11 +518,13 @@ class RiotMobileTotpSetupService:
     ) -> RiotMobileTotpSetupResult:
         """Complete enrollment from the same official account window used for sign-in."""
 
-        proposal = None
+        proposal: RiotMobileTotpSetupProposal | None = None
         failure: RiotMobileTotpSetupError | None = None
 
         def check_browser_session(browser: RiotAccountBrowserSession) -> bool:
             nonlocal proposal, failure
+            if cancelled():
+                return True
             try:
                 proposal = self.prepare(
                     account_id=account_id,
@@ -539,27 +538,20 @@ class RiotMobileTotpSetupService:
                 failure = exc
             return True
 
-        browser = self._interactive_login(
-            reusable_sso_cookies=reusable_sso_cookies or None,
-            accept_session=check_browser_session,
-            cancelled=cancelled,
-        )
-        if failure is not None:
-            raise failure
-        if browser is None or proposal is None:
-            raise RiotMobileTotpSetupCancelledError(
-                "Riot browser sign-in was cancelled, closed, or timed out"
-            )
-        return self._finish(proposal, persist_seed=persist_seed, cancelled=cancelled)
-
-    def _finish(
-        self,
-        proposal: RiotMobileTotpSetupProposal,
-        *,
-        persist_seed: Callable[[str], None],
-        cancelled: Callable[[], bool] | None = None,
-    ) -> RiotMobileTotpSetupResult:
         try:
+            browser = self._interactive_login(
+                reusable_sso_cookies=reusable_sso_cookies or None,
+                accept_session=check_browser_session,
+                cancelled=cancelled,
+            )
+            if browser is None or cancelled():
+                raise RiotMobileTotpSetupCancelledError(
+                    "Riot browser sign-in was cancelled, closed, or timed out"
+                )
+            if failure is not None:
+                raise failure
+            if proposal is None:
+                raise RiotMobileTotpSetupError("Riot browser session could not be verified")
             return self.confirm(
                 confirmation_id=proposal.confirmation_id,
                 account_id=proposal.account_id,
@@ -567,7 +559,8 @@ class RiotMobileTotpSetupService:
                 cancelled=cancelled,
             )
         finally:
-            self.cancel(proposal.confirmation_id)
+            if proposal is not None:
+                self.cancel(proposal.confirmation_id)
 
     def cancel(self, confirmation_id: str) -> None:
         """Discard one pending browser session without changing Riot state."""
@@ -607,6 +600,8 @@ class RiotMobileTotpSetupService:
             raise RiotMobileTotpConfirmationError(
                 "Authenticator setup confirmation expired; start again"
             )
+        if cancelled is not None and cancelled():
+            raise RiotMobileTotpSetupCancelledError("Riot MFA setup was cancelled")
 
         self._logger.info("riot_mobile_totp.confirm.start")
         client: _MfaClient | None = None
@@ -616,41 +611,9 @@ class RiotMobileTotpSetupService:
         try:
             client = self._mfa_client_factory()
             importer = self._importer_factory()
-            self._logger.info("riot_mobile_totp.confirm.csrf_refresh.start")
-            try:
-                csrf_token = client.refresh_csrf_token(
-                    pending.browser_session.account_cookies
-                )
-            except RiotMfaError as exc:
-                status_code = getattr(exc, "status_code", None)
-                self._logger.warning(
-                    "riot_mobile_totp.confirm.csrf_refresh.failed "
-                    "error_type=%s status=%s",
-                    type(exc).__name__,
-                    status_code if isinstance(status_code, int) else "unknown",
-                )
-                raise
-            self._logger.info("riot_mobile_totp.confirm.csrf_refresh.complete")
-            identity, access_token = self._authenticate_bound_session(
-                pending,
-                client,
-                importer,
-                csrf_token,
+            csrf_token, access_token = self._inspect_bound_session(
+                pending, client, importer, phase="confirm",
             )
-            self._logger.info("riot_mobile_totp.confirm.identity_reverified")
-            factors = client.fetch_factors(
-                pending.browser_session.account_cookies,
-                csrf_token,
-            )
-            _check_prerequisites(factors)
-            self._logger.info(
-                "riot_mobile_totp.confirm.factors_rechecked email_enabled=true "
-                "riotmobile_enabled=false"
-            )
-            if identity.riot_id != pending.expected_riot_id:
-                raise RiotMobileTotpIdentityMismatchError(
-                    "The Riot browser session does not match the selected account"
-                )
 
             # This is the first external mutation.  It can only run after the
             # opaque one-time confirmation has been consumed above.
@@ -673,13 +636,11 @@ class RiotMobileTotpSetupService:
                 if exc.status_code in {401, 403}:
                     raise RiotMobileTotpSetupError(
                         f"Riot rejected authenticator enrollment (HTTP {exc.status_code}). "
-                        "Peaks saved nothing. Start setup again and sign in to refresh the "
-                        "account session; if Riot rejects it again, check email MFA and "
-                        "account security before retrying."
+                        "Peaks saved nothing. Check Riot account security before retrying."
                     ) from None
                 raise RiotMobileTotpSetupError(
                     f"Riot authenticator enrollment failed (HTTP {exc.status_code}). "
-                    "Peaks saved nothing and did not verify."
+                    "Riot account state may have changed, so check account security before retrying."
                 ) from None
             except Exception as exc:
                 status_code = getattr(exc, "status_code", None)
@@ -730,14 +691,6 @@ class RiotMobileTotpSetupService:
                 )
         except RiotMobileTotpSetupError:
             raise
-        except RiotMfaError as exc:
-            status_code = getattr(exc, "status_code", None)
-            self._logger.warning(
-                "riot_mobile_totp.confirm.riot_request_failed error_type=%s status=%s",
-                type(exc).__name__,
-                status_code if isinstance(status_code, int) else "unknown",
-            )
-            raise RiotMobileTotpSetupError(str(exc)) from None
         except Exception as exc:
             self._logger.warning(
                 "riot_mobile_totp.confirm.failed error_type=%s",
@@ -760,6 +713,7 @@ class RiotMobileTotpSetupService:
 
 
 __all__ = [
+    "RiotMobileTotpBrowserRequiredError",
     "RiotMobileTotpConfirmationError",
     "RiotMobileTotpIdentityMismatchError",
     "RiotMobileTotpPersistenceError",

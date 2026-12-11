@@ -5,6 +5,7 @@ import {AlertDialog, Button, Center, Heading, HStack, Icon, RadioIndicator, Text
 import {LockKeyhole, Mountain} from 'lucide-react'
 import {passcodeErrorMessage} from '../passcodeMessages'
 import {LanguageSelector} from './LanguageSelector'
+import {LockedRiotAccount} from './LockedRiotAccount'
 import type {AppState} from '../types'
 
 type Feedback = 'idle' | 'invalid' | 'wrong'
@@ -239,6 +240,8 @@ export function LockScreen({mode, onReset, onSubmit, reduceMotion = false}: Lock
         </VStack>
 
       </VStack>
+
+      {mode === 'unlock' && <LockedRiotAccount />}
 
       {mode === 'unlock' && (
         <Button

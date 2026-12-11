@@ -2,11 +2,12 @@ import {t, useLocale} from '../i18n'
 import {useEffect, useState} from 'react'
 import {Badge, Dropdown, Flex, Menu, Tooltip} from 'antd'
 import {ChevronUp, Crosshair, Fingerprint, LockKeyhole, LogOut, PanelLeft, PencilLine, Search, Settings2, UsersRound} from 'lucide-react'
-import {Avatar, AvatarStatusDot, Button, Icon, Text, type IconType} from '../ui'
+import {Button, Icon, type IconType} from '../ui'
 import type {Account, AppState} from '../types'
 import {SidebarUpdate} from './SidebarUpdate'
 import {usePlayerPrivacy} from './PlayerPrivacy'
 import {resolveAccountIcon} from '../accountIcons'
+import {RiotAccountBadge} from './RiotAccountBadge'
 
 export type Page = 'account' | 'overview' | 'search' | 'watchlist' | 'current' | 'settings'
 interface AppNavigationProps {
@@ -65,8 +66,8 @@ function SidebarAccount({account, isActive, isCollapsed, onOpen, onEdit, onSignO
   const [menuOpen, setMenuOpen] = useState(false)
   const identity = displayName(account.riotId)
   const status = isActive ? t('Online') : t('Offline')
-  const avatar = <Avatar size="sm" shape="rounded" name={identity} src={resolveAccountIcon(account)?.image} tooltip={false}
-    status={<AvatarStatusDot variant={isActive ? 'success' : 'neutral'} label={status} />} />
+  const badge = <RiotAccountBadge identity={identity} image={resolveAccountIcon(account)?.image}
+    status={status} isOnline={isActive} isCompact={isCollapsed} />
   const menu = {
     items: [
       {key: 'edit', icon: <Icon icon={PencilLine} size="sm" />, label: t('Edit account'), onClick: onEdit},
@@ -79,18 +80,14 @@ function SidebarAccount({account, isActive, isCollapsed, onOpen, onEdit, onSignO
   if (isCollapsed) {
     return <Dropdown menu={menu} trigger={['contextMenu']}>
       <Tooltip title={identity} placement="right">
-        <button type="button" className="pd-sidebar-account pd-sidebar-account--collapsed" aria-label={openLabel} onClick={onOpen}>{avatar}</button>
+        <button type="button" className="pd-sidebar-account pd-sidebar-account--collapsed" aria-label={openLabel} onClick={onOpen}>{badge}</button>
       </Tooltip>
     </Dropdown>
   }
 
   return <div className="pd-sidebar-account" data-open={menuOpen || undefined}>
     <button type="button" className="pd-sidebar-account__main" aria-label={openLabel} onClick={onOpen}>
-      {avatar}
-      <span className="pd-sidebar-account__text">
-        <Text type="supporting" size="2xs" color="secondary" maxLines={1}>{status}</Text>
-        <Text weight="bold" maxLines={1}>{identity}</Text>
-      </span>
+      {badge}
     </button>
     <Dropdown menu={menu} trigger={['click']} placement="topRight" open={menuOpen} onOpenChange={setMenuOpen}>
       <button type="button" className="pd-sidebar-account__menu" aria-label={t('Account options')} aria-haspopup="menu" aria-expanded={menuOpen}>

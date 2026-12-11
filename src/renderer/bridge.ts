@@ -409,6 +409,14 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
     }
   }
   if (command === 'state' || command === 'activity' || command === 'refresh') return clone(webState) as T
+  if (command === 'locked_riot_status') {
+    if (!webState.locked || webState.pinMode !== 'unlock') throw new Error('Peaks must be locked to view this status')
+    const active = webState.accounts.find(account => account.id === webState.activeAccountId && account.owned !== false)
+    const account = active && (webState.settings.streamerMode ? {} : {
+      riotId: active.riotId, accountIcon: active.accountIcon, equippedIcons: active.equippedIcons,
+    })
+    return clone({account: account ?? null, sessionState: active ? 'active' : 'signed_out'}) as T
+  }
   if (command === 'account_activity' || command === 'account_match') {
     if (webState.locked) throw new Error('Unlock Peaks to continue')
     const account = webState.accounts.find(item => item.id === payload.accountId && item.owned !== false)

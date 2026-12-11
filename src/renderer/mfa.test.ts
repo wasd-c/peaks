@@ -7,12 +7,23 @@ describe('MFA user-facing failures', () => {
       .toBe('The Riot window was signed in to a different account. Continue with the account shown above.')
   })
 
-  it.each([
-    'Riot could not complete the account connection. Please try again',
-    'Riot rejected authenticator enrollment (HTTP 403). Sign in and check email MFA.',
-  ])('does not mistake an HTTP rejection for an expired session: %s', message => {
-    expect(riotMfaError(new Error(message)))
+  it('does not mistake an HTTP rejection for an expired session', () => {
+    expect(riotMfaError(new Error('Riot could not complete the account connection. Please try again')))
       .toBe('Riot could not complete the account connection. Please try again.')
+  })
+
+  it('suggests retrying without a VPN if Riot refuses verification after browser sign-in', () => {
+    expect(riotMfaError(new Error('Riot refused account verification for MFA setup')))
+      .toBe('Riot refused to verify this account. If you use a VPN, turn it off and try again.')
+  })
+
+  it.each([
+    'Riot rejected authenticator enrollment (HTTP 403). Peaks saved nothing.',
+    'Riot did not return a usable authenticator secret. Riot account state may have changed.',
+    'Riot issued an authenticator secret, but Peaks could not encrypt it.',
+  ])('asks the user to check Riot before retrying an enrollment failure: %s', message => {
+    expect(riotMfaError(new Error(message)))
+      .toBe('Peaks could not finish activating the authenticator. Check the MFA status on your Riot account before trying again.')
   })
 
   it('distinguishes a blocked request from an account verification request', () => {

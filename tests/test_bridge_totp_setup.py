@@ -65,7 +65,8 @@ class FakeSetupService:
     def cancel(self, confirmation_id: str) -> None:
         self.cancelled.append(confirmation_id)
 
-    def enable(self, *, persist_seed: Any, **kwargs: Any) -> Any:
+    def enable(self, *, persist_seed: Any, cancelled: Any, **kwargs: Any) -> Any:
+        assert not cancelled()
         self.enabled.append(kwargs)
         persist_seed(SEED)
         return SimpleNamespace(
@@ -333,8 +334,10 @@ def test_enable_mfa_can_continue_in_a_browser_for_a_local_account(
 @pytest.mark.parametrize(
     ("error", "step"),
     [
+        ("RiotMobileTotpBrowserRequiredError", "browser"),
         ("RiotMobileTotpSignInRequiredError", "sign_in"),
         ("RiotMobileTotpEmailRequiredError", "email"),
+        ("RiotMobileTotpSetupCancelledError", "cancelled"),
     ],
 )
 def test_enable_mfa_returns_a_recovery_step_without_mutating(
@@ -351,4 +354,21 @@ def test_enable_mfa_returns_a_recovery_step_without_mutating(
     bridge = _bridge(service, vault)
 
     assert bridge.handle("enable_riot_mfa", {"accountId": "owned-puuid"}) == {"nextStep": step}
+    assert vault.writes == []
+
+
+def test_enable_mfa_stops_if_riot_also_refuses_verification_after_browser_sign_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from peaks.application.riot_mobile_totp_setup import RiotMobileTotpBrowserRequiredError
+
+    def enable_from_browser(**_kwargs: Any) -> None:
+        raise RiotMobileTotpBrowserRequiredError("Riot refused account verification for MFA setup")
+
+    service = FakeSetupService()
+    monkeypatch.setattr(service, "enable_from_browser", enable_from_browser, raising=False)
+    vault = FakeVault(SecretEntry(account_id="owned-puuid", cookies={"ssid": "SESSION"}))
+    bridge = _bridge(service, vault)
+    with pytest.raises(RiotMobileTotpBrowserRequiredError):
+        bridge.handle("enable_riot_mfa", {"accountId": "owned-puuid", "useBrowser": True})
     assert vault.writes == []

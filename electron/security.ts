@@ -17,6 +17,7 @@ export const BACKEND_COMMANDS = new Set([
   'import_session',
   'launch_favorite_game',
   'lock',
+  'locked_riot_status',
   'open_riot_account',
   'pin',
   'prepare_totp_setup',
