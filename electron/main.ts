@@ -1,4 +1,4 @@
-import {app, BrowserWindow, clipboard, ipcMain, Menu, nativeImage, nativeTheme, Notification, shell, Tray, type IpcMainInvokeEvent, type JumpListCategory} from 'electron'
+import {app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, nativeTheme, Notification, shell, Tray, type IpcMainInvokeEvent, type JumpListCategory} from 'electron'
 import {spawn, type ChildProcessWithoutNullStreams} from 'node:child_process'
 import {existsSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
@@ -30,6 +30,7 @@ import {connectAccountSwitch, recentAccountShortcuts, requestedAccountConnection
 protectStdio()
 
 let window: BrowserWindow | null = null
+let openRequested = false
 let tray: Tray | null = null
 let quitting = false
 let windowBehavior = defaultWindowBehavior
@@ -67,12 +68,19 @@ function startBackend() {
     virtualenvExists: existsSync,
   })
   if (isPackaged && !existsSync(launch.command)) {
-    throw new Error('The packaged Peaks service is missing')
+    telemetry?.track('backend.failed', {reason: 'ENOENT'})
+    throw typedError('The Peaks service is missing. Quit Peaks and run the latest installer again.', 'BackendUnavailable')
   }
-  const child = spawn(launch.command, launch.args, {
-    env: launch.environment,
-    stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
-  })
+  let child: ChildProcessWithoutNullStreams
+  try {
+    child = spawn(launch.command, launch.args, {
+      env: launch.environment,
+      stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
+    })
+  } catch (error) {
+    telemetry?.track('backend.failed', {reason: (error as NodeJS.ErrnoException).code})
+    throw typedError('Peaks service could not start', 'BackendUnavailable')
+  }
   backend = child
   child.once('spawn', () => telemetry?.track('backend.started'))
   readline.createInterface({input: child.stdout}).on('line', line => {
@@ -221,7 +229,7 @@ function createWindow(showOnReady = true) {
   if (showOnReady) window.once('ready-to-show', focusWindow)
   window.on('close', event => {
     if (quitting) return
-    if (windowBehavior.minimizeOnClose) {
+    if (tray && windowBehavior.minimizeOnClose) {
       event.preventDefault()
       window?.hide()
       return
@@ -254,7 +262,9 @@ function createWindow(showOnReady = true) {
 }
 
 function showWindow() {
-  if (!window || window.isDestroyed()) { createWindow(); return }
+  // A second launch can arrive before IPC is installed. Only startup and
+  // macOS activation may create windows, both after registering the handler.
+  if (!window || window.isDestroyed()) { openRequested = true; return }
   focusWindow()
 }
 
@@ -402,7 +412,13 @@ app.whenReady().then(() => {
   appUpdater = new PeaksUpdater(isPackaged && process.platform === 'win32' ? new NsisUpdater(PEAKS_RELEASE_PROVIDER) : null, app.getVersion(), () => new CancellationToken(), phase => telemetry?.track('update.state', {state: phase === 'ready' ? 'downloaded' : phase}))
   appUpdater.start()
   discordPresence = new DiscordPresence(path.join(app.getPath('userData'), 'discord-presence.json'), process.env.PEAKS_DEMO === '1', process.env.PEAKS_DISCORD_APPLICATION_ID)
-  createTray()
+  try {
+    createTray()
+  } catch {
+    // A damaged tray icon must not leave the only window hidden or unreachable.
+    tray?.destroy()
+    tray = null
+  }
   if (process.platform === 'win32') {
     // Accounts appear once the vault is unlocked and the first state arrives.
     updateJumpList([])
@@ -415,13 +431,31 @@ app.whenReady().then(() => {
     isBusy: () => pending.size > 0,
     refresh: () => telemetry!.runCommand('activity', () => callBackend('activity', {}, discordPresence?.captureSnapshotEpoch())),
   })
-  startBackend(); ipcMain.handle('peaks:invoke', async (event, command: unknown, payload: unknown) => {
+  // callBackend starts the service on demand, so a failed launch is reported
+  // to the first state request and Try again can start a fresh service.
+  ipcMain.handle('peaks:invoke', (event, command: unknown, payload: unknown) =>
+    handleInvoke(windowBehaviorFile, event, command, payload))
+  createWindow(!startHidden || openRequested || !tray)
+  app.on('activate', () => {
+    if (!window || window.isDestroyed()) createWindow()
+    else focusWindow()
+  })
+}).catch(() => {
+  // Never leave a half-initialized process holding the single-instance lock.
+  dialog.showErrorBox('Peaks could not start', 'Restart Peaks. If the problem continues, run the latest installer again.')
+  app.quit()
+})
+
+async function handleInvoke(windowBehaviorFile: string, event: IpcMainInvokeEvent, command: unknown, payload: unknown) {
   if (!isTrustedSender(event)) {
     throw new Error('Peaks rejected an untrusted renderer request')
   }
   if (command === 'window_behavior') return windowBehaviorState(windowBehaviorFile, payload)
   if (command === 'telemetry_settings') return telemetry!.handle(payload ?? {})
-  return telemetry!.runCommand(command, async () => {
+  return telemetry!.runCommand(command, () => dispatchCommand(command, payload))
+}
+
+async function dispatchCommand(command: unknown, payload: unknown) {
   if (command === 'discord_presence') return discordPresence!.handle(payload ?? {})
   if (command === 'update_status' || command === 'update_check' || command === 'update_install') return appUpdater!.handle(command, payload)
   if (command === 'release_history' || command === 'release_history_ack') return releaseHistory!.handle(command, payload ?? {})
@@ -476,8 +510,8 @@ app.whenReady().then(() => {
     return result.state
   }
   return result
-  })
-}); createWindow(!startHidden); app.on('activate', showWindow) })
+}
+
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit() })
 app.on('before-quit', () => {
   quitting = true

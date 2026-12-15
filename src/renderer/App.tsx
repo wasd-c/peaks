@@ -80,7 +80,9 @@ export function App() {
     try {
       setState(await invoke<AppState>('state'))
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Peaks could not start')
+      // Remove Electron's IPC wrapper so displayText can translate service errors.
+      const message = error instanceof Error ? error.message.replace(/^Error invoking remote method 'peaks:invoke': (?:Error: )?/, '') : ''
+      setLoadError(message || 'Peaks could not start')
     }
   }, [])
 

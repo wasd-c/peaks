@@ -500,6 +500,7 @@
   "Peaks is up to date.": "Peaks est à jour.",
   "Peaks now speaks your language, with a changelog after each update and a steadier Discord activity timer.": "Peaks parle désormais ta langue, présente les nouveautés après chaque mise à jour et conserve le chrono de ton activité Discord.",
   "Peaks service could not start": "Le service Peaks n’a pas pu démarrer",
+  "The Peaks service is missing. Quit Peaks and run the latest installer again.": "Le service Peaks est introuvable. Quitte Peaks et relance le dernier programme d’installation.",
   "Peaks service stopped": "Le service Peaks s’est arrêté",
   "Peaks starts in your device language when supported, with English as the fallback.": "Peaks démarre dans la langue de l’appareil si elle est prise en charge, sinon en anglais.",
   "Peaks updates": "Mises à jour de Peaks",
@@ -1259,9 +1260,6 @@
   "Riot refused to verify this account. If you use a VPN, turn it off and try again.": "Riot a refusé de vérifier ce compte. Si tu utilises un VPN, désactive-le puis réessaie.",
   "Peaks could not finish activating the authenticator. Check the MFA status on your Riot account before trying again.": "Peaks n’a pas pu terminer l’activation de l’authentificateur. Vérifie l’état de la MFA sur ton compte Riot avant de réessayer.",
   "Riot Client is no longer signed in to the selected account. Connect it again and retry.": "Le client Riot n’est plus connecté au compte sélectionné. Reconnectez-le et réessayez.",
-  "Riot sign-in and MFA fixes, plus an account viewer on the lock screen.": "Des correctifs pour la connexion et l’AMF Riot, et un aperçu du compte sur l’écran verrouillé.",
-  "See the active Riot account at the bottom left of the Peaks lock screen.": "Consultez le compte Riot actif en bas à gauche de l’écran verrouillé de Peaks.",
-  "Recover QR sign-in when Riot Client is running in the background.": "Reprenez la connexion par QR code quand le client Riot tourne en arrière-plan.",
-  "Verify the signed-in Riot account before starting its game or update.": "Vérifiez le compte Riot connecté avant de lancer son jeu ou sa mise à jour.",
-  "Continue Riot MFA setup in the browser when Riot requires it, with clearer feedback if verification fails.": "Poursuivez la configuration de l’AMF dans le navigateur quand Riot l’exige, avec un message plus clair en cas d’échec de la vérification."
+  "Fixes a startup error that could appear after an update.": "Corrige une erreur de démarrage qui pouvait survenir après une mise à jour.",
+  "If the Peaks service is missing, Peaks now explains how to repair the installation. You can try again once the service is available.": "Si le service Peaks est introuvable, Peaks explique comment réparer l’installation. Tu peux réessayer dès que le service est disponible."
 }

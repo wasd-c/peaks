@@ -1,13 +1,9 @@
 /** Bundled with the app so the notes work offline. Update before each release. */
 export const releaseNotes = {
-  summary: 'Riot sign-in and MFA fixes, plus an account viewer on the lock screen.',
-  added: [
-    'See the active Riot account at the bottom left of the Peaks lock screen.',
-  ],
+  summary: 'Fixes a startup error that could appear after an update.',
+  added: [],
   fixed: [
-    'Recover QR sign-in when Riot Client is running in the background.',
-    'Verify the signed-in Riot account before starting its game or update.',
-    'Continue Riot MFA setup in the browser when Riot requires it, with clearer feedback if verification fails.',
+    'If the Peaks service is missing, Peaks now explains how to repair the installation. You can try again once the service is available.',
   ],
   changed: [],
   removed: [],

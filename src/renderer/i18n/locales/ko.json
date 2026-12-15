@@ -500,6 +500,7 @@
   "Peaks is up to date.": "Peaks가 최신 버전이에요.",
   "Peaks now speaks your language, with a changelog after each update and a steadier Discord activity timer.": "Peaks가 여러분의 언어를 지원해요. 업데이트 후 변경 기록을 확인할 수 있고, Discord 활동 타이머도 안정적으로 유지돼요.",
   "Peaks service could not start": "Peaks 서비스를 시작하지 못했어요",
+  "The Peaks service is missing. Quit Peaks and run the latest installer again.": "Peaks 서비스를 찾을 수 없어요. Peaks를 종료하고 최신 설치 프로그램을 다시 실행하세요.",
   "Peaks service stopped": "Peaks 서비스가 중지됐어요",
   "Peaks starts in your device language when supported, with English as the fallback.": "기기 언어를 지원하면 해당 언어로 시작하고, 지원하지 않으면 영어로 시작해요.",
   "Peaks updates": "Peaks 업데이트",
@@ -1259,9 +1260,6 @@
   "Riot refused to verify this account. If you use a VPN, turn it off and try again.": "라이엇이 이 계정의 확인을 거부했습니다. VPN을 사용 중이라면 VPN을 끄고 다시 시도하세요.",
   "Peaks could not finish activating the authenticator. Check the MFA status on your Riot account before trying again.": "Peaks가 인증기 활성화를 완료하지 못했습니다. 다시 시도하기 전에 라이엇 계정의 MFA 상태를 확인하세요.",
   "Riot Client is no longer signed in to the selected account. Connect it again and retry.": "선택한 계정이 라이엇 클라이언트에서 로그아웃되었습니다. 다시 연결한 후 시도하세요.",
-  "Riot sign-in and MFA fixes, plus an account viewer on the lock screen.": "라이엇 로그인과 다중 인증을 개선하고 잠금 화면에서 계정을 확인할 수 있습니다.",
-  "See the active Riot account at the bottom left of the Peaks lock screen.": "Peaks 잠금 화면 왼쪽 아래에서 활성 라이엇 계정을 확인하세요.",
-  "Recover QR sign-in when Riot Client is running in the background.": "라이엇 클라이언트가 백그라운드에서 실행 중일 때 QR 로그인을 복구합니다.",
-  "Verify the signed-in Riot account before starting its game or update.": "게임을 실행하거나 업데이트하기 전에 로그인된 라이엇 계정을 확인합니다.",
-  "Continue Riot MFA setup in the browser when Riot requires it, with clearer feedback if verification fails.": "라이엇에서 요구하는 경우 브라우저에서 다중 인증 설정을 이어가고, 인증 실패 시 더 명확한 안내를 확인할 수 있습니다."
+  "Fixes a startup error that could appear after an update.": "업데이트 후 Peaks를 시작할 때 발생할 수 있는 오류를 수정했어요.",
+  "If the Peaks service is missing, Peaks now explains how to repair the installation. You can try again once the service is available.": "Peaks 서비스를 찾을 수 없으면 설치 복구 방법을 안내해요. 서비스를 다시 사용할 수 있게 되면 재시도할 수 있어요."
 }

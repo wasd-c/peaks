@@ -500,6 +500,7 @@
   "Peaks is up to date.": "Peaks is up to date.",
   "Peaks now speaks your language, with a changelog after each update and a steadier Discord activity timer.": "Peaks now speaks your language, with a changelog after each update and a steadier Discord activity timer.",
   "Peaks service could not start": "Peaks service could not start",
+  "The Peaks service is missing. Quit Peaks and run the latest installer again.": "The Peaks service is missing. Quit Peaks and run the latest installer again.",
   "Peaks service stopped": "Peaks service stopped",
   "Peaks starts in your device language when supported, with English as the fallback.": "Peaks starts in your device language when supported, with English as the fallback.",
   "Peaks updates": "Peaks updates",
@@ -1259,9 +1260,6 @@
   "Riot refused to verify this account. If you use a VPN, turn it off and try again.": "Riot refused to verify this account. If you use a VPN, turn it off and try again.",
   "Peaks could not finish activating the authenticator. Check the MFA status on your Riot account before trying again.": "Peaks could not finish activating the authenticator. Check the MFA status on your Riot account before trying again.",
   "Riot Client is no longer signed in to the selected account. Connect it again and retry.": "Riot Client is no longer signed in to the selected account. Connect it again and retry.",
-  "Riot sign-in and MFA fixes, plus an account viewer on the lock screen.": "Riot sign-in and MFA fixes, plus an account viewer on the lock screen.",
-  "See the active Riot account at the bottom left of the Peaks lock screen.": "See the active Riot account at the bottom left of the Peaks lock screen.",
-  "Recover QR sign-in when Riot Client is running in the background.": "Recover QR sign-in when Riot Client is running in the background.",
-  "Verify the signed-in Riot account before starting its game or update.": "Verify the signed-in Riot account before starting its game or update.",
-  "Continue Riot MFA setup in the browser when Riot requires it, with clearer feedback if verification fails.": "Continue Riot MFA setup in the browser when Riot requires it, with clearer feedback if verification fails."
+  "Fixes a startup error that could appear after an update.": "Fixes a startup error that could appear after an update.",
+  "If the Peaks service is missing, Peaks now explains how to repair the installation. You can try again once the service is available.": "If the Peaks service is missing, Peaks now explains how to repair the installation. You can try again once the service is available."
 }
