@@ -4,11 +4,13 @@ import path from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {expect, it, vi} from 'vitest'
 
-it('keeps state requests retryable when a packaged service is missing or refuses a profile lease', async () => {
+it.each(['win32', 'darwin'])('keeps state requests retryable on %s when a packaged service is missing or refuses a profile lease', async platform => {
+  vi.resetModules()
   const ready = Promise.withResolvers<void>()
   const app = Object.assign(new EventEmitter(), {
     isPackaged: true, requestSingleInstanceLock: () => true, whenReady: () => ready.promise,
     setAppUserModelId: vi.fn(), setJumpList: () => 'ok', getLocale: () => 'en',
+    getLoginItemSettings: () => ({wasOpenedAtLogin: false}),
     getVersion: () => '1.0.0', getPath: () => 'unused', getAppPath: () => process.cwd(), quit: vi.fn(),
   })
   const handle = vi.fn()
@@ -56,7 +58,9 @@ it('keeps state requests retryable when a packaged service is missing or refuses
           : actual.existsSync(filename),
     }
   })
-  vi.stubGlobal('process', Object.assign(Object.create(process), {resourcesPath: 'unused'}))
+  vi.stubGlobal('process', Object.create(process, {
+    resourcesPath: {value: 'unused'}, platform: {value: platform},
+  }))
   vi.stubEnv('PEAKS_DEMO', '1')
   vi.doMock('./stdio', () => ({protectStdio: vi.fn()}))
   vi.doMock('electron-updater', () => ({
