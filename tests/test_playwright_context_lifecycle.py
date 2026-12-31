@@ -534,7 +534,8 @@ class PlaywrightContextLifecycleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             executable = Path(root) / "PeaksBridge.exe"
             executable.write_bytes(b"fixture")
-            helper = Path(root) / "_internal" / "peaks-webdriver.exe"
+            # Windows runners may expose the temporary directory through an 8.3 alias.
+            helper = Path(root).resolve(strict=True) / "_internal" / "peaks-webdriver.exe"
             helper.parent.mkdir()
             helper.write_bytes(b"helper")
             with (
