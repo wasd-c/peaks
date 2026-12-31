@@ -18,7 +18,7 @@ class RunePreviewTests(unittest.TestCase):
     def setUp(self) -> None:
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
+        self.root = Path(temp.name).resolve(strict=True)
         self.destination = self.root / "release/rune-preview"
         for name in ("package.json", "pyproject.toml"):
             shutil.copyfile(preview.ROOT / name, self.root / name)

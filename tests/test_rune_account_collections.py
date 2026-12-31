@@ -174,7 +174,7 @@ def test_locked_private_and_untrusted_identity_boundaries(library):
     assert test_rune_daily.pin(library, "4612")["accountCollections"] == state["accountCollections"]
 
 
-def test_validation_and_largest_draft(daily, monkeypatch):
+def test_validation_and_largest_draft(daily, monkeypatch, tmp_path):
     test_rune_daily.create(daily)
     for name in ("", " ", "invalid\n", "x" * 65, 123, "left\u202eright", "line\u2028two"):
         assert change(daily, create=[{"id": FIRST, "name": name}])["devStatus"] == "invalid"
@@ -203,6 +203,7 @@ def test_validation_and_largest_draft(daily, monkeypatch):
     # Use the actual bounded JSONL reader with an in-memory peer instead of launching Rune.
     peer = Mock(stdout=BytesIO(request), stdin=BytesIO())
     peer.wait.return_value = peer.poll.return_value = 0
+    monkeypatch.setenv("SYSTEMROOT", str(tmp_path / "Windows"))
     monkeypatch.setattr(transport, "subprocess", Mock(Popen=Mock(return_value=nullcontext(peer))))
     assert transport.run_reader(daily, False, executable=Path(__file__).resolve()) == 0
     _, reply = peer.stdin.getvalue().splitlines()

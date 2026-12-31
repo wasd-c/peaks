@@ -18,7 +18,7 @@ class StorageMeasurementTests(unittest.TestCase):
     def setUp(self) -> None:
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
-        self.root = Path(temp.name)
+        self.root = Path(temp.name).resolve(strict=True)
 
     def touch(self, root: Path, relative: str, size: int) -> Path:
         path = root / relative

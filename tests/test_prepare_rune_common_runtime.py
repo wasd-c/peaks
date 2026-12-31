@@ -19,7 +19,7 @@ class CommonRuntimeTests(unittest.TestCase):
     def setUp(self) -> None:
         scratch = tempfile.TemporaryDirectory()
         self.addCleanup(scratch.cleanup)
-        self.root = Path(scratch.name)
+        self.root = Path(scratch.name).resolve(strict=True)
         self.file(
             "pyproject.toml",
             b"""[project]\ndependencies = ["cryptography==1"]\n[dependency-groups]\nelectron = ["patchright==1.62.3"]\ndev = ["pyinstaller==6.22.3"]\nrune = ["pyinstaller==6.22.3"]\n""",

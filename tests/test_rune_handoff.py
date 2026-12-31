@@ -31,7 +31,7 @@ class TestPreflight(unittest.TestCase):
     def setUp(self):
         fixture = tempfile.TemporaryDirectory()
         self.addCleanup(fixture.cleanup)
-        self.root = Path(fixture.name)
+        self.root = Path(fixture.name).resolve(strict=True)
         shutil.copyfile(handoff.ROOT/"pyproject.toml",self.root/"pyproject.toml")
         self.lab = self.root/"qa"
         self.stage = self.lab/"win-unpacked"
