@@ -14,9 +14,13 @@ import ctypes
 import os
 import re
 import sys
+from collections.abc import Callable
 from ctypes import wintypes
 from enum import Enum
-from typing import Final
+from typing import TYPE_CHECKING, Final
+
+if TYPE_CHECKING:
+    from _ctypes import CFuncPtr
 
 ERROR_ALREADY_EXISTS: Final = 183
 ERROR_INSUFFICIENT_BUFFER: Final = 122
@@ -71,6 +75,18 @@ def _descriptor(sid: str) -> str:
 
 class _NativeObjects:
     """Small Win32 adapter; no handles or SIDs leave this module."""
+
+    # On other platforms the constructor exits before binding these functions.
+    _get_error: Callable[[], int]
+    _set_error: Callable[[int], int]
+    _current_process: CFuncPtr
+    _close: CFuncPtr
+    _free: CFuncPtr
+    _open_token: CFuncPtr
+    _token_info: CFuncPtr
+    _stringify_sid: CFuncPtr
+    _security_descriptor: CFuncPtr
+    _create: CFuncPtr
 
     def __init__(self) -> None:
         if sys.platform != "win32":

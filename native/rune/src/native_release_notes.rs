@@ -694,8 +694,12 @@ mod tests {
     }
 
     #[test]
-    fn all_rendered_lines_are_the_current_offline_electron_bundle_and_locales() {
-        let source = include_str!("../../../src/renderer/releaseNotes.ts");
+    fn archived_lines_match_the_electron_074_bundle_and_locales() {
+        // The archive follows v0.7.4:src/renderer/releaseNotes.ts across releases.
+        let archive: Vec<String> = serde_json::from_str(include_str!(
+            "../fixtures/electron-0.7.4-release-notes.json"
+        ))
+        .unwrap();
         let fr: Value =
             serde_json::from_str(include_str!("../../../src/renderer/i18n/locales/fr.json"))
                 .unwrap();
@@ -708,13 +712,8 @@ mod tests {
                 .iter()
                 .flat_map(|section| section.lines.iter()),
         );
-        let mut offset = 0;
+        assert!(copies.clone().map(|copy| copy.at(0)).eq(archive));
         for copy in copies {
-            let en = format!("'{}'", copy.at(0));
-            offset += source[offset..]
-                .find(&en)
-                .expect("exact same bundled sequence")
-                + en.len();
             assert_eq!(fr[copy.at(0)], copy.at(1));
             assert_eq!(ko[copy.at(0)], copy.at(2));
         }

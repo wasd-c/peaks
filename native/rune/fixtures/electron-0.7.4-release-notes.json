@@ -1,0 +1,9 @@
+[
+  "Set up Riot MFA from Peaks and launch your game when Riot Client finishes updating it.",
+  "Start Riot MFA setup from your account and finish after any required verification in Riot’s browser window.",
+  "Use your equipped League profile icon or VALORANT player card for your Peaks account.",
+  "Choose whether Peaks opens at sign-in and starts minimized.",
+  "Recover QR sign-in when Riot Client restarts.",
+  "Wait for Riot Client to finish updating your selected game, then launch it automatically.",
+  "Add accounts in the browser when Riot Client is signed out, and connect local accounts from the account picker."
+]
