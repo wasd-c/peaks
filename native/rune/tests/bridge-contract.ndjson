@@ -1,0 +1,24 @@
+{"id":101,"command":"state","payload":{}}
+{"id": 101, "result": {"locked": true, "hasPasscode": true, "pinMode": "unlock", "pinError": "", "accounts": [], "followed": [], "searchHistory": [], "currentMatch": {}, "gameDetected": false, "settings": {"autoLockMinutes": 0, "favoriteGame": "VALORANT", "autoLaunchFavoriteGame": false, "gameLaunchMode": "off", "lockOnBlur": true, "streamerMode": false, "reduceMotion": false, "riotApiConfigured": false, "clipboardClearSeconds": 15}, "riotClient": {"detected": false, "label": "Not detected", "game": ""}, "gameLaunchPending": false, "gameLaunchUpdate": null, "activeAccountId": null}}
+{"id":102,"command":"locked_riot_status","payload":{}}
+{"id": 102, "result": {"account": {"id": "account-synthetic", "riotId": "\u96ea\u00c9clair#KR"}, "sessionState": "active", "runningGames": [], "gameLaunchPending": false, "gameLaunchUpdate": null}}
+{"id":103,"command":"locked_riot_status","payload":{}}
+{"id": 103, "result": {"account": {"id": "account-synthetic"}, "sessionState": "active", "runningGames": [], "gameLaunchPending": false, "gameLaunchUpdate": null}}
+{"id":104,"command":"launch_locked_game","payload":{"accountId":"account-synthetic","game":"VALORANT"}}
+{"id": 104, "result": {"gameLaunchPending": false, "gameLaunchUpdate": null, "operationNotice": "Game launch is unavailable in preview mode."}}
+{"id":105,"command":"close_locked_game","payload":{"game":"VALORANT"}}
+{"id": 105, "result": {"runningGames": [], "gameLaunchPending": false, "gameLaunchUpdate": null}}
+{"id":106,"command":"launch_locked_game","payload":{"accountId":"account-synthetic","game":"unknown"}}
+{"id": 106, "error": "Choose a supported game", "errorType": "ValueError"}
+{"id":107,"command":"search","payload":{"query":"雪Éclair#KR"}}
+{"id": 107, "error": "Unlock Peaks to continue", "errorType": "PermissionError"}
+{"id":108,"command":"locked_riot_status","payload":{}}
+{"id": 108, "error": "Peaks must be locked to use this action", "errorType": "PermissionError"}
+{"id":109,"command":"account_match","payload":{"accountId":"account-synthetic","matchId":"unknown"}}
+{"id": 109, "result": null}
+{"id":110,"command":"account_activity","payload":{"accountId":"account-synthetic"}}
+{"id": 110, "result": {"matches": [], "connectionDays": [], "identities": [], "ranks": []}}
+{"id":111,"command":"search","payload":{"query":"雪Éclair#KR","region":"KR","game":"VALORANT"}}
+{"id": 111, "result": [{"id": "search-\u96ea\u00e9clair#kr-kr", "riotId": "\u96ea\u00c9clair#KR", "region": "KR", "games": ["VALORANT"], "currentRank": "Ascendant 1 \u00b7 48 RR", "peakRank": "Immortal 1", "lastGame": "2h ago", "lastUpdated": "Demo data", "followed": false, "initials": "\u96eaK", "ranks": [], "matches": [], "game": "VALORANT"}]}
+{"id":112,"command":"cancel_connection","payload":{}}
+{"id": 112, "result": {"cancelled": false}}

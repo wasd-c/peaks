@@ -1,8 +1,22 @@
 import path from 'node:path'
 import {describe, expect, it} from 'vitest'
-import {rejectPendingBackendRequests, resolveBackendLaunch} from './runtime'
+import {backendExitError, rejectPendingBackendRequests, resolveBackendLaunch} from './runtime'
 
 describe('Electron backend runtime', () => {
+  it('distinguishes known profile-lease exit codes without exposing backend output', () => {
+    expect(backendExitError(73)).toMatchObject({
+      message: 'Another Peaks instance is using this profile. Close it completely and retry.',
+      errorType: 'BackendUnavailable',
+    })
+    expect(backendExitError(74)).toMatchObject({
+      message: 'Peaks could not secure exclusive access to this profile. Retry or restart Windows.',
+      errorType: 'BackendUnavailable',
+    })
+    for (const code of [null, 0, 1, 75]) {
+      expect(backendExitError(code)).toMatchObject({message: 'Peaks service stopped', errorType: 'BackendStopped'})
+    }
+  })
+
   it('uses only the staged backend and browser in a Windows package', () => {
     const launch = resolveBackendLaunch({
       appPath: 'C:\\Program Files\\Peaks\\resources\\app.asar',

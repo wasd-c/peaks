@@ -12,6 +12,10 @@ on:
         required: false
         default: false
         type: boolean
+      upgrade_sha256:
+        description: 'Test this installer SHA-256 from the release draft on a clean Windows runner (leave publish off)'
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -21,11 +25,44 @@ defaults:
     shell: bash
 
 concurrency:
-  group: peaks-${{ github.workflow }}-${{ github.ref }}
+  group: peaks-${{ github.workflow }}-${{ github.ref }}-${{ inputs.upgrade_sha256 && 'upgrade' || 'build' }}
   cancel-in-progress: true
 
 jobs:
+  test-windows-upgrade:
+    if: github.event_name == 'workflow_dispatch' && inputs.upgrade_sha256 != '' && !inputs.publish
+    runs-on: windows-latest
+    timeout-minutes: 10
+    # GitHub requires push access to see draft releases. Only the download
+    # step receives GH_TOKEN. Do not retain it in the repository checkout.
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned Electron release and the candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $release = gh release view "v$version" --json isDraft,targetCommitish | ConvertFrom-Json
+          if (!$release.isDraft -or $release.targetCommitish -ne $env:GITHUB_SHA) { throw 'Expected a draft targeting this commit' }
+          gh release download v0.7.6 --pattern 'Peaks-Setup-0.7.6-x64.exe' --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { throw 'Electron download failed' }
+          gh release download "v$version" --pattern "Peaks-Setup-$version-x64.exe" --pattern installed-files-sha256.json --dir $env:RUNNER_TEMP
+          if ($LASTEXITCODE) { throw 'Candidate download failed' }
+      - name: Exercise the silent NSIS upgrade, relaunch and vault import
+        env:
+          EXPECTED_SHA256: ${{ inputs.upgrade_sha256 }}
+          PEAKS_TEST_RUNNER: ${{ runner.environment }}
+        run: .\scripts\test_windows_upgrade.ps1
+
   verify-and-package:
+    if: inputs.upgrade_sha256 == '' || inputs.publish
     name: ${{ matrix.platform }} ${{ matrix.architecture }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
@@ -70,11 +107,11 @@ jobs:
       - name: Install locked dependencies
         run: |
           npm ci
-          uv sync --dev --locked
+          uv sync --dev --locked --group electron
 
       - name: Validate Python
         run: |
-          uv run ruff check .
+          uv run ruff check src scripts packaging tests
           uv run mypy src
           uv run pytest
 
@@ -85,6 +122,7 @@ jobs:
           npm run build:web
 
       - name: Build and smoke-test frozen backend and browser
+        if: matrix.platform == 'macos'
         run: npm run build:runtime
 
       # Signing is optional until a release certificate is configured. Only the
@@ -94,7 +132,14 @@ jobs:
         env:
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
-        run: node node_modules/electron-builder/out/cli/cli.js --win nsis --x64 --publish never
+        shell: pwsh
+        run: |
+          if (!$env:WIN_CSC_LINK) {
+            Remove-Item Env:WIN_CSC_LINK, Env:WIN_CSC_KEY_PASSWORD -ErrorAction SilentlyContinue
+          }
+          cargo test --locked --manifest-path native/rune/Cargo.toml --target x86_64-pc-windows-msvc --no-default-features --features daily,compact-art --lib -- --test-threads=3
+          if ($LASTEXITCODE) { throw 'Native tests failed' }
+          .\scripts\build_peaks_one.ps1
 
       - name: Package macOS application
         if: matrix.platform == 'macos'
@@ -110,11 +155,8 @@ jobs:
           node node_modules/electron-builder/out/cli/cli.js --mac dmg zip --arm64 --publish never
 
       - name: Smoke-test packaged Electron application
+        if: matrix.platform == 'macos'
         run: uv run python scripts/smoke_electron.py
-
-      - name: Verify Windows update metadata and checksums
-        if: matrix.platform == 'windows'
-        run: uv run python scripts/verify_update_artifacts.py release/electron
 
       - name: Hash macOS artifacts
         if: matrix.platform == 'macos'
@@ -128,12 +170,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ${{ matrix.artifact }}
-          path: |
-            release/electron/*.exe
-            release/electron/*.exe.blockmap
-            release/electron/latest.yml
-            release/electron/installed-files-sha256.json
-            release/electron/SHA256SUMS.txt
+          path: ${{ env.PEAKS_WINDOWS_ASSETS }}
           if-no-files-found: error
           retention-days: 14
 

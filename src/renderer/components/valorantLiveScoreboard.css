@@ -4,8 +4,8 @@
   color: var(--color-text-primary);
   font-variant-numeric: tabular-nums;
 }
-.vls-toolbar { margin-bottom: var(--spacing-4); }
-.vls-source { font-size: var(--font-size-sm); color: var(--color-text-secondary); }
+.vls-toolbar { margin-bottom: var(--spacing-3); }
+.vls-source { font-size: var(--font-size-base); color: var(--color-text-secondary); }
 .vls h2, .vls h3, .vls p { margin: 0; }
 .vls h2 {
   font-family: var(--font-family-heading);
@@ -26,8 +26,11 @@
   align-items: start;
   gap: var(--spacing-5);
 }
-@container vls (min-width: 66rem) {
+@container vls (min-width: 52rem) {
   .vls-teams[data-multiple] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container vls (max-width: 66rem) {
+  .vls-teams { gap: var(--spacing-3); }
 }
 .vls-team {
   --vls-ink: var(--color-text-secondary);
@@ -44,7 +47,7 @@
   --vls-wash: var(--peaks-team-enemy);
 }
 .vls-team-head {
-  min-height: calc(var(--spacing-12) + var(--spacing-1));
+  min-height: var(--spacing-12);
   padding-inline: var(--spacing-4);
   color: var(--vls-ink);
   border-block-start: var(--border-width) solid var(--vls-ink);
@@ -74,7 +77,7 @@
 .vls-table > thead > tr > th {
   height: var(--spacing-8);
   color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-base);
   text-transform: uppercase;
   letter-spacing: .05em;
   font-weight: var(--font-weight-semibold);
@@ -115,11 +118,12 @@ button.vls-identity:is(:hover, :focus-visible) .vls-name strong {
   outline-offset: calc(-1 * var(--focus-outline-width));
 }
 .vls-portrait {
+  --portrait-size: clamp(calc(var(--spacing-12) + var(--spacing-3)), 8vh, calc(var(--spacing-12) + var(--spacing-6)));
   display: grid;
   place-items: center;
   align-self: stretch;
-  flex: 0 0 calc(var(--spacing-12) + var(--spacing-3));
-  min-height: calc(var(--spacing-12) + var(--spacing-5));
+  flex: 0 0 var(--portrait-size);
+  min-height: calc(var(--portrait-size) + var(--spacing-1));
   overflow: hidden;
   color: var(--vls-ink);
   background: linear-gradient(140deg, color-mix(in srgb, var(--vls-ink) 24%, var(--vls-wash)), var(--vls-wash) 85%);
@@ -154,7 +158,8 @@ button.vls-identity:is(:hover, :focus-visible) .vls-name strong {
   color: var(--color-text-secondary);
   font-size: var(--font-size-base);
   font-weight: var(--font-weight-normal);
-  white-space: nowrap;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
 }
 .vls-agent b {
   color: var(--vls-ink);
@@ -179,9 +184,9 @@ button.vls-identity:is(:hover, :focus-visible) .vls-name strong {
 .vls-agent:empty { display: none; }
 @container vls-team (min-width: 41rem) {
   .vls-table .vls-metric { width: var(--spacing-12); font-size: var(--font-size-lg); }
-  .vls-table > thead > tr > th { font-size: var(--font-size-base); }
 }
-.vls-kda-cell { width: var(--spacing-24); }
+/* Allow all three averages to have two digits and a decimal, including separators. */
+.vls-kda-cell { width: var(--spacing-32); }
 .vls-kda {
   color: var(--color-text-primary);
   font-family: var(--live-display);
@@ -219,38 +224,37 @@ button.vls-identity:is(:hover, :focus-visible) .vls-name strong {
 .vls-compare dd { margin: 0; color: var(--color-text-primary); font-weight: var(--font-weight-semibold); }
 .vls-compare dt { color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 /* Compact tables move these two metrics into the disclosure at their own breakpoint. */
-@container vls-team (min-width: 39.001rem) {
+@container vls-team (width > 34rem) {
   .vls-compare [data-overview="HS%"] { display: none; }
   .vls-compare:not(:has(dl > :not([data-overview="HS%"], [data-overview="ADR"]))) { display: none; }
 }
-@container vls-team (min-width: 34.001rem) {
+@container vls-team (width > 30rem) {
   .vls-compare [data-overview="ADR"] { display: none; }
   .vls-compare:not(:has(dl > :not([data-overview="ADR"]))) { display: none; }
 }
 .vls-tags p { margin: 0; }
 .vls-tags b { margin-inline-end: var(--spacing-1); }
 
-/* Narrow tables fold columns to zero width rather than removing them: the
-   expanded detail row spans every column, and with a fixed layout a missing
-   cell would turn that span into an empty extra column. */
-@container vls-team (max-width: 39rem) {
-  .vls-table > :is(thead, tbody) > tr > [data-metric="HS%"] { width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
-}
-@container vls-team (max-width: 34rem) {
-  .vls-table > :is(thead, tbody) > tr > [data-metric="ADR"] { width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
+@container vls-team (max-width: 37rem) {
+  .vls-kda-cell { width: calc(var(--spacing-24) + var(--spacing-3)); }
+  .vls-kda { font-size: var(--font-size-lg); }
   .vls-identity { gap: var(--spacing-2); }
-  .vls-portrait { flex-basis: var(--spacing-12); min-height: calc(var(--spacing-12) + var(--spacing-2)); }
+  .vls-portrait { --portrait-size: var(--spacing-12); min-height: calc(var(--spacing-12) + var(--spacing-2)); }
+  .vls-rank-cell { width: var(--spacing-10); }
+  .vls-controls { width: calc(var(--spacing-12) + var(--spacing-3)); }
+}
+/* Keep the column count stable for the expanded row's colspan. */
+@container vls-team (max-width: 34rem) {
+  .vls-table > :is(thead, tbody) > tr > [data-metric="HS%"] { width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
   .vls-name small { display: none; }
 }
-@container vls-team (max-width: 28rem) {
-  .vls-kda-cell { width: calc(var(--spacing-12) + var(--spacing-5)); }
-  .vls-rank-cell { width: var(--spacing-8); }
-  .vls-metric { width: var(--spacing-8); }
+@container vls-team (max-width: 30rem) {
+  .vls-table > :is(thead, tbody) > tr > [data-metric="ADR"] { width: 0; overflow: hidden; visibility: hidden; white-space: nowrap; }
+  .vls-rank-cell, .vls-metric { width: var(--spacing-9); }
   .vls-controls { width: calc(var(--spacing-12) + var(--spacing-2)); }
-  .vls-portrait { flex-basis: var(--spacing-10); }
+  .vls-portrait { --portrait-size: var(--spacing-11); }
 }
 @container vls-team (max-width: 23rem) {
   .vls-table .vls-rank-cell { width: 0; overflow: hidden; visibility: hidden; }
   .vls-team-head { padding-inline: var(--spacing-2); }
-  .vls-kda { font-size: var(--font-size-lg); }
 }

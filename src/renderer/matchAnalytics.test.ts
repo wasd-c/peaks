@@ -184,7 +184,7 @@ describe('evidence-based match analytics', () => {
     const tags = playerPerformanceTags({name: 'Player', stats: {kills: 15, deaths: 0, roundsPlayed: 15}}, 'VALORANT')
     expect(tags).toEqual([{label: 'Certified problem', detail: '15 kills without a recorded death over 15 rounds.'}])
     const historical = historicalPerformanceTags({name: 'Player', overallStats: {matchesPlayed: 5, wins: 4}}, 'VALORANT')
-    expect(historical).toEqual([{label: 'Win collector', detail: '4 wins (80% win rate). Across 5 recent games.'}])
+    expect(historical).toEqual([{category: 'form', label: 'Win collector', detail: '4 wins (80% win rate). Across 5 recent games.'}])
     expect(JSON.stringify(historical)).not.toMatch(/streak|consecutive/i)
   })
 

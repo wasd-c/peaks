@@ -1,14 +1,14 @@
-"""Interactive Riot sign-in through a short-lived headed Patchright browser.
+"""Interactive Riot sign-in through a short-lived headed browser.
 
 The browser is used when VALORANT is not active, or when an explicit connection
 action cannot import reusable client cookies. Peaks polls the browser cookie jar
-over Patchright and never evaluates code in the Riot page. A login
+over the driver and never evaluates code in the Riot page. A login
 is complete only after both Riot SSO (``ssid``) and the account site's CSRF
 cookie are present.  Normal onboarding discards account cookies and returns
 only the exact SSO allowlist.  The separately named MFA function retains the
 account-host jar in memory for its explicit, confirmation-gated setup service.
 
-Patchright is imported inside :func:`login_riot_account` so systems that can
+The driver is imported inside :func:`login_riot_account` so systems that can
 use the local VALORANT client do not need to import or initialize a browser.
 The browser profile lives in a temporary directory that is removed before the
 function returns.  Nothing in this module enables or changes MFA.
@@ -18,16 +18,21 @@ from __future__ import annotations
 
 import logging
 import re
-import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterable, Mapping
 from contextlib import suppress
 from dataclasses import dataclass, field
+from importlib import import_module
 from types import MappingProxyType
 from typing import Any
 from urllib.parse import urlsplit
 
+from ..playwright_context import (
+    SystemBrowserMissing,
+    open_legacy_headed_context,
+    open_system_headed_context,
+)
 from .session_import import ALLOWED_COOKIE_NAMES
 
 LOGGER = logging.getLogger(__name__)
@@ -50,7 +55,7 @@ class RiotBrowserLoginError(RuntimeError):
 
 
 class RiotBrowserUnavailableError(RiotBrowserLoginError):
-    """Raised when Patchright browser support is not installed."""
+    """Raised when browser support is not installed."""
 
 
 def _freeze_cookie_jar(cookies: Mapping[str, str]) -> Mapping[str, str]:
@@ -130,7 +135,7 @@ def _jar_for_host(cookies: Iterable[object], host: str) -> dict[str, str]:
 
 
 def _reusable_auth_cookies(cookies: Mapping[str, str] | None) -> list[dict[str, str]]:
-    """Return an exact-host Patchright cookie list for a saved SSO session.
+    """Return an exact-host browser cookie list for a saved SSO session.
 
     Reusable Riot cookies are already narrowed when they enter the encrypted
     vault.  Validate that boundary again before copying them into the temporary
@@ -151,9 +156,36 @@ def _reusable_auth_cookies(cookies: Mapping[str, str] | None) -> list[dict[str, 
     ]
 
 
-def _default_playwright_factory() -> Any:
+# Selected once by the packaged entry point, before the bridge starts.
+_system_browser = False
+
+
+def use_system_browser() -> None:
+    global _system_browser
+    _system_browser = True
+
+
+def _open_window(
+    factory: Callable[[], Any], *, profile_prefix: str, start_origin: str | None = None
+) -> Any:
     try:
-        from patchright.sync_api import sync_playwright
+        if _system_browser:
+            # The system path ignores Playwright factories and uses the Rust
+            # helper with the installed browser chosen once by the opener.
+            return open_system_headed_context(
+                None, profile_prefix=profile_prefix, start_origin=start_origin
+            )
+        return open_legacy_headed_context(factory, profile_prefix=profile_prefix)
+    except SystemBrowserMissing as exc:
+        raise RiotBrowserUnavailableError(str(exc)) from None
+
+
+def _default_playwright_factory() -> Any:
+    if _system_browser:
+        raise RiotBrowserUnavailableError("Riot browser sign-in support is unavailable")
+    try:
+        # Only the optional Electron dependency group supplies this adapter.
+        sync_playwright = import_module("patchright.sync_api").sync_playwright
     except ImportError as exc:
         raise RiotBrowserUnavailableError("Riot browser sign-in support is unavailable") from exc
     return sync_playwright()
@@ -195,35 +227,33 @@ class RiotAccountBrowser:
         sign_in_required: threading.Event,
     ) -> None:
         try:
-            with tempfile.TemporaryDirectory(prefix="peaks_riot_account_") as profile_dir, _default_playwright_factory() as playwright:
-                context = playwright.chromium.launch_persistent_context(profile_dir, headless=False, no_viewport=True)
-                try:
-                    if stop.is_set():
-                        return
-                    if cookies:
-                        context.add_cookies([
-                            {**cookie, "secure": True, "httpOnly": cookie["name"] == "ssid"}
-                            for cookie in cookies
-                        ])
-                    page = context.pages[0] if context.pages else context.new_page()
-                    with suppress(Exception):
-                        page.goto(RIOT_ACCOUNT_URL, wait_until="domcontentloaded", timeout=10_000)
-                    if not context.pages or stop.is_set():
-                        return
-                    destination = urlsplit(page.url)
-                    if (
-                        not cookies or destination.hostname == "authenticate.riotgames.com"
-                        or (destination.hostname == RIOT_ACCOUNT_HOST and destination.path.rstrip("/") == "/log-in")
-                    ):
-                        sign_in_required.set()
-                    opened.set()
-                    ready.set()
-                    while context.pages and not stop.wait(0.25):
-                        # Pump browser events to notice the window closing.
-                        context.pages[0].wait_for_timeout(100)
-                finally:
-                    with suppress(Exception):
-                        context.close()
+            with _open_window(
+                _default_playwright_factory, profile_prefix="peaks_riot_account_",
+            ) as lease:
+                context = lease.browser_context
+                if stop.is_set():
+                    return
+                if cookies:
+                    context.add_cookies([
+                        {**cookie, "secure": True, "httpOnly": cookie["name"] == "ssid"}
+                        for cookie in cookies
+                    ])
+                page = context.pages[0] if context.pages else context.new_page()
+                with suppress(Exception):
+                    page.goto(RIOT_ACCOUNT_URL, wait_until="domcontentloaded", timeout=10_000)
+                if not context.pages or stop.is_set():
+                    return
+                destination = urlsplit(page.url)
+                if (
+                    not cookies or destination.hostname == "authenticate.riotgames.com"
+                    or (destination.hostname == RIOT_ACCOUNT_HOST and destination.path.rstrip("/") == "/log-in")
+                ):
+                    sign_in_required.set()
+                opened.set()
+                ready.set()
+                while context.pages and not stop.wait(0.25):
+                    # Pump browser events to notice the window closing.
+                    context.pages[0].wait_for_timeout(100)
         except Exception as exc:
             if not opened.is_set():
                 LOGGER.warning("riot_browser.account_open_failed error_type=%s", type(exc).__name__)
@@ -258,24 +288,23 @@ def _capture_riot_browser_session(
     try:
         # A persistent context matches Riot's tested login behavior, while the
         # temporary profile makes its on-disk browser state strictly ephemeral.
-        with (
-            tempfile.TemporaryDirectory(prefix="peaks_riot_login_") as profile_dir,
-            factory() as playwright,
-        ):
-            context: Any | None = None
-            try:
-                context = playwright.chromium.launch_persistent_context(
-                    profile_dir,
-                    headless=False,
-                    no_viewport=True,
+        # Let the installed browser open the account page itself. Restoring
+        # an existing MFA session still requires a blank page before navigation.
+        direct = _system_browser and not initial_cookies
+        with _open_window(
+            factory,
+            profile_prefix="peaks_riot_login_",
+            start_origin=RIOT_ACCOUNT_URL if direct else None,
+        ) as lease:
+            context = lease.browser_context
+            diagnostic.info("riot_browser.launched")
+            if initial_cookies:
+                context.add_cookies(initial_cookies)
+                diagnostic.info(
+                    "riot_browser.reusable_session_loaded cookie_count=%s",
+                    len(initial_cookies),
                 )
-                diagnostic.info("riot_browser.launched")
-                if initial_cookies:
-                    context.add_cookies(initial_cookies)
-                    diagnostic.info(
-                        "riot_browser.reusable_session_loaded cookie_count=%s",
-                        len(initial_cookies),
-                    )
+            if not direct:
                 pages = list(context.pages)
                 page = pages[0] if pages else context.new_page()
                 with suppress(Exception):
@@ -283,57 +312,61 @@ def _capture_riot_browser_session(
                     # Redirect and navigation errors are common during the
                     # interactive login; cookie polling is authoritative.
 
-                deadline = clock() + timeout
-                next_check = clock()
-                while clock() < deadline:
-                    if is_cancelled():
-                        diagnostic.info("riot_browser.cancelled reason=requested")
-                        return None
-                    try:
-                        if not context.pages:
-                            diagnostic.info("riot_browser.cancelled reason=window_closed")
-                            return None
-                        # Ask Chromium for cookies applicable to these exact
-                        # HTTPS roots. This preserves browser domain/path/
-                        # secure-cookie rules before the jars are flattened.
-                        cookies = context.cookies([RIOT_ACCOUNT_URL, RIOT_AUTH_URL])
-                    except Exception:
-                        cookies = ()
-
-                    account = _jar_for_host(cookies, RIOT_ACCOUNT_HOST)
-                    auth = _jar_for_host(cookies, RIOT_AUTH_HOST)
-                    if (
-                        auth.get("ssid")
-                        and account.get(ACCOUNT_CSRF_COOKIE_NAME)
-                        and clock() >= next_check
-                    ):
-                        # Email activation can happen in another browser. Keep
-                        # this signed-in account page open between status checks.
-                        if accept_cookies is not None and not accept_cookies(account, auth):
-                            next_check = clock() + 10
-                            continue
-                        diagnostic.info(
-                            "riot_browser.authenticated account_cookie_count=%s "
-                            "auth_cookie_count=%s",
-                            len(account),
-                            len(auth),
-                        )
-                        return account, auth
-
-                    remaining = deadline - clock()
-                    if remaining > 0:
-                        sleep(min(poll_interval, remaining))
-                diagnostic.info("riot_browser.cancelled reason=timeout")
-                return None
-            finally:
-                if context is not None:
+            deadline = clock() + timeout
+            next_check = clock()
+            while clock() < deadline:
+                if is_cancelled():
+                    diagnostic.info("riot_browser.cancelled reason=requested")
+                    return None
+                if direct:
+                    # A failed helper must not look like a pending login for
+                    # the entire ten-minute user interaction timeout.
+                    state = context.page_state()
+                    opened = state is not None
+                    returned = state is not None and state["url"] == RIOT_ACCOUNT_URL
+                else:
+                    opened = bool(context.pages)
+                    returned = opened
+                if not opened:
+                    diagnostic.info("riot_browser.cancelled reason=window_closed")
+                    return None
+                # A redirect can replace a tab between the state and cookie
+                # reads. Recheck on the next poll without resubmitting anything.
+                cookies = ()
+                if returned:
                     with suppress(Exception):
-                        context.close()
+                        cookies = context.cookies([RIOT_ACCOUNT_URL, RIOT_AUTH_URL])
+
+                account = _jar_for_host(cookies, RIOT_ACCOUNT_HOST)
+                auth = _jar_for_host(cookies, RIOT_AUTH_HOST)
+                if (
+                    auth.get("ssid")
+                    and account.get(ACCOUNT_CSRF_COOKIE_NAME)
+                    and clock() >= next_check
+                ):
+                    # Email activation can happen in another browser. Keep
+                    # this signed-in account page open between status checks.
+                    if accept_cookies is not None and not accept_cookies(account, auth):
+                        next_check = clock() + 10
+                        continue
+                    diagnostic.info(
+                        "riot_browser.authenticated account_cookie_count=%s "
+                        "auth_cookie_count=%s",
+                        len(account),
+                        len(auth),
+                    )
+                    return account, auth
+
+                remaining = deadline - clock()
+                if remaining > 0:
+                    sleep(min(poll_interval, remaining))
+            diagnostic.info("riot_browser.cancelled reason=timeout")
+            return None
     except RiotBrowserLoginError:
         raise
     except Exception as exc:
         diagnostic.warning("riot_browser.failed error_type=%s", type(exc).__name__)
-        # Patchright errors may carry page/browser detail.  Replace them with
+        # Driver errors may carry page/browser detail.  Replace them with
         # a stable message so cookies or redirect fragments cannot leak.
         raise RiotBrowserLoginError("Riot browser sign-in failed") from None
 

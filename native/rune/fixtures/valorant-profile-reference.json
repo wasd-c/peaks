@@ -1,0 +1,93 @@
+{
+  "id": "own-aureline",
+  "riotId": "Aurélïne#EUW",
+  "rank": {
+    "game": "VALORANT",
+    "tier": "ascendant",
+    "division": "2",
+    "rating": 74
+  },
+  "rows": [
+    {
+      "id": "v-1",
+      "map": "Abyss",
+      "agent": "Omen",
+      "level": 284,
+      "mode": "Competitive",
+      "summaryResult": "Win",
+      "rosterWon": true,
+      "score": [
+        13,
+        8
+      ],
+      "playedAt": "42 min ago",
+      "day": 17,
+      "delta": 21,
+      "stats": {
+        "kills": 24,
+        "deaths": 13,
+        "assists": 6,
+        "combatScore": 6678,
+        "damage": 4982,
+        "roundsPlayed": 21,
+        "headshots": 19,
+        "bodyshots": 39,
+        "legshots": 3
+      }
+    },
+    {
+      "id": "v-2",
+      "map": "Ascent",
+      "agent": "Omen",
+      "level": 284,
+      "mode": "Competitive",
+      "summaryResult": "Loss",
+      "rosterWon": true,
+      "score": [
+        13,
+        8
+      ],
+      "playedAt": "3h ago",
+      "day": 17,
+      "delta": -16,
+      "stats": {
+        "kills": 24,
+        "deaths": 13,
+        "assists": 6,
+        "combatScore": 6678,
+        "damage": 4982,
+        "roundsPlayed": 21,
+        "headshots": 19,
+        "bodyshots": 39,
+        "legshots": 3
+      }
+    },
+    {
+      "id": "v-3",
+      "map": "Lotus",
+      "agent": "Omen",
+      "level": 284,
+      "mode": "Competitive",
+      "summaryResult": "Win",
+      "rosterWon": true,
+      "score": [
+        13,
+        8
+      ],
+      "playedAt": "yesterday",
+      "day": 16,
+      "delta": 24,
+      "stats": {
+        "kills": 24,
+        "deaths": 13,
+        "assists": 6,
+        "combatScore": 6678,
+        "damage": 4982,
+        "roundsPlayed": 21,
+        "headshots": 19,
+        "bodyshots": 39,
+        "legshots": 3
+      }
+    }
+  ]
+}

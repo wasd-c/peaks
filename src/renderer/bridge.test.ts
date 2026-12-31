@@ -21,12 +21,12 @@ describe('web bridge account connection', () => {
     expect(cleared.accounts[0].nickname).toBeUndefined()
   })
 
-  it('saves and clears a favorite for just the edited account', async () => {
+  it.each(['Teamfight Tactics', 'ask'])('saves and clears a favorite of %s for just the edited account', async favoriteGame => {
     const before = await invoke<AppState>('pin', {pin: '2580'})
     const [account, ...others] = before.accounts
     const payload = {accountId: account.id, icon: null}
-    const changed = await invoke<AppState>('set_account_icon', {...payload, favoriteGame: 'Teamfight Tactics'})
-    expect(changed.accounts[0].favoriteGame).toBe('Teamfight Tactics')
+    const changed = await invoke<AppState>('set_account_icon', {...payload, favoriteGame})
+    expect(changed.accounts[0].favoriteGame).toBe(favoriteGame)
     expect(changed.accounts.slice(1)).toEqual(others)
     expect(changed.settings.favoriteGame).toBe(before.settings.favoriteGame)
 

@@ -1,12 +1,14 @@
 import {findAccountIcon} from './accountIcons'
 import {profileAgent, profileMatches, profilePlayer} from './accountProfile'
+import {valorantModeName} from './valorantMode'
 import type {Account, Game, Match, PlayerStats} from './types'
 
 export type ProfileGame = 'riot' | Game
 export const PROFILE_GAMES: Game[] = ['VALORANT', 'League of Legends', 'Teamfight Tactics']
 
 export function favoriteGameFor(account?: Pick<Account, 'favoriteGame'> | null, globalFavorite: Game = 'VALORANT'): Game {
-  return account?.favoriteGame ?? globalFavorite
+  const favorite = account?.favoriteGame
+  return favorite && favorite !== 'ask' ? favorite : globalFavorite
 }
 
 export function profileRankGames(favoriteGame: Game) {
@@ -46,6 +48,7 @@ export function favoriteCharacter(account: Account, game: Game) {
 }
 
 export function gameMode(match: Match): string {
+  if (match.game === 'VALORANT') return valorantModeName(match)
   if (match.teamMode === 'duos') return 'Double Up'
   const names: Record<string, string> = {
     '400': 'Normal draft', '420': 'Ranked solo / duo', '430': 'Normal blind',

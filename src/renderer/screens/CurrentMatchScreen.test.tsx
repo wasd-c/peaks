@@ -35,6 +35,80 @@ describe('Current match session stages', () => {
     if (phase !== 'live') expect(html).not.toContain('This match')
   })
 
+  it('aligns recent averages under the agent lineup without repeating labels or displaying stale scores', () => {
+    const html = render({game: 'VALORANT', phase: 'pregame', map: 'Lotus', mode: 'competitive', elapsed: 'Live', teams: [{
+      name: 'Blue', players: ['Clove', 'Iso', 'Sova', 'Jett', 'Chamber'].map((agent, index) => ({
+        agent, name: `Player${index}#EU`, self: index === 2, currentRankTier: 22, peakRankTier: 24, peakRankSeason: 'V26:A1',
+        overallStats: {matchesPlayed: 5, kills: 114, deaths: 85, assists: 22, roundsPlayed: 100, combatScore: 25300,
+          damage: 17000, headshots: 78, bodyshots: 112, legshots: 10, wins: 4},
+        stats: {kills: 51, deaths: 42, assists: 11}, score: '51 / 42 / 11',
+      })),
+    }]})
+    expect(html).toContain('aria-label="Your team"')
+    expect(html.match(/class="vas-art"/g)).toHaveLength(5)
+    expect(html.match(/draggable="true"/g)).toHaveLength(5)
+    expect(html).toContain('aria-label="Ascendant 2"')
+    expect(html).toContain('aria-label="Peak · V26:A1 · Immortal 1"')
+    expect(html).toContain('Headshot merchant')
+    expect(html).toContain('Win collector')
+    for (const label of ['K/D/A', 'K/D', 'ACS', 'ADR', 'HS%']) {
+      expect(html.split(`data-stat="${label}"`)).toHaveLength(2)
+    }
+    const visible = html.replace(/<[^>]*>/g, '')
+    expect(visible).toContain('22.8 / 17 / 4.4')
+    expect(visible).toContain('1.34')
+    expect(visible).not.toContain('51 / 42 / 11')
+    expect(visible).not.toContain('Live')
+    expect(visible.match(/Recent 5 games/g)).toHaveLength(1)
+    expect(visible).not.toContain('Drag cards to arrange')
+  })
+
+  it('keeps incognito stats private and distinguishes waiting for a pick from fetching history', () => {
+    const html = render({game: 'VALORANT', phase: 'pregame', elapsed: '00:23', teams: [{name: 'Blue', players: [
+      {name: 'Private#EU', self: true, hidden: true, currentRank: 'Gold 1', agent: 'Sova', statsLoading: true, overallStats: {kills: 999}},
+      {name: 'PrivateAlly#EU', hidden: true, agent: 'Iso'},
+      {name: 'Friend#EU', agent: 'Agent not selected', statsLoading: true},
+    ]}]})
+    expect(html).not.toMatch(/Private(Ally)?#EU|999|Agent not selected/)
+    expect(html).toContain('00:23')
+    expect(html).toContain('Choosing agent')
+    expect(html).toContain('Reorder You, position 1')
+    expect(html).toContain('Hidden player 2')
+    expect(html).toContain('aria-label="Gold 1"')
+    expect(html.match(/aria-busy="true"/g)).toHaveLength(1)
+    expect(html.match(/class="vas-unavailable"/g)).toHaveLength(2)
+    expect(html).toContain('ant-skeleton')
+  })
+
+  it('keeps both teams in agent select and omits unavailable rows and duplicate sample counts', () => {
+    const html = render({game: 'VALORANT', phase: 'pregame', isStale: true, teams: [
+      {name: 'Red', players: [{name: 'Other#EU', overallStats: {matchesPlayed: 3, kills: 30, deaths: 24}}]},
+      {name: 'Blue', players: [{name: 'Self#EU', self: true, overallStats: {matchesPlayed: 5, kills: 84, deaths: 60}}]},
+    ]})
+    expect(html.indexOf('Self#EU')).toBeLessThan(html.indexOf('Other#EU'))
+    expect(html.match(/<table/g)).toHaveLength(2)
+    expect(html).toContain('Awaiting update')
+    expect(html).toContain('Averages from recent games')
+    expect(html).not.toContain('data-stat="ADR"')
+    expect(html).not.toContain('draggable="true"')
+  })
+
+  it('shows party readiness only until the ready check', () => {
+    const party = {game: 'VALORANT' as const, partySize: 1, partyMax: 5, teams: [{name: 'Party', players: [
+      {name: 'PrivateSelf#EU', hidden: true, self: true, leader: true, ready: true},
+    ]}]}
+    const lobby = render({...party, phase: 'lobby'})
+    expect(lobby).toContain('1 / 5 player in your party')
+    expect(lobby).toContain('Your party')
+    expect(lobby).toContain('Leader')
+    expect(lobby).toContain('Ready')
+    expect(lobby).not.toContain('PrivateSelf')
+    expect(lobby).not.toContain('Choosing agent')
+    const ready = render({...party, phase: 'readycheck'})
+    expect(ready).toContain('Accept the match in your game client.')
+    expect(ready).not.toContain('>Ready<')
+  })
+
   it('uses the actual party count and queue mode without inventing a map, timer, or five-player team', () => {
     const html = render({
       game: 'Teamfight Tactics', phase: 'lobby', mode: 'Normal', queue: '1090', partySize: 3, partyMax: 8,

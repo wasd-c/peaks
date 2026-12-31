@@ -193,12 +193,6 @@
   padding: 0 var(--spacing-5) var(--spacing-5);
 }
 
-.pd-account-carousel__name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .pd-account-carousel__identity {
   min-width: 0;
   min-height: var(--spacing-5);

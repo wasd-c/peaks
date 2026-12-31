@@ -4,7 +4,7 @@ import {Alert, Button as AntButton, Card, Col, Flex, Result, Row, Segmented, Spi
 import {ChevronRight, MapPin, Plus, RefreshCw, Settings2, Star, Swords, Trophy, UserRound} from 'lucide-react'
 import {accountRegionForGame} from '../accountRegions'
 import {profileMatches, profilePlayer} from '../accountProfile'
-import {gameArtwork, valorantAgentPortraitAsset} from '../assets'
+import {gameArtwork} from '../assets'
 import riotFist from '../assets/riot-fist.png'
 import {AccountArrival} from '../components/AccountArrival'
 import {ActivityCalendar} from '../components/ActivityCalendar'
@@ -18,18 +18,16 @@ import {championArtwork, gameProfileIcon} from '../profileAssets'
 import {favoriteCharacter, favoriteGameFor, PROFILE_GAMES, profileRankGames, type ProfileGame} from '../riotProfile'
 import {profileTheme} from '../theme/profileThemes'
 import type {Account, Game, Match, ProfileActivity, Rank} from '../types'
-import {useProfileActivity} from '../useProfileActivity'
+import {useAccountHistory} from '../useProfileActivity'
 import {useProfileRefresh} from '../useProfileRefresh'
 import {AuthenticatedScreen, MatchList, RankMedia, rankLabel, rankRatingLabel} from './shared'
 import {LeagueAccountProfile} from './LeagueAccountProfile'
 import {TftAccountProfile} from './TftAccountProfile'
 import {ValorantAccountProfile} from './ValorantAccountProfile'
+import {ValorantProfileHero} from './ValorantProfileHero'
 
 export function ProfileHero({account, game, isActive, owned = true, primary}: {account: Account; game: ProfileGame; isActive: boolean; owned?: boolean; primary?: ReactNode}) {
   const favorite = game === 'riot' ? undefined : favoriteCharacter(account, game)
-  const art = game === 'riot' ? undefined : game === 'VALORANT' && favorite
-    ? valorantAgentPortraitAsset(favorite.id) : game === 'League of Legends' && favorite
-    ? championArtwork(favorite.id) : gameArtwork(game)
   const rank = account.ranks.find(item => item.game === game)
   const peak: Rank | undefined = rank?.peakTier ? {game: rank.game, tier: rank.peakTier, division: rank.peakDivision, rating: rank.peakRating}
     : account.peakRanks?.find(item => item.game === game)
@@ -42,7 +40,11 @@ export function ProfileHero({account, game, isActive, owned = true, primary}: {a
     ...(level != null ? [[Star, t('Level'), formatNumber(level)] as [typeof MapPin, string, string]] : []),
     [Swords, t('Loaded matches'), formatNumber(matches.length)],
   ]
-  return <div className={`pd-riot-hero${game === 'VALORANT' && favorite ? ' pd-riot-hero--agent' : ''}`}>
+  if (game === 'VALORANT') return <ValorantProfileHero rank={rank} peak={peak} act={account.valorantAct} meta={meta}
+    favorite={favorite} showActive={isActive && !owned} />
+
+  const art = game === 'riot' ? undefined : game === 'League of Legends' && favorite ? championArtwork(favorite.id) : gameArtwork(game)
+  return <div className="pd-riot-hero">
     {art ? <img className="pd-riot-hero__art" src={art} alt="" aria-hidden /> : null}
     <Flex vertical gap={20} className="pd-riot-hero__body">
       <Flex gap={8} wrap>{meta.map(([Glyph, label, value]) => <Tooltip key={label} title={label}>
@@ -50,7 +52,7 @@ export function ProfileHero({account, game, isActive, owned = true, primary}: {a
       </Tooltip>)}{isActive && !owned ? <Tag color="success">{t('Active Riot account')}</Tag> : null}</Flex>
       {primary}
       <Flex gap={32} wrap align="end">
-        {[{label: t('Current rating'), value: rank, season: game === 'VALORANT' ? account.valorantAct : undefined},
+        {[{label: t('Current rating'), value: rank, season: undefined},
           ...(peak ? [{label: t('Peak rating'), value: peak, season: rank?.peakSeason}] : [])].map(item => <Flex key={item.label} gap={12} align="center">
           {item.value ? <RankMedia rank={item.value} /> : null}
           <Statistic title={item.label} value={item.value ? displayText(rankLabel(item.value)) : t('Rank unavailable')}
@@ -63,7 +65,7 @@ export function ProfileHero({account, game, isActive, owned = true, primary}: {a
   </div>
 }
 
-export function AccountScreen({account, isActive, globalFavoriteGame, initialGame = 'riot', isSynchronizing = false, onRefresh, onSelectMatch, onManage, onAdd, owned = true, actions, contextContent, activity: providedActivity}: {
+export function AccountScreen({account: recent, isActive, globalFavoriteGame, initialGame = 'riot', isSynchronizing: syncing = false, onRefresh, onSelectMatch, onManage, onAdd, owned = true, actions, contextContent, activity: providedActivity}: {
   account?: Account
   isActive: boolean
   globalFavoriteGame?: Game
@@ -81,14 +83,16 @@ export function AccountScreen({account, isActive, globalFavoriteGame, initialGam
 }) {
   useLocale()
   const [view, setView] = useState<{game: ProfileGame; arrival: number}>({game: initialGame, arrival: 0})
-  const {refresh, revision, failed: refreshFailed} = useProfileRefresh(account?.id, onRefresh)
+  const {refresh, revision, failed: refreshFailed} = useProfileRefresh(recent?.id, onRefresh)
+  const {activity, matches, failed, loading} = useAccountHistory(recent, view.game, revision, owned, providedActivity)
+  const account = recent && {...recent, matches}
+  const isSynchronizing = syncing || loading
   const [tftMode, setTftMode] = useState('solo')
   const [reportError, setReportError] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const {displayName} = usePlayerPrivacy()
   const mountedIdentity = useRef(account?.id)
   useEffect(() => { mountedIdentity.current = account?.id; return () => { mountedIdentity.current = undefined } }, [account?.id])
-  const {activity, failed} = useProfileActivity(account, owned, revision, providedActivity)
   const openRecordedMatch = async (match: Match) => {
     setReportError(false)
     const loaded = account?.matches?.find(item => item.game === match.game && item.id === match.id)

@@ -13,6 +13,8 @@ from dataclasses import dataclass, field
 from time import sleep
 from typing import Any
 
+from peaks.domain.models import Game
+
 from .client import (
     EXTERNAL_SESSIONS_PATH,
     RiotClientError,
@@ -20,7 +22,7 @@ from .client import (
     RiotClientUnavailable,
 )
 from .client import local_authorization_subject as _subject
-from .discovery import RiotLockfile, discover_riot_client
+from .discovery import RiotLockfile, discover_riot_client, running_process_names
 from .launcher import open_riot_client
 from .qr import QRLoginPayload, QRParseError, parse_qr_text
 
@@ -113,10 +115,18 @@ def _restart_signed_out_client(
     raise RuntimeError("Riot Client has not finished closing. A game may still be starting. Close Riot Client and try Connect again.")
 
 
-# Game processes only; Riot Client and the League client stay for Riot's own sign-out.
-_GAME_PROCESSES = frozenset({
-    "valorant-win64-shipping.exe", "valorant.exe", "tftclient-win64-shipping.exe", "league of legends.exe",
-})
+_GAME_PROCESSES = {
+    Game.VALORANT: frozenset({"valorant-win64-shipping.exe", "valorant.exe"}),
+    Game.LEAGUE_OF_LEGENDS: frozenset({"league of legends.exe"}),
+    Game.TFT: frozenset({"tftclient-win64-shipping.exe"}),
+}
+_SIGN_OUT_GAME_PROCESSES = frozenset().union(*_GAME_PROCESSES.values())
+_QUIT_GAME_PROCESSES = {
+    **_GAME_PROCESSES,
+    Game.LEAGUE_OF_LEGENDS: _GAME_PROCESSES[Game.LEAGUE_OF_LEGENDS] | {
+        "leagueclient.exe", "leagueclientux.exe", "leagueclientuxrender.exe",
+    },
+}
 
 
 GAME_CLOSE_CONFIRMATION = "Signing out will close your current game. Confirm to sign out anyway."
@@ -129,7 +139,12 @@ class GameCloseConfirmationRequired(RuntimeError):
         super().__init__(GAME_CLOSE_CONFIRMATION)
 
 
-def _running_game_processes() -> list[Any]:
+def running_riot_games() -> list[Game]:
+    names = running_process_names()
+    return [game for game, processes in _QUIT_GAME_PROCESSES.items() if names & processes]
+
+
+def _running_game_processes(process_names: frozenset[str] = _SIGN_OUT_GAME_PROCESSES) -> list[Any]:
     """Running Riot game processes, from the menus to a live match."""
     if platform.system() != "Windows":
         return []
@@ -138,18 +153,18 @@ def _running_game_processes() -> list[Any]:
     targets = []
     for process in psutil.process_iter(["name"]):
         name = process.info.get("name") if isinstance(process.info, dict) else None
-        if isinstance(name, str) and name.casefold() in _GAME_PROCESSES:
+        if isinstance(name, str) and name.casefold() in process_names:
             targets.append(process)
     return targets
 
 
-def close_running_games() -> int:
-    """Close running Riot games for an explicitly confirmed sign-out.
+def close_running_games(game: Game | None = None) -> int:
+    """Close the requested game, or gameplay processes for a confirmed sign-out.
 
     Asks each game to exit, then forces any that remain. Returns how many
     game processes were closed.
     """
-    targets = _running_game_processes()
+    targets = _running_game_processes(_QUIT_GAME_PROCESSES[game]) if game is not None else _running_game_processes()
     if not targets:
         return 0
     import psutil

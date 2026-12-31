@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import tomllib
 from pathlib import Path
 from types import ModuleType
 
@@ -84,7 +85,7 @@ def test_installer_script_has_no_wildcard_deletion() -> None:
     assert "{app}\\*" not in installer
 
 
-def test_ci_builds_verified_electron_updates_without_publishing() -> None:
+def test_ci_builds_verified_native_updates_without_publishing() -> None:
     workflow = yaml.safe_load(
         (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     )
@@ -97,9 +98,13 @@ def test_ci_builds_verified_electron_updates_without_publishing() -> None:
     assert "npm test" in commands and "uv run pytest" in commands
     assert "npm run build:runtime" in commands
     assert "scripts/smoke_electron.py" in commands
-    assert "scripts/verify_update_artifacts.py" in commands
+    assert "build_peaks_one.ps1" in commands and "--features daily,compact-art" in commands
+    windows = (ROOT / "scripts/build_peaks_one.ps1").read_text(encoding="utf-8")
+    assert "scripts/verify_update_artifacts.py" in windows
+    assert "--prepackaged $app" in windows and "--smoke" in windows
     assert "shasum -a 256" in commands
     package_commands = [step["run"] for step in steps if "electron-builder" in step.get("run", "")]
+    package_commands.append(windows)
     assert len(package_commands) == 2
     assert all("--publish never" in command for command in package_commands)
     assert any("--win nsis --x64" in command for command in package_commands)
@@ -111,9 +116,10 @@ def test_ci_builds_verified_electron_updates_without_publishing() -> None:
         if step.get("uses", "").startswith("actions/upload-artifact@")
     ]
     assert any(
-        "latest.yml" in paths and "*.exe.blockmap" in paths and "*.exe" in paths
+        "PEAKS_WINDOWS_ASSETS" in paths
         for paths in uploads
     )
+    assert all(name in windows for name in ("latest.yml", ".exe.blockmap", ".exe", "SHA256SUMS.txt"))
     publication = workflow["jobs"]["publish-release"]
     assert publication["if"] == "always() && github.event_name == 'workflow_dispatch' && inputs.publish == true"
     assert publication["needs"] == "verify-and-package"
@@ -148,11 +154,37 @@ def test_electron_builder_embeds_only_the_frozen_runtime_browser_and_brand_icon(
     assert "'release/**'" in eslint_config
 
 
+def test_rune_default_environment_excludes_bundled_browser() -> None:
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    defaults = config["tool"]["uv"]["default-groups"]
+    assert "electron" not in defaults
+    groups = config["dependency-groups"]
+    pins = list(config["project"]["dependencies"])
+    for group in {*defaults, "rune"}:
+        pins.extend(groups[group])
+    assert not {"patchright", "playwright"} & {pin.split("==")[0].lower() for pin in pins}
+    package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+    assert "--group electron" in package["scripts"]["build:runtime"]
+
+
 def test_electron_browser_staging_is_pinned_and_removes_build_links(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
     module = _electron_runtime_module()
+    if importlib.util.find_spec("patchright") is None:
+        # Keep the Electron staging checks runnable in a Rune-only environment.
+        from unittest.mock import Mock
+
+        manifest = tmp_path / "browsers.json"
+        manifest.write_text(json.dumps({"browsers": [
+            {"name": "chromium", "revision": "1234", "browserVersion": "1.0"},
+            {"name": "ffmpeg", "revision": "1010"},
+        ]}), encoding="utf-8")
+        metadata = Mock()
+        metadata.distribution.return_value.locate_file.return_value = manifest
+        metadata.version.return_value = "fixture"
+        monkeypatch.setattr(module, "metadata", metadata)
     descriptor = module._patchright_browser_descriptor()
     browser_root = tmp_path / "patchright-browsers"
     monkeypatch.setattr(module, "BROWSER_ROOT", browser_root)

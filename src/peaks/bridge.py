@@ -39,11 +39,13 @@ from peaks.application.demo_data import (
 from peaks.diagnostic_policy import failure_type
 from peaks.domain.models import normalize_player_card_id, normalize_summoner_icon_id
 from peaks.domain.regions import normalize_league_region, normalize_valorant_region
+from peaks.profile_lease import bridge_startup_exit
 
 if TYPE_CHECKING:
     from peaks.adapters.riot.browser_login import RiotAccountBrowser
     from peaks.adapters.riot.launcher import PendingGameLaunch
     from peaks.application.account_onboarding import AccountOnboardingSource
+    from peaks.domain.models import Game
 
 # Electron starts this module with -m, where __name__ is __main__. Keep its
 # diagnostics under the configured peaks logger in both launch modes.
@@ -51,6 +53,14 @@ LOGGER = logging.getLogger("peaks.bridge")
 RESET_APPLICATION_CONFIRMATION = "clear-encrypted-data"
 SESSION_REFRESH_INTERVAL_SECONDS = 6 * 60 * 60
 SESSION_REFRESH_RETRY_SECONDS = 5 * 60
+FOLLOWED_REFRESH_INTERVAL_SECONDS = 5 * 60
+RIOT_SIGN_IN_FORBIDDEN = (
+    "Riot refused sign-in (HTTP 403). If you use a VPN, try disconnecting it "
+    "or excluding both Peaks and Riot Client from the VPN."
+)
+# Global state is polled for every account. Open profiles read the rest from SQLite.
+RECENT_MATCHES_PER_GAME = 20
+MATCH_BATCH_SIZE = 40
 
 
 class ConnectionCancelled(RuntimeError):
@@ -229,6 +239,7 @@ def _match_stats(value: object) -> dict[str, Any]:
         "deaths",
         "assists",
         "combatScore",
+        "performanceScore",
         "roundsPlayed",
         "roundsAnalyzed",
         "impactRounds",
@@ -261,6 +272,7 @@ def _match_stats(value: object) -> dict[str, Any]:
         and not isinstance(number, bool)
         and 0 <= number <= 100_000_000
         and (key != "health" or number <= 1000)
+        and (key != "performanceScore" or number <= 500)
         and (key != "standing" or (type(number) is int and 1 <= number <= 32))
         and (key != "boardUnits" or (type(number) is int and number <= 64))
         and (key != "augmentCount" or (type(number) is int and number <= 16))
@@ -535,6 +547,8 @@ class Bridge:
         self._current_game_factory = current_game_factory
         self._current_game_service: Any = None
         self._next_owned_account_refresh_at = 0.0
+        self._next_followed_refresh_at = 0.0
+        self._followed_refresh_due_at: dict[str, float] = {}
         self._session_refresh_due_at: dict[str, float] = {}
         self._session_import_in_progress = False
         self._connection_cancel_event: threading.Event | None = None
@@ -568,7 +582,7 @@ class Bridge:
             [str(item.get("query", "")) for item in demo_search_history()] if self.demo else []
         )
         self.settings = {
-            "autoLockMinutes": 15,
+            "autoLockMinutes": 0,
             "favoriteGame": "VALORANT",
             "autoLaunchFavoriteGame": False,
             "gameLaunchMode": "off",
@@ -639,6 +653,11 @@ class Bridge:
         peak_rank = _safe_presentation_text(item.get("peakRank"))
         last_game = _safe_presentation_text(item.get("lastGame"), limit=80)
         last_updated = _safe_presentation_text(item.get("lastUpdated"), limit=80)
+        raw_icons = item.get("equippedIcons")
+        equipped = _equipped_icons_view(
+            raw_icons.get("league") if isinstance(raw_icons, Mapping) else None,
+            raw_icons.get("valorant") if isinstance(raw_icons, Mapping) else None,
+        )
         return {
             "id": player_id,
             "riotId": riot_id,
@@ -650,6 +669,7 @@ class Bridge:
             "peakRank": peak_rank if game else None,
             "lastGame": last_game,
             "lastUpdated": last_updated,
+            **({"equippedIcons": equipped} if equipped else {}),
             "followed": True,
             "initials": "".join(part[:1] for part in riot_id.replace("#", " ").split())[
                 :2
@@ -680,6 +700,10 @@ class Bridge:
         game_name = str(data.get("game_name", "")).strip()
         tag_line = str(data.get("tag_line", "")).strip()
         riot_id = f"{game_name}#{tag_line}" if tag_line else game_name
+        equipped = _equipped_icons_view(
+            data.get("league_profile_icon_id"),
+            data.get("valorant_player_card_id"),
+        )
         return {
             "id": str(data.get("account_id", data.get("id", ""))),
             "riotId": riot_id,
@@ -691,6 +715,7 @@ class Bridge:
             "peakRank": rank_text(data.get("peak_rank")),
             "lastGame": _played_label(data.get("last_game_at")),
             "lastUpdated": _played_label(data.get("updated_at")),
+            **({"equippedIcons": equipped} if equipped else {}),
             "followed": True,
             "initials": "".join(part[:1] for part in riot_id.replace("#", " ").split())[
                 :2
@@ -721,6 +746,11 @@ class Bridge:
 
         ranks = tuple(rank for value in player.get("ranks", ()) or () if (rank := Bridge._domain_rank(value)) is not None)
         primary_rank = next((rank for rank in ranks if rank.game == game), None)
+        raw_icons = player.get("equippedIcons")
+        equipped = _equipped_icons_view(
+            raw_icons.get("league") if isinstance(raw_icons, Mapping) else None,
+            raw_icons.get("valorant") if isinstance(raw_icons, Mapping) else None,
+        )
         return FollowedAccount(
             account_id=str(player["id"]),
             game_name=game_name,
@@ -733,6 +763,8 @@ class Bridge:
             peak_rank=parse_rank(player.get("peakRank")),
             games=tuple(Game.parse(value) for value in player.get("games", ()) or ()),
             ranks=ranks,
+            league_profile_icon_id=normalize_summoner_icon_id(equipped.get("league")),
+            valorant_player_card_id=normalize_player_card_id(equipped.get("valorant")),
             updated_at=datetime.now(UTC),
         )
 
@@ -793,13 +825,17 @@ class Bridge:
                     with suppress(Exception):
                         from peaks.domain.models import Game
 
-                        matches = [_match(match) for game in Game for match in list_matches(str(item.id), game=game, limit=20)]
+                        matches = [
+                            _match(match) for game in Game
+                            for match in list_matches(str(item.id), game=game, limit=RECENT_MATCHES_PER_GAME)
+                        ]
                         matches.sort(key=lambda match: match.get("playedAtTimestamp", 0), reverse=True)
                 league_region = normalize_league_region(item.region)
                 equipped = _equipped_icons_view(
                     getattr(item, "league_profile_icon_id", None),
                     getattr(item, "valorant_player_card_id", None),
                 )
+                favorite_game = getattr(item, "favorite_game", None)
                 loaded.append(
                     {
                         "id": str(item.id),
@@ -813,7 +849,7 @@ class Bridge:
                         }} if getattr(item, "account_icon", None) else {}),
                         **({"equippedIcons": equipped} if equipped else {}),
                         **({"nickname": item.nickname} if getattr(item, "nickname", "") else {}),
-                        **({"favoriteGame": item.favorite_game.label} if getattr(item, "favorite_game", None) else {}),
+                        **({"favoriteGame": getattr(favorite_game, "label", favorite_game)} if favorite_game else {}),
                         "puuid": getattr(item, "puuid", None),
                         "level": getattr(item, "level", None),
                         "connected": False,
@@ -839,7 +875,7 @@ class Bridge:
             if callable(get_settings):
                 stored_settings = get_settings()
                 timeout_seconds = int(
-                    getattr(stored_settings, "lock_timeout_seconds", 900)
+                    getattr(stored_settings, "lock_timeout_seconds", 0)
                 )
                 self.settings.update(
                     {
@@ -939,7 +975,9 @@ class Bridge:
         account_id = after_qr_account_id or current_account_id
         account = next((item for item in self.accounts if item.get("id") == account_id), None)
         favorite = (account or {}).get("favoriteGame") or self.settings["favoriteGame"]
-        # An explicit choice from the sign-in picker takes precedence.
+        if favorite == "ask" and not game:
+            return ""
+        # An explicit choice from the game picker takes precedence.
         game = Game.parse(str(game)).value if game else str(favorite)
         puuid = str((account or {}).get("puuid") or "").strip()
         pending = getattr(self, "_pending_game_launch", None)
@@ -951,11 +989,13 @@ class Bridge:
         else:
             if not puuid or account is None:
                 raise ValueError("The selected account identity is incomplete")
+            options: dict[str, Any] = {}
+            if getattr(self, "_connection_cancel_event", None) is not None:
+                options["cancelled"] = self._is_connection_cancelled
             pending = launch_game(
                 game, expected_puuid=puuid,
                 league_region=normalize_league_region(account.get("leagueRegion") or account.get("region")),
-                require_existing_session=active_account_id is not None,
-                cancelled=self._is_connection_cancelled if self._connection_cancel_event is not None else None,
+                **options,
             )
         if isinstance(pending, PendingGameLaunch):
             self._pending_game_launch = pending
@@ -986,8 +1026,14 @@ class Bridge:
         self._pending_game_launch = None
         self._game_update_notice = {"game": pending.game.label, "phase": phase}
 
+    def _locked_launch_progress(self) -> dict[str, Any]:
+        return {
+            "gameLaunchPending": self._pending_game_launch is not None,
+            "gameLaunchUpdate": self._game_update_notice,
+        }
+
     def _locked_riot_status(self) -> dict[str, Any]:
-        """Expose a read-only account badge while the vault is locked."""
+        """Expose only the account badge and launch progress while the vault is locked."""
         session_state = "unavailable"
         account = None
         if self.demo:
@@ -1008,10 +1054,69 @@ class Bridge:
 
         badge = None
         if account:
-            badge = {}
+            badge = {"id": self._renderer_account_id(account["id"])}
             if not self.settings["streamerMode"]:
-                badge = {key: account[key] for key in ("riotId", "accountIcon", "equippedIcons") if key in account}
-        return {"account": badge, "sessionState": session_state}
+                badge["riotId"] = account["riotId"]
+                badge.update({key: account[key] for key in ("accountIcon", "equippedIcons") if key in account})
+            if session_state == "active" and (self._game_update_notice or {}).get("phase") == "reconnect":
+                self._game_update_notice = None
+        return {"account": badge, "sessionState": session_state, "runningGames": self._locked_running_games(),
+                **self._locked_launch_progress()}
+
+    def _locked_running_games(self) -> list[str]:
+        from peaks.adapters.riot.qr_session import running_riot_games
+
+        return [] if self.demo else [game.label for game in running_riot_games()]
+
+    def _locked_account_id(self, payload: dict[str, Any]) -> str:
+        return next((key for key, value in self._renderer_account_handles.items() if value == payload.get("accountId")), "")
+
+    def _locked_game(self, payload: dict[str, Any]) -> Game:
+        from peaks.domain.models import Game
+
+        if not isinstance(payload.get("game"), str) or payload["game"] not in self._game_labels():
+            raise ValueError("Choose a supported game")
+        return Game.parse(payload["game"])
+
+    def _close_locked_game(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from peaks.adapters.riot.qr_session import close_running_games
+
+        game = self._locked_game(payload)
+        if not self.demo:
+            close_running_games(game)
+        if self._pending_game_launch and self._pending_game_launch.game == game:
+            self._clear_pending_game_launch()
+        return {"runningGames": self._locked_running_games(), **self._locked_launch_progress()}
+
+    def _launch_locked_game(self, payload: dict[str, Any]) -> dict[str, Any]:
+        from peaks.adapters.riot.launcher import PendingGameLaunch, RiotSignInRequired, launch_game
+
+        game = self._locked_game(payload)
+        internal_id = self._locked_account_id(payload)
+        account = self._owned_account_by_id(internal_id) if internal_id else None
+        puuid = str((account or {}).get("puuid") or "").strip()
+        if self.demo:
+            return {**self._locked_launch_progress(), "operationNotice": "Game launch is unavailable in preview mode."}
+        if not account or not puuid:
+            raise ValueError("The selected account identity is incomplete")
+        if self._pending_game_launch is not None:
+            return self._locked_launch_progress()
+
+        self._clear_pending_game_launch()
+        try:
+            pending = launch_game(
+                game, expected_puuid=puuid, require_existing_session=True,
+                league_region=normalize_league_region(account.get("leagueRegion") or account.get("region")),
+            )
+        except RiotSignInRequired:
+            self._last_verified_riot_account_id = None
+            self._game_update_notice = {"game": game.label, "phase": "reconnect"}
+            return self._locked_launch_progress()
+        if isinstance(pending, PendingGameLaunch):
+            self._pending_game_launch = pending
+            self._game_update_notice = {"game": game.label, "phase": "waiting"}
+            return self._locked_launch_progress()
+        return {**self._locked_launch_progress(), "operationNotice": "Launch request sent to Riot Client."}
 
     def _refresh_account_secret_flags(self) -> None:
         """Hydrate presentation flags only after the encrypted vault is unlocked."""
@@ -1113,12 +1218,14 @@ class Bridge:
             "game": "",
         }
         self._next_owned_account_refresh_at = 0.0
+        self._next_followed_refresh_at = 0.0
+        self._followed_refresh_due_at = {}
         self._observed_live_match = None
         self._post_match_refresh = None
         self._next_tft_local_history_at = 0.0
         self._last_tft_local_snapshot = None
         self.settings = {
-            "autoLockMinutes": 15,
+            "autoLockMinutes": 0,
             "favoriteGame": "VALORANT",
             "autoLaunchFavoriteGame": False,
             "gameLaunchMode": "off",
@@ -1904,9 +2011,9 @@ class Bridge:
         # of the newest page, otherwise the view falls back to its stale copy.
         retained: list[dict[str, Any]] = []
         for game in ("VALORANT", "League of Legends", "Teamfight Tactics"):
-            rows = [match for match in merged_matches if match.get("game") == game][:20]
+            rows = [match for match in merged_matches if match.get("game") == game][:RECENT_MATCHES_PER_GAME]
             if priority is not None and priority.get("game") == game and priority not in rows:
-                rows = [*rows[:19], priority]
+                rows = [*rows[:RECENT_MATCHES_PER_GAME - 1], priority]
             retained.extend(rows)
         retained.sort(key=lambda match: _played_timestamp(match.get("playedAtTimestamp")) or 0, reverse=True)
         account["matches"] = retained
@@ -1954,6 +2061,13 @@ class Bridge:
         unavailable = 0
         unknown_remote_regions = 0
         local_failures: set[str] = set()
+        tft_rank = None
+        read_tft_rank = getattr(local_service, "active_tft_rank", None)
+        if callable(read_tft_rank):
+            try:
+                tft_rank = read_tft_rank()
+            except Exception as exc:
+                self._logger.info("bridge.account.refresh_tft_unavailable error_type=%s", type(exc).__name__)
         for account in accounts:
             snapshots: list[dict[str, Any]] = []
             region = str(account.get("region") or "").strip().upper()
@@ -2035,6 +2149,30 @@ class Bridge:
             if local_snapshot:
                 snapshots.append(local_snapshot)
 
+            # Standalone TFT reports tier/division only. Prefer a full queue
+            # read, and never carry the previous division's LP into a new one.
+            if (
+                tft_rank is not None and tft_rank.puuid == puuid
+                and tft_rank.region == normalize_league_region(region)
+                and not any(
+                    _game(rank["game"]) == "Teamfight Tactics"
+                    for snapshot in snapshots for rank in snapshot.get("ranks") or ()
+                    if isinstance(rank, Mapping) and "game" in rank
+                )
+            ):
+                saved: dict[str, Any] = next(
+                    (r for r in account.get("ranks", []) if r.get("game") == "Teamfight Tactics"), {}
+                )
+                if (saved.get("tier"), saved.get("division")) != (tft_rank.tier, tft_rank.division):
+                    snapshots.append({"ranks": [{
+                        "game": "TFT", "tier": tft_rank.tier, "division": tft_rank.division,
+                        "peak_tier": saved.get("peakTier"), "peak_division": saved.get("peakDivision"),
+                        "peak_rating": saved.get("peakRating"),
+                    }]})
+                elif not snapshots:
+                    updated += 1
+                    continue
+
             if not snapshots:
                 if region != original_region:
                     updated += 1
@@ -2086,8 +2224,8 @@ class Bridge:
                     )
                 if "lockfile" in local_failures:
                     raise RuntimeError(
-                        "Riot Client is running, but its local lockfile could not be verified. "
-                        "Restart Riot Client and VALORANT, then try again."
+                        "Riot Client is not running or its local lockfile could not be verified. "
+                        "Start and sign in to Riot Client, then try again."
                     )
                 if "no_data" in local_failures:
                     raise RuntimeError(
@@ -2148,6 +2286,219 @@ class Bridge:
                 type(exc).__name__,
             )
         self._next_owned_account_refresh_at = now + (300 if updated else 60)
+
+    @staticmethod
+    def _followed_identity_key(player: Mapping[str, Any]) -> str:
+        return str(player.get("id") or player.get("riotId") or "").strip().casefold()
+
+    @staticmethod
+    def _followed_rank_label(value: object) -> str | None:
+        if not isinstance(value, str):
+            return None
+        candidate = value.strip()
+        if not candidate or candidate.casefold() in {
+            "rank unavailable", "tracked after watching", "no recent game",
+            "unknown", "unavailable",
+        }:
+            return None
+        return candidate
+
+    @classmethod
+    def _merge_followed_refresh(
+        cls, existing: Mapping[str, Any], fresh: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        """Keep known evidence when a refresh only resolves the Riot identity."""
+
+        merged = dict(existing)
+        fresh_riot_id = _safe_presentation_text(fresh.get("riotId"))
+        existing_riot_id = str(merged.get("riotId", ""))
+        if fresh_riot_id and fresh_riot_id.casefold() == existing_riot_id.casefold():
+            pass
+        elif fresh_riot_id:
+            merged["riotId"] = fresh_riot_id
+            merged["initials"] = "".join(
+                part[:1] for part in fresh_riot_id.replace("#", " ").split()
+            )[:2].upper()
+
+        fresh_region = _safe_presentation_text(fresh.get("region"), limit=32)
+        if fresh_region and fresh_region.upper() != "GLOBAL":
+            merged["region"] = fresh_region.upper()
+
+        fresh_games = [
+            _game(str(value)) for value in fresh.get("games", ()) or ()
+            if _game(str(value)) in {"League of Legends", "VALORANT", "Teamfight Tactics"}
+        ]
+        if fresh_games:
+            merged["games"] = list(dict.fromkeys([*merged.get("games", []), *fresh_games]))
+            if not merged.get("game") and isinstance(fresh.get("game"), str):
+                merged["game"] = _game(str(fresh["game"]))
+
+        existing_ranks = [
+            dict(rank) for rank in merged.get("ranks", ()) or () if isinstance(rank, Mapping)
+        ]
+        fresh_ranks = [
+            _rank(dict(rank)) for rank in fresh.get("ranks", ()) or () if isinstance(rank, Mapping)
+        ]
+        if fresh_ranks:
+            by_game = {str(rank.get("game", "")).casefold(): index for index, rank in enumerate(existing_ranks)}
+            for rank in fresh_ranks:
+                key = str(rank.get("game", "")).casefold()
+                if not key:
+                    continue
+                if key in by_game:
+                    existing_ranks[by_game[key]] = rank
+                else:
+                    by_game[key] = len(existing_ranks)
+                    existing_ranks.append(rank)
+            merged["ranks"] = existing_ranks
+
+        fresh_matches = [
+            match for match in fresh.get("matches", ()) or () if isinstance(match, Mapping)
+        ]
+        evidence = bool(fresh_games or fresh_ranks or fresh_matches)
+        for key in ("currentRank", "peakRank"):
+            value = cls._followed_rank_label(fresh.get(key))
+            if value is not None:
+                merged[key] = value
+                evidence = True
+
+        last_game = cls._followed_rank_label(fresh.get("lastGame"))
+        if last_game is None and fresh_matches:
+            newest = max(
+                fresh_matches,
+                key=lambda match: _played_timestamp(
+                    match.get("played_at") or match.get("playedAtTimestamp")
+                ) or 0,
+            )
+            last_game = _safe_presentation_text(
+                newest.get("playedAt") or newest.get("played"), limit=80
+            )
+        if last_game is not None:
+            merged["lastGame"] = last_game
+            evidence = True
+
+        for key in ("level", "leagueLevel", "valorantLevel", "valorantAct",
+                    "leagueRegion", "valorantRegion"):
+            value = fresh.get(key)
+            if isinstance(value, (int, str)) and not isinstance(value, bool) and value != "":
+                merged[key] = value
+
+        icons = {}
+        for source in (existing.get("equippedIcons"), fresh.get("equippedIcons")):
+            if isinstance(source, Mapping):
+                icons.update(_equipped_icons_view(source.get("league"), source.get("valorant")))
+        if icons:
+            merged["equippedIcons"] = icons
+
+        if evidence:
+            merged["lastUpdated"] = cls._followed_rank_label(fresh.get("lastUpdated")) or "just now"
+        merged["followed"] = True
+        return merged
+
+    def _refresh_followed_if_due(self, *, limit: int = 1, force: bool = False) -> int:
+        """Refresh one followed identity per poll from the signed-in client.
+
+        Search returns identity-only snapshots when a game's data source is
+        unavailable; merging preserves the saved ranks/history/icon in that
+        case instead of replacing them with placeholders.
+        """
+
+        if self.demo or getattr(self, "_locked", True):
+            return 0
+        followed = [
+            item for item in self.followed
+            if isinstance(item, dict) and item.get("riotId")
+        ]
+        if not followed:
+            return 0
+        search_service = self._get_riot_search_service()
+        search = getattr(search_service, "search_player", None)
+        if not callable(search):
+            return 0
+        now = monotonic()
+        if not force and now < float(getattr(self, "_next_followed_refresh_at", 0.0)):
+            return 0
+        due = getattr(self, "_followed_refresh_due_at", None)
+        if not isinstance(due, dict):
+            due = {}
+            self._followed_refresh_due_at = due
+        keys = {self._followed_identity_key(item) for item in followed}
+        for key in list(due):
+            if key not in keys:
+                due.pop(key, None)
+        eligible = [
+            item for item in followed
+            if force or float(due.get(self._followed_identity_key(item), 0.0)) <= now
+        ]
+        if not eligible:
+            self._next_followed_refresh_at = min(
+                (float(due.get(key, now)) for key in keys), default=now
+            )
+            return 0
+        selected = eligible[: max(1, limit)]
+        updated = 0
+        for existing in selected:
+            key = self._followed_identity_key(existing)
+            due[key] = now + FOLLOWED_REFRESH_INTERVAL_SECONDS
+            try:
+                rows = search(str(existing.get("riotId", "")), region="", game="all")
+            except Exception as exc:
+                self._logger.info(
+                    "bridge.followed.refresh_failed error_type=%s", type(exc).__name__
+                )
+                continue
+            if not isinstance(rows, list):
+                continue
+            fresh_row = next(
+                (
+                    row for row in rows
+                    if isinstance(row, Mapping) and (
+                        self._same_player(existing, row)
+                        or (row.get("puuid") and row.get("puuid") == existing.get("id"))
+                    )
+                ),
+                None,
+            )
+            if fresh_row is None:
+                continue
+            try:
+                fresh = self._player(dict(fresh_row))
+                merged = self._merge_followed_refresh(existing, fresh)
+                merged["id"] = str(existing.get("id", merged.get("id", "")))
+                stored_before = None
+                list_followed = getattr(self._repository, "list_followed", None)
+                if callable(list_followed):
+                    stored_before = next(
+                        (
+                            item for item in list_followed(limit=200)
+                            if getattr(item, "account_id", None) == merged["id"]
+                        ),
+                        None,
+                    )
+                domain = self._followed_domain(merged)
+                if stored_before is not None:
+                    domain = replace(domain, followed_at=stored_before.followed_at)
+                repository = getattr(self, "_repository", None)
+                if repository is not None and callable(getattr(repository, "add_followed", None)):
+                    remove_followed = getattr(repository, "remove_followed", None)
+                    if callable(remove_followed):
+                        remove_followed(str(merged["id"]))
+                    repository.add_followed(domain)
+                index = next(
+                    (i for i, item in enumerate(self.followed) if item is existing),
+                    None,
+                )
+                if index is not None:
+                    self.followed[index] = merged
+                updated += 1
+            except Exception as exc:
+                self._logger.info(
+                    "bridge.followed.refresh_failed error_type=%s", type(exc).__name__
+                )
+        self._next_followed_refresh_at = now
+        if updated:
+            self._logger.info("bridge.followed.refresh_complete updated=%s", updated)
+        return updated
 
     def _new_session_importer(self) -> Any:
         factory = getattr(self, "_session_importer_factory", None)
@@ -2354,6 +2705,8 @@ class Bridge:
                     "bridge.riot_qr.session.mint_failed error_type=%s",
                     type(exc).__name__,
                 )
+                if getattr(exc, "status_code", None) == 403:
+                    raise RuntimeError(RIOT_SIGN_IN_FORBIDDEN) from None
                 raise RuntimeError(
                     "Riot session renewal is temporarily unavailable. Try again shortly; "
                     "peaks.log contains the failed stage."
@@ -2399,6 +2752,8 @@ class Bridge:
                         type(exc).__name__,
                         status if isinstance(status, int) else "unknown",
                     )
+                    if status == 403:
+                        raise RuntimeError(RIOT_SIGN_IN_FORBIDDEN) from None
                     suffix = f" (HTTP {status})" if isinstance(status, int) else ""
                     raise RuntimeError(
                         "Riot could not verify the pending QR session"
@@ -2432,6 +2787,8 @@ class Bridge:
                         type(exc).__name__,
                         status if isinstance(status, int) else "unknown",
                     )
+                    if status == 403:
+                        raise RuntimeError(RIOT_SIGN_IN_FORBIDDEN) from None
                     suffix = f" (HTTP {status})" if isinstance(status, int) else ""
                     raise RuntimeError(
                         "Riot Client sign-in was not approved"
@@ -3256,7 +3613,12 @@ class Bridge:
         if not account.get("owned", True):
             raise ValueError("Only owned accounts can change their icon")
 
-        from peaks.domain.models import AccountIcon, Game, normalize_account_nickname
+        from peaks.domain.models import (
+            AccountIcon,
+            Game,
+            normalize_account_nickname,
+            parse_account_favorite_game,
+        )
 
         nickname = (
             normalize_account_nickname(preferences["nickname"])
@@ -3264,7 +3626,7 @@ class Bridge:
         )
         favorite_game = preferences.get("favoriteGame")
         if favorite_game is not None and (
-            not isinstance(favorite_game, str) or favorite_game not in self._game_labels()
+            not isinstance(favorite_game, str) or favorite_game not in self._game_labels() | {"ask"}
         ):
             raise ValueError("Choose a supported favorite game.")
 
@@ -3284,8 +3646,10 @@ class Bridge:
             # show a selection that disappears the next time Peaks starts.
             self._repository.set_account_icon(
                 account_id, icon, **({"nickname": nickname} if nickname is not None else {}),
-                **({"favorite_game": Game.parse(favorite_game) if favorite_game else "global"}
+                **({"favorite_game": parse_account_favorite_game(favorite_game) if favorite_game else "global"}
                    if "favoriteGame" in preferences else {}),
+                **({"collection_changes": preferences["accountCollections"]}
+                   if "accountCollections" in preferences else {}),
             )
         if icon is None:
             account.pop("accountIcon", None)
@@ -3425,6 +3789,7 @@ class Bridge:
             self._refresh_local_tft_history_if_due()
             self._refresh_completed_match_if_due()
             self._refresh_owned_accounts_if_due()
+            self._refresh_followed_if_due()
             if not self._locked:
                 self._refresh_saved_sessions_if_due()
             return self.state()
@@ -3467,13 +3832,27 @@ class Bridge:
             self._refresh_account_secret_flags()
             self._load_sensitive_configuration()
             self._next_owned_account_refresh_at = 0.0
+            self._next_followed_refresh_at = 0.0
             return self.state()
         if command == "reset_application":
             return self._reset_application(payload.get("confirmation"))
-        if command == "locked_riot_status":
+        if command in {"locked_riot_status", "launch_locked_game", "close_locked_game"}:
             if not self._locked or self._pin_mode != "unlock":
-                raise PermissionError("Peaks must be locked to view this status")
-            return self._locked_riot_status()
+                raise PermissionError("Peaks must be locked to use this action")
+            if command == "locked_riot_status":
+                return self._locked_riot_status()
+            if command == "close_locked_game":
+                return self._close_locked_game(payload)
+            return self._launch_locked_game(payload)
+        if command == "sign_out_riot" and (not self._locked or self._pin_mode == "unlock"):
+            from peaks.adapters.riot.qr_session import GameCloseConfirmationRequired
+
+            account_id = self._locked_account_id(payload) if self._locked else self._internal_account_id(str(payload.get("accountId", "")))
+            try:
+                self._sign_out_riot(account_id, close_game=payload.get("closeGame") is True)
+            except GameCloseConfirmationRequired:
+                return {**self.state(), "confirmationRequired": "close_game"}
+            return {**self.state(), "operationNotice": "Signed out of Riot Client"}
         if self._locked:
             raise PermissionError("Unlock Peaks to continue")
         if command in {"account_activity", "account_match", "refresh_equipped_icons"}:
@@ -3494,7 +3873,15 @@ class Bridge:
                     observer(account_id, "identity", {"riotId": account.get("riotId", "")})
                     for rank in account.get("ranks", []):
                         observer(account_id, "rank", rank)
-                return self._repository.profile_activity(account_id)
+                return {**self._repository.profile_activity(account_id), "matchBatchSize": MATCH_BATCH_SIZE}
+            if "matchIds" in payload:
+                # Only fetch reports absent from the recent state, in bounded IPC responses.
+                ids = payload["matchIds"]
+                if not isinstance(ids, list) or not 1 <= len(ids) <= MATCH_BATCH_SIZE or not all(
+                    isinstance(item, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,160}", item) for item in ids
+                ):
+                    raise ValueError("Choose recorded matches")
+                return [_match(row) for row in self._repository.get_account_matches(account_id, ids)]
             match_id = payload.get("matchId")
             if not isinstance(match_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,160}", match_id):
                 raise ValueError("Choose a recorded match")
@@ -3511,6 +3898,8 @@ class Bridge:
             self._post_match_refresh = None
             self._last_tft_local_snapshot = None
             self._next_tft_local_history_at = 0.0
+            self._next_followed_refresh_at = 0.0
+            self._followed_refresh_due_at = {}
             self._current_match = {}
             self._game_detected = False
             self._active_account_id = None
@@ -3550,19 +3939,6 @@ class Bridge:
                 self._dismissed_active_subject = removed.get("puuid")
                 if (pending := getattr(self, "_pending_game_launch", None)) and pending.subject == removed.get("puuid"):
                     self._clear_pending_game_launch()
-        elif command == "sign_out_riot":
-            from peaks.adapters.riot.qr_session import GameCloseConfirmationRequired
-
-            try:
-                self._sign_out_riot(
-                    self._internal_account_id(str(payload.get("accountId", ""))),
-                    close_game=payload.get("closeGame") is True,
-                )
-            except GameCloseConfirmationRequired:
-                # An expected question, not a failure: answer it as a state so
-                # it is neither logged as an error nor reported as one.
-                return {**self.state(), "confirmationRequired": "close_game"}
-            return {**self.state(), "operationNotice": "Signed out of Riot Client"}
         elif command == "set_account_icon":
             if "icon" not in payload:
                 raise ValueError("Choose a character icon or restore the automatic icon")
@@ -3613,11 +3989,19 @@ class Bridge:
                 if callable(remove_followed):
                     remove_followed(str(existing.get("id", "")))
                 self.followed.remove(existing)
+                due = getattr(self, "_followed_refresh_due_at", None)
+                if isinstance(due, dict):
+                    due.pop(self._followed_identity_key(existing), None)
             else:
                 add_followed = getattr(self._repository, "add_followed", None)
                 if callable(add_followed):
                     add_followed(self._followed_domain(player))
                 self.followed.append(player)
+                due = getattr(self, "_followed_refresh_due_at", None)
+                if isinstance(due, dict):
+                    due[self._followed_identity_key(player)] = (
+                        monotonic() + FOLLOWED_REFRESH_INTERVAL_SECONDS
+                    )
             result = self.state()
             result["operationNotice"] = (
                 "Removed from Watchlist" if existing else "Added to Watchlist"
@@ -3632,13 +4016,16 @@ class Bridge:
                 force_sign_in=force_sign_in,
             )
             self._next_owned_account_refresh_at = 0.0
+            self._next_followed_refresh_at = 0.0
+            self._followed_refresh_due_at = {}
             result = self.state()
             result["openedAccountId"] = str(payload.get("accountId", ""))
             return result
         elif command in {"connect_riot_client", "connect_riot_qr_image"}:
             account_id = self._internal_account_id(str(payload.get("accountId", "")))
+            account = next((item for item in self.accounts if item.get("id") == account_id), {})
             pending = getattr(self, "_pending_game_launch", None)
-            if pending and not any(account.get("id") == account_id and account.get("puuid") == pending.subject for account in self.accounts):
+            if pending and account.get("puuid") != pending.subject:
                 self._clear_pending_game_launch()
             self._connect_riot_client(
                 account_id,
@@ -3646,20 +4033,23 @@ class Bridge:
                 payload.get("qrCaptureState"),
             )
             self._next_owned_account_refresh_at = 0.0
+            self._next_followed_refresh_at = 0.0
+            self._followed_refresh_due_at = {}
             notice = (
                 "Pasted Riot QR connected to the selected identity"
                 if command == "connect_riot_qr_image"
                 else "Riot Client connected to the selected identity"
             )
             launch_requested = self.settings.get("autoLaunchFavoriteGame") is True
+            ask_for_game = account.get("favoriteGame") == "ask" or self.settings.get("gameLaunchMode") == "ask"
             launch_game: object = None
             warning = None
-            if not launch_requested and self.settings.get("gameLaunchMode") == "ask":
+            if ask_for_game:
                 # The renderer asked which game to start before this sign-in;
                 # no game (the chooser was dismissed) means no launch.
                 chosen = payload.get("game")
-                if isinstance(chosen, str) and chosen in self._game_labels():
-                    launch_requested, launch_game = True, chosen
+                launch_requested = isinstance(chosen, str) and chosen in self._game_labels()
+                launch_game = chosen if launch_requested else None
             if launch_requested:
                 try:
                     launch_notice = self._launch_favorite_game(
@@ -3786,6 +4176,7 @@ _DIAGNOSTIC_BRIDGE_COMMANDS = frozenset(
         "account_match",
         "add_account",
         "cancel_connection",
+        "close_locked_game",
         "api_key",
         "copy_totp",
         "cancel_totp_setup",
@@ -3796,6 +4187,7 @@ _DIAGNOSTIC_BRIDGE_COMMANDS = frozenset(
         "enable_riot_mfa",
         "import_session",
         "launch_favorite_game",
+        "launch_locked_game",
         "lock",
         "locked_riot_status",
         "open_riot_account",
@@ -3972,6 +4364,11 @@ class _BridgeRequestDispatcher:
 
 def main() -> int:
     _configure_bridge_stdio()
+    # Both desktop shells use this entry point. Refuse before any service
+    # creation (including diagnostics, database recovery or profile access).
+    refusal = bridge_startup_exit()
+    if refusal is not None:
+        return refusal
     bridge = Bridge()
     dispatcher = _BridgeRequestDispatcher(bridge)
     try:

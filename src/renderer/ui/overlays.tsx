@@ -8,6 +8,8 @@ import {Button, type ButtonProps, type ButtonVariant} from './controls'
 import {Text} from './typography'
 import {VisuallyHidden} from './layout'
 
+export {Dropdown as ActionDropdown}
+
 type Placement = 'above' | 'below' | 'start' | 'end'
 const PLACEMENT = {above: 'top', below: 'bottom', start: 'left', end: 'right'} as const
 

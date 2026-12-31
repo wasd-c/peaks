@@ -22,10 +22,11 @@ export interface OverviewScreenProps {
   onUse: (account: Account) => void
   onCancel?: () => void
   onEdit: (account: Account) => void
+  onSignOut: (account: Account) => void
   connection?: AccountConnection | null
 }
 
-export function OverviewScreen({state, view, onView, onSelect, onAdd, onUse, onCancel, onEdit, connection}: OverviewScreenProps) {
+export function OverviewScreen({state, view, onView, onSelect, onAdd, onUse, onCancel, onEdit, onSignOut, connection}: OverviewScreenProps) {
   useLocale()
   const {displayName, enabled: privacyEnabled} = usePlayerPrivacy()
   const [query, setQuery] = useState('')
@@ -33,7 +34,7 @@ export function OverviewScreen({state, view, onView, onSelect, onAdd, onUse, onC
     `${displayName(account.riotId)} ${privacyEnabled ? '' : account.nickname ?? ''} ${accountRegionLabel(account)}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())
   ))
   const hasAccounts = state.accounts.length > 0
-  const launchGameFor = (account: Account) => gameLaunchMode(state) === 'favorite'
+  const launchGameFor = (account: Account) => gameLaunchMode(state, account) === 'favorite'
     ? favoriteGameFor(account, state.settings.favoriteGame) : undefined
 
   return (
@@ -60,7 +61,7 @@ export function OverviewScreen({state, view, onView, onSelect, onAdd, onUse, onC
             <Button onClick={() => setQuery('')}>{t('Clear search')}</Button>
           </Empty>
           : view === 'carousel' ? <AccountCarousel accounts={visible} activeAccountId={state.activeAccountId} connection={connection}
-            launchGameFor={launchGameFor} onSelect={onSelect} onUse={onUse} onEdit={onEdit} />
+            launchGameFor={launchGameFor} onSelect={onSelect} onUse={onUse} onEdit={onEdit} onSignOut={onSignOut} />
           : <Flex vertical align="center" className="pd-account-stage" data-sparse={visible.length <= 4}>
             <Grid columns={{minWidth: 218, max: 5, repeat: 'fit'}} gap={5} width="100%"
               maxWidth={`calc(${visible.length} * var(--spacing-12) * 5.5)`}
@@ -68,7 +69,8 @@ export function OverviewScreen({state, view, onView, onSelect, onAdd, onUse, onC
               {visible.map(account => <AccountSelectionTile key={account.id} account={account} isActive={account.id === state.activeAccountId}
                 globalFavoriteGame={state.settings.favoriteGame} launchGame={launchGameFor(account)}
                 phase={connection?.accountId === account.id ? connection.phase : undefined}
-                isBusy={Boolean(connection)} onUse={() => onUse(account)} onEdit={() => onEdit(account)} onSelect={() => onSelect(account)} />)}
+                isBusy={Boolean(connection)} onUse={() => onUse(account)} onEdit={() => onEdit(account)}
+                onSignOut={() => onSignOut(account)} onSelect={() => onSelect(account)} />)}
             </Grid>
           </Flex>}
       </Flex>

@@ -1,0 +1,67 @@
+[
+  {
+    "source": "src/renderer/assets/profiles/tft/tft-item0.png",
+    "id": "TFT_Item_InfinityEdge",
+    "rect": [
+      144,
+      96,
+      192,
+      144
+    ],
+    "source_sha256": "f5925737b2377dcae0a54e17a23d3a8238aa116edd74b5f34df249ac89d18177",
+    "png": "infinity-edge.png",
+    "sha256": "50bc0a6d83332d9a74b25440ba6b57681194a2a4b24eeaf359d1055ba25757e1"
+  },
+  {
+    "source": "src/renderer/assets/profiles/tft/tft-item0.png",
+    "id": "TFT_Item_Bloodthirster",
+    "rect": [
+      240,
+      0,
+      288,
+      48
+    ],
+    "source_sha256": "f5925737b2377dcae0a54e17a23d3a8238aa116edd74b5f34df249ac89d18177",
+    "png": "bloodthirster.png",
+    "sha256": "62425d323b3db7d7b50f4aae457fa90ab370077f2791c17d1fa9201d57553b02"
+  },
+  {
+    "source": "src/renderer/assets/profiles/tft/tft-item0.png",
+    "id": "TFT_Item_GuinsoosRageblade",
+    "rect": [
+      432,
+      48,
+      480,
+      96
+    ],
+    "source_sha256": "f5925737b2377dcae0a54e17a23d3a8238aa116edd74b5f34df249ac89d18177",
+    "png": "guinsoos-rageblade.png",
+    "sha256": "12ab27f244bea65f716be341cde73c492b608174b2cfd91ebb36b7a6ae18ef14"
+  },
+  {
+    "source": "src/renderer/assets/profiles/tft/tft-trait2.png",
+    "id": "TFT17_AnimaSquad",
+    "rect": [
+      336,
+      48,
+      384,
+      96
+    ],
+    "source_sha256": "fce987a30f70a8fade93338ee142f931a647fa51334c7211888a89bf3261762f",
+    "png": "anima.png",
+    "sha256": "5ac2943b301ec101cb4c32254abee320911ef07d8f3386f5daa6d9b9b72d5011"
+  },
+  {
+    "source": "src/renderer/assets/profiles/tft/tft-trait2.png",
+    "id": "TFT17_ASTrait",
+    "rect": [
+      288,
+      48,
+      336,
+      96
+    ],
+    "source_sha256": "fce987a30f70a8fade93338ee142f931a647fa51334c7211888a89bf3261762f",
+    "png": "challenger.png",
+    "sha256": "0eaeea0245c92a93af341733e8082f6982a51dfb1a345c18393e99b5a1e581ff"
+  }
+]

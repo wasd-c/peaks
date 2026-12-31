@@ -1,4 +1,5 @@
 import {valorantAgentName, valorantMapName} from './assets'
+import {valorantModeKey} from './valorantMode'
 import roles from './valorantRoles.json'
 import type {Account, AppState, Game, Match, MatchPlayer, PlayerStats} from './types'
 
@@ -31,9 +32,7 @@ export function profileMatches(matches: Match[], game: Game = 'VALORANT'): Match
   }).sort((a, b) => (b.playedAtTimestamp ?? 0) - (a.playedAtTimestamp ?? 0))
 }
 
-export function profileMode(match: Match): string {
-  return match.freeForAll ? 'deathmatch' : (match.mode ?? 'unknown').toLowerCase()
-}
+export const profileMode = valorantModeKey
 
 export const profileAgent = (match: Match, riotId: string) => valorantAgentName(profilePlayer(match, riotId)?.agent ?? match.agent) ?? 'Agent unavailable'
 export const profileRole = (match: Match, riotId: string) => (roles as Record<string, string>)[profileAgent(match, riotId)] ?? 'Unknown role'

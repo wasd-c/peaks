@@ -14,7 +14,8 @@ import time
 from pathlib import Path
 from typing import Any
 
-from verify_update_artifacts import INSTALLED_FILES, ROOT, verify
+from verify_update_artifacts import INSTALLED_FILES as INSTALLED_FILES
+from verify_update_artifacts import ROOT, installed_files, verify
 
 REPOSITORY = "wasd-c/peaks"
 
@@ -68,7 +69,7 @@ def verify_inputs(directory: Path, version: str) -> list[Path]:
     ):
         raise ValueError("Installed-file manifest version or shape is invalid")
     hashes = manifest["files"]
-    if not isinstance(hashes, dict) or set(hashes) != set(INSTALLED_FILES):
+    if not isinstance(hashes, dict) or set(hashes) != set(installed_files(version)):
         raise ValueError("Installed-file manifest has unexpected paths")
     if not all(
         isinstance(value, str) and re.fullmatch(r"[a-f0-9]{64}", value) for value in hashes.values()
@@ -128,7 +129,7 @@ def publish(directory: Path, version: str, expected_commit: str) -> None:
             "--title",
             f"Peaks {version}",
             "--notes",
-            "Windows desktop release with in-app updates.",
+            "Peaks for Windows x64. Upgrade from Peaks 0.7.x using the in-app updater.",
         )
         release = _created_draft(tag)
     for path in files:

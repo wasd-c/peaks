@@ -113,6 +113,26 @@ def test_pregame_retains_parent_teams_and_complete_three_vs_three_roster(
     assert all(team["score"] == "—" for team in current["teams"])
 
 
+@pytest.mark.parametrize(
+    ("flow", "queue", "expected"),
+    [
+        ("CustomGame", None, "custom"),
+        ("Matchmaking", None, None),
+        (None, None, None),
+        ("CustomGame", "unrated", "unrated"),
+    ],
+)
+def test_history_only_fills_a_missing_queue_for_confirmed_custom_games(
+    flow: str | None, queue: str | None, expected: str | None,
+) -> None:
+    summary = parse_match_details(
+        {"matchInfo": {"queueID": "", "provisioningFlowID": flow}},
+        puuid="owned",
+        fallback=ValorantMatchSummary("mode-match", queue_id=queue),
+    )
+    assert summary.queue_id == expected
+
+
 @pytest.mark.parametrize("metadata_count", [0, 3, 8])
 def test_completed_unknown_mode_keeps_eight_teams_when_metadata_is_missing(
     metadata_count: int,

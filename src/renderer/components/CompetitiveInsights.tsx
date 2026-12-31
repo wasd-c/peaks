@@ -7,6 +7,7 @@ import {Activity, Crosshair, Map, TrendingUp, UsersRound} from 'lucide-react'
 import {valorantAgentAsset, valorantMapAsset, valorantMapName} from '../assets'
 import type {Match} from '../types'
 import {valorantInsights, type PerformanceBreakdown} from '../valorantInsights'
+import {valorantModeKey, valorantModeName} from '../valorantMode'
 import {resultColor} from '../screens/shared'
 import {PerformanceBreakdownPanel} from './MatchInsights'
 
@@ -83,14 +84,13 @@ export function CompetitiveInsights({matches, riotId}: CompetitiveInsightsProps)
     ...[...new Set(
       matches
         .filter(match => match.game === 'VALORANT')
-        .map(match => match.mode?.trim())
-        .filter((value): value is string => Boolean(value)),
-    )].map(value => ({label: displayText(value), value})),
+        .map(valorantModeKey),
+    )].map(value => ({label: displayText(valorantModeName({mode: value})), value})),
   ], [matches, language])
   const selectedMatches = useMemo(() => matches
     .filter(match => match.game === 'VALORANT')
-    .filter(match => queue === 'all' || match.mode === queue)
-    .slice(0, Number(windowSize)), [matches, queue, windowSize])
+    .filter(match => queue === 'all' || valorantModeKey(match) === queue)
+    .slice(0, windowSize === 'all' ? undefined : Number(windowSize)), [matches, queue, windowSize])
   const insights = valorantInsights(selectedMatches, riotId)
   if (!matches.some(match => match.game === 'VALORANT')) {
     return (
@@ -128,6 +128,7 @@ export function CompetitiveInsights({matches, riotId}: CompetitiveInsightsProps)
               {label: t('Last {{count}}', {count: 5}), value: '5'},
               {label: t('Last {{count}}', {count: 10}), value: '10'},
               {label: t('Last {{count}}', {count: 20}), value: '20'},
+              {label: t('All matches'), value: 'all'},
             ]}
             size="sm"
             value={windowSize}

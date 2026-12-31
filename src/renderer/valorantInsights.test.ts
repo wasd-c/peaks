@@ -69,6 +69,10 @@ const matches: Match[] = [
 ]
 
 describe('valorantInsights', () => {
+  it('includes the account player from reports recorded under an older Riot ID', () => {
+    expect(valorantInsights([matches[0]], 'Renamed#EU').kd).toBe(2)
+  })
+
   it('calculates combat, rank, agent, map, and teammate insights from sanitized matches', () => {
     const insights = valorantInsights(matches, 'Peak#EU')
 

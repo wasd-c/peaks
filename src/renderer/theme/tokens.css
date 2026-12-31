@@ -32,6 +32,7 @@
   --color-error-muted: #451a24;
   --color-icon-accent: #ece8e1;
   --color-icon-green: #4ade80;
+  --color-icon-neon-green: #55ff3f;
   --color-icon-primary: #ece8e1;
   --color-icon-secondary: #9d9b97;
   --color-neutral: #ffffff1a;
@@ -235,13 +236,16 @@
 
 /* Each game's profile keeps its own accent. */
 [data-peaks-theme="valorant"] {
-  --color-accent-muted: #362029;
+  --color-accent-muted: #39232f;
   --color-accent: #ff6776;
-  --color-background-muted: #211a22;
-  --color-background-surface: #131116;
+  --color-background-muted: #1a2230;
+  --color-background-surface: #0e141e;
+  --color-success: #56dfbb;
+  --color-error: #ff7b88;
   --color-icon-accent: #ff8791;
   --color-on-accent: #1a0f14;
   --color-text-accent: #ff8791;
+  --color-text-secondary: #acb9cc;
 }
 [data-peaks-theme="league"] {
   --color-accent-muted: #18333b;

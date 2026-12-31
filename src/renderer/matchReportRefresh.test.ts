@@ -18,6 +18,15 @@ const owner = (id: string, report: Match = match): Account => ({
 afterEach(() => vi.useRealTimers())
 
 describe('match report selection and loading', () => {
+  it('keeps an archived report when only another account has it in recent matches', () => {
+    const archived = {...match, score: '13 : 7'}
+    const resolved = resolveMatchReport({match: archived, accountId: 'original'}, [
+      owner('original', {...match, id: 'newer'}), owner('other', {...match, score: '7 : 13'}),
+    ], [])
+    expect(resolved.match).toBe(archived)
+    expect(resolved.account).toBeUndefined()
+  })
+
   it('uses the originating account when the same match appears in multiple histories', () => {
     const otherReport = {...match, score: '13 : 7'}
     const ownReport = {...match, score: '7 : 13'}

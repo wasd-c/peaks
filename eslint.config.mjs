@@ -12,6 +12,7 @@ export default tseslint.config(
       'dist/**',
       'dist-electron/**',
       'node_modules/**',
+      'native/**/target/**',
       'release/**',
       'src/peaks/**',
       'src/renderer/theme/*.d.ts',
@@ -19,6 +20,10 @@ export default tseslint.config(
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    files: ['scripts/*.mjs', 'native/rune/qa/*.mjs'],
+    languageOptions: {globals: globals.node},
+  },
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: {

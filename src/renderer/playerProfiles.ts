@@ -1,4 +1,4 @@
-import type {Account, Game, Match, MatchPlayer, Player, Rank} from './types'
+import type {Account, EquippedAccountIcons, Game, Match, MatchPlayer, Player, Rank} from './types'
 
 export const samePlayerIdentity = (left: Player, right: Player) => {
   const leftRiotId = left.riotId.trim()
@@ -25,6 +25,7 @@ export function mergeRiotProfile(selected: Player, accounts: Account[], followed
   const accountProfiles: Player[] = accounts.filter(account => identityMatches(account)).map(account => ({
     id: account.id, riotId: account.riotId, region: account.region, ranks: account.ranks,
     peakRanks: account.peakRanks, matches: account.matches, lastUpdated: account.lastUpdated,
+    equippedIcons: account.equippedIcons,
     leagueLevel: account.leagueLevel, valorantLevel: account.valorantLevel, leagueRegion: account.leagueRegion, valorantRegion: account.valorantRegion, valorantAct: account.valorantAct,
   }))
   const sources = [...followed.filter(identityMatches), ...accountProfiles, selected, ...fetched.filter(identityMatches)]
@@ -46,8 +47,11 @@ export function mergeRiotProfile(selected: Player, accounts: Account[], followed
     if (!matches.has(key)) matches.set(key, match)
   }
   const recent = [...sources].reverse()
+  const equippedIcons: EquippedAccountIcons = {}
+  for (const source of sources) if (source.equippedIcons) Object.assign(equippedIcons, source.equippedIcons)
   return {
     ...selected,
+    ...(Object.keys(equippedIcons).length ? {equippedIcons} : {}),
     region: recent.find(source => source.region && source.region !== 'GLOBAL')?.region ?? selected.region,
     lastUpdated: recent.find(source => source.lastUpdated)?.lastUpdated,
     lastGame: recent.find(source => source.lastGame)?.lastGame,

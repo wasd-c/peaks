@@ -1,0 +1,104 @@
+[package]
+name = "peaks-rune"
+version = "1.0.0"
+edition = "2024"
+publish = false
+autobins = false
+
+[[bin]]
+name = "peaks-rune"
+path = "src/main.rs"
+required-features = ["preview-ui"]
+
+[[bin]]
+name = "peaks-rune-packaged-smoke"
+path = "src/packaged_smoke_main.rs"
+required-features = ["qa-packaged-bridge"]
+test = false
+bench = false
+
+[[bin]]
+name = "peaks-rune-packaged-reader-smoke"
+path = "src/packaged_reader_smoke_main.rs"
+required-features = ["qa-product-reader"]
+test = false
+bench = false
+
+[[bin]]
+name = "peaks-rune-packaged-demo-archive-smoke"
+path = "src/packaged_demo_archive_smoke_main.rs"
+required-features = ["qa-demo-archive-reader"]
+test = false
+bench = false
+
+[[bin]]
+name = "peaks-rune-dev-reader"
+path = "src/dev_reader_main.rs"
+required-features = ["qa-dev-reader"]
+test = false
+bench = false
+
+[[bin]]
+name = "peaks-rune-dev"
+path = "src/dev_vault_main.rs"
+required-features = ["dev-vault"]
+test = false
+bench = false
+
+[[bin]]
+name = "peaks-rune-daily"
+path = "src/daily_main.rs"
+required-features = ["daily"]
+test = false
+bench = false
+
+[[bin]]
+name = "peaks-rune-product"
+path = "src/product_main.rs"
+required-features = ["product-entry", "product-bridge"]
+bench = false
+
+[features]
+default = ["preview-ui"]
+preview-ui = ["dep:rune", "rune/default", "bridge-json"]
+# A small native Reader uses neither media/browser features nor development tooling.
+product-read-ui = ["dep:rune", "rune/accessibility", "rune/cpu-boot", "rune/embedded-fonts", "rune/json", "rune/png", "bridge-json"]
+bridge-json = ["dep:serde_json"]
+windows-shell-preview = ["preview-ui", "dep:rune-notify"]
+packaged-sidecar = []
+product-bridge = ["packaged-sidecar", "bridge-json"]
+product-entry = ["product-bridge"]
+product-installed-host = ["product-entry", "product-read-ui"]
+# Explicit opt-in; production packaging provenance remains unchanged. Windows uses
+# the already-pinned Rune native IFileDialog implementation (no new Win32 crate).
+product-poster-export = ["product-read-ui", "rune/native-file-dialog"]
+qa-native = ["preview-ui", "rune/tooling"]
+qa-packaged-bridge = ["packaged-sidecar", "bridge-json"]
+qa-product-reader = ["bridge-json"]
+qa-product-reader-headless = ["qa-product-reader", "product-read-ui"]
+qa-demo-archive-reader = ["qa-product-reader-headless"]
+qa-product-boot-tests = ["product-entry", "product-read-ui"]
+# Separate, visibly synthetic supervised stdio app; no packaged launch.
+qa-dev-reader = ["product-read-ui"]
+# Separate companion for a local, temporary Electron profile snapshot.
+dev-vault = ["product-read-ui","rune/webp","rune/jpeg"]
+# Side-by-side install with its own supervisor and isolated profile.
+daily = ["dev-vault","product-poster-export","dep:rune-notify"]
+# Precompute the daily UI's decode sizes with the pinned Rune build environment.
+compact-art = ["daily"]
+
+[dependencies]
+serde_json = { version = "=1.0.150", optional = true }
+# Official Anomaly commit, including the Win32 DX12 resize/maximize fix.
+rune = { git = "https://github.com/anomalyco/rune", rev = "b3dc36baabd082508dd8e613dea2a881b060dfa7", default-features = false, optional = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+# adopt() applies the process AppUserModelID without registering anything.
+rune-notify = { git = "https://github.com/anomalyco/rune", rev = "b3dc36baabd082508dd8e613dea2a881b060dfa7", optional = true }
+
+[profile.daily-size]
+inherits = "release"
+opt-level = "s"
+strip = "symbols"
+lto = "thin"
+codegen-units = 1

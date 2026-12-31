@@ -6,6 +6,7 @@ import ko from './i18n/locales/ko.json'
 
 const noQr = 'No QR code found. Display the Riot Client sign-in QR and try again.'
 const expired = 'Sign in to Riot again from this account’s profile, then retry.'
+const forbidden = 'Riot refused sign-in (HTTP 403). If you use a VPN, try disconnecting it or excluding both Peaks and Riot Client from the VPN.'
 const rejected = 'Riot could not approve the connection. Refresh the QR code and try again.'
 const fallback = 'Connection failed. Please try again.'
 const switchBlocked = 'Riot cannot switch accounts right now. Finish the current game or sign out, then retry.'
@@ -14,6 +15,16 @@ const notReady = 'Riot Client is not ready. Wait a moment and try Connect again.
 const restartBlocked = 'Riot Client could not restart. A game may still be starting. Close Riot Client, then try Connect again.'
 
 describe('account connection notifications', () => {
+  it.each([
+    'Riot could not verify the pending QR session (HTTP 403). Refresh the QR in Riot Client and try again.',
+    'Riot Client sign-in was not approved (HTTP 403).',
+    'Riot session authorization failed (HTTP 403)',
+    forbidden,
+  ])('suggests checking both VPN routes for a sign-in refusal: %s', message => {
+    const error = new Error(`Error invoking remote method 'peaks:invoke': Error: ${message} private-detail`)
+    expect(accountConnectionError(error)).toBe(forbidden)
+  })
+
   it.each([
     ['Riot Client could not switch accounts. private-detail', switchBlocked],
     ['Riot Client was not found. Install it, then try again.', notInstalled],
@@ -47,6 +58,8 @@ describe('account connection notifications', () => {
 
   it.each([
     'Riot could not verify the pending QR session',
+    'Riot could not verify the pending QR session (HTTP 503).',
+    'Riot Client sign-in was not approved (HTTP 4030).',
     'Riot Client sign-in was not approved',
     'The selected Riot session changed while connecting.',
   ])('distinguishes approval failure from missing QR capture: %s', message => {
@@ -61,7 +74,7 @@ describe('account connection notifications', () => {
   })
 
   it('has a complete translated notification for each outcome', () => {
-    for (const message of [noQr, expired, rejected, fallback, switchBlocked, notInstalled, notReady, restartBlocked]) {
+    for (const message of [noQr, expired, forbidden, rejected, fallback, switchBlocked, notInstalled, notReady, restartBlocked]) {
       for (const catalog of [en, fr, ko]) {
         expect(catalog[message as keyof typeof en]?.trim()).toBeTruthy()
       }

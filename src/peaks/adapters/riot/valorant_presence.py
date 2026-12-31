@@ -7,15 +7,13 @@ substitute historical statistics for that missing live telemetry.
 
 from __future__ import annotations
 
-import base64
-import binascii
-import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
+from .client import decode_private_presence
 from .redaction import is_incognito_player
 
 _IDENTIFIER = re.compile(r"[A-Za-z0-9_-]{1,128}\Z")
@@ -194,19 +192,6 @@ def parse_party(
     )
 
 
-def _private_presence(value: object) -> Mapping[str, Any] | None:
-    if not isinstance(value, str) or not 1 <= len(value) <= 65_536:
-        return None
-    try:
-        decoded = base64.b64decode(value, validate=True)
-        if len(decoded) > 49_152:
-            return None
-        payload = json.loads(decoded.decode("utf-8"))
-    except (binascii.Error, ValueError, UnicodeError):
-        return None
-    return payload if isinstance(payload, Mapping) else None
-
-
 def _own_presence_candidates(payload: object, subject: str) -> list[Mapping[str, Any]]:
     rows = payload.get("presences") if isinstance(payload, Mapping) else None
     if not isinstance(rows, list):
@@ -225,7 +210,7 @@ def _own_presence_candidates(payload: object, subject: str) -> list[Mapping[str,
 def own_presence_party_id(payload: object, *, subject: str) -> str | None:
     """Read a lookup hint from the newest authenticated player's presence."""
     row = next(iter(_own_presence_candidates(payload, subject)), None)
-    private = _private_presence(row.get("private")) if row is not None else None
+    private = decode_private_presence(row.get("private")) if row is not None else None
     if private is None or private.get("isValid") is False:
         return None
     nested = private.get("partyPresenceData")
@@ -258,7 +243,7 @@ def parse_own_presence(
     # The newest own presence is authoritative. An older INGAME row must not
     # outlive a newer MENUS or different-map row merely because it parses.
     for row in _own_presence_candidates(payload, subject)[:1]:
-        private = _private_presence(row.get("private"))
+        private = decode_private_presence(row.get("private"))
         if private is None or private.get("isValid") is False:
             continue
         nested = private.get("matchPresenceData")

@@ -20,6 +20,7 @@ from typing import Any, Literal, Self
 
 from peaks.domain.models import (
     Account,
+    AccountFavoriteGame,
     AccountIcon,
     AccountLayout,
     FollowedAccount,
@@ -35,7 +36,10 @@ from peaks.domain.models import (
     normalize_account_nickname,
     normalize_player_card_id,
     normalize_summoner_icon_id,
+    parse_account_favorite_game,
 )
+
+from . import account_collections
 
 
 def _default_data_dir() -> Path:
@@ -67,7 +71,7 @@ class Database(AbstractContextManager["Database"]):
     ``":memory:"`` for tests.
     """
 
-    SCHEMA_VERSION = 7
+    SCHEMA_VERSION = 8
 
     def __init__(self, path: str | os.PathLike[str] | None = None) -> None:
         self.path = Path(path) if path is not None and str(path) != ":memory:" else None
@@ -123,6 +127,25 @@ class Database(AbstractContextManager["Database"]):
                             account_level IS NULL OR account_level BETWEEN 0 AND 100000
                         )
                     );
+                    CREATE TABLE IF NOT EXISTS account_collections (
+                        position INTEGER PRIMARY KEY,
+                        collection_id TEXT NOT NULL UNIQUE,
+                        name TEXT NOT NULL CHECK (length(name) BETWEEN 1 AND 64),
+                        icon TEXT NOT NULL DEFAULT 'folder'
+                    );
+                    CREATE TABLE IF NOT EXISTS account_collection_members (
+                        account_id TEXT NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+                        collection_id TEXT NOT NULL REFERENCES account_collections(collection_id) ON DELETE CASCADE,
+                        PRIMARY KEY (account_id, collection_id)
+                    );
+                    CREATE INDEX IF NOT EXISTS idx_collection_members
+                        ON account_collection_members(collection_id);
+                    CREATE TRIGGER IF NOT EXISTS discard_reassigned_memberships
+                        AFTER UPDATE OF puuid, is_owned ON accounts
+                        WHEN NEW.is_owned = 0 OR (OLD.puuid IS NOT NULL AND NEW.puuid IS NOT OLD.puuid)
+                        BEGIN
+                            DELETE FROM account_collection_members WHERE account_id = OLD.account_id;
+                        END;
                     CREATE TABLE IF NOT EXISTS ranks (
                         account_id TEXT NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
                         game TEXT NOT NULL,
@@ -158,6 +181,8 @@ class Database(AbstractContextManager["Database"]):
                         last_game_at TEXT,
                         followed_at TEXT NOT NULL,
                         updated_at TEXT,
+                        league_profile_icon_id INTEGER,
+                        valorant_player_card_id TEXT,
                         PRIMARY KEY (account_id, game)
                     );
                     CREATE TABLE IF NOT EXISTS matches (
@@ -201,7 +226,7 @@ class Database(AbstractContextManager["Database"]):
                     INSERT OR IGNORE INTO schema_meta(key, value)
                         VALUES ('version', '2');
                     INSERT OR IGNORE INTO settings(key, value)
-                        VALUES ('lock_timeout_seconds', '900');
+                        VALUES ('lock_timeout_seconds', '0');
                     INSERT OR IGNORE INTO settings(key, value)
                         VALUES ('layout', '"grid"');
                     INSERT OR IGNORE INTO settings(key, value)
@@ -216,6 +241,12 @@ class Database(AbstractContextManager["Database"]):
             account_columns = {
                 str(row["name"])
                 for row in self._connection.execute("PRAGMA table_info(accounts)").fetchall()
+            }
+            followed_columns = {
+                str(row["name"])
+                for row in self._connection.execute(
+                    "PRAGMA table_info(followed_accounts)"
+                ).fetchall()
             }
             self._connection.execute("BEGIN IMMEDIATE")
             try:
@@ -236,6 +267,14 @@ class Database(AbstractContextManager["Database"]):
                     self._connection.execute("ALTER TABLE accounts ADD COLUMN league_profile_icon_id INTEGER")
                 if "valorant_player_card_id" not in account_columns:
                     self._connection.execute("ALTER TABLE accounts ADD COLUMN valorant_player_card_id TEXT")
+                if "league_profile_icon_id" not in followed_columns:
+                    self._connection.execute(
+                        "ALTER TABLE followed_accounts ADD COLUMN league_profile_icon_id INTEGER"
+                    )
+                if "valorant_player_card_id" not in followed_columns:
+                    self._connection.execute(
+                        "ALTER TABLE followed_accounts ADD COLUMN valorant_player_card_id TEXT"
+                    )
                 self._connection.execute(
                     "INSERT INTO schema_meta(key, value) VALUES ('version', ?) "
                     "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -364,7 +403,7 @@ class Database(AbstractContextManager["Database"]):
             account.valorant_region,
             _json(account.account_icon.to_dict()) if account.account_icon else None,
             account.nickname,
-            account.favorite_game.value if account.favorite_game else None,
+            account.favorite_game,
             account.league_profile_icon_id,
             account.valorant_player_card_id,
         )
@@ -418,9 +457,21 @@ class Database(AbstractContextManager["Database"]):
             cursor = self._connection.execute("DELETE FROM accounts WHERE account_id = ?", (account_id,))
         return cursor.rowcount > 0
 
+    def account_collection_snapshot(self, account_ids: Sequence[str]) -> dict[str, Any]:
+        with self._lock:
+            return account_collections.snapshot(self._connection, account_ids)
+
+    def update_account_collections(
+        self, changes: dict[str, Any], account_id: str | None = None,
+    ) -> None:
+        with self._lock, self._connection:
+            self._connection.execute("BEGIN IMMEDIATE")
+            account_collections.apply(self._connection, changes, account_id)
+
     def set_account_icon(
         self, account_id: str, icon: AccountIcon | None, *, nickname: str | None = None,
-        favorite_game: Game | Literal["global"] | None = None,
+        favorite_game: AccountFavoriteGame | Literal["global"] | None = None,
+        collection_changes: dict[str, Any] | None = None,
     ) -> None:
         """Save owned-account preferences together.
 
@@ -431,18 +482,24 @@ class Database(AbstractContextManager["Database"]):
             raise TypeError("icon must be an AccountIcon or None")
         if nickname is not None:
             nickname = normalize_account_nickname(nickname)
-        cursor = self._execute(
-            "UPDATE accounts SET account_icon_json = ?, nickname = COALESCE(?, nickname), "
-            "favorite_game = CASE WHEN ? THEN ? ELSE favorite_game END "
-            "WHERE account_id = ? AND is_owned = 1",
-            (
-                _json(icon.to_dict()) if icon else None, nickname, favorite_game is not None,
-                Game.parse(favorite_game).value if favorite_game is not None and favorite_game != "global" else None,
-                account_id,
-            ),
-        )
-        if cursor.rowcount != 1:
-            raise KeyError("Owned account was not found")
+        favorite = None
+        if favorite_game is not None and favorite_game != "global":
+            favorite = parse_account_favorite_game(favorite_game)
+        with self._lock, self._connection:
+            if collection_changes is not None:
+                self._connection.execute("BEGIN IMMEDIATE")
+                account_collections.apply(self._connection, collection_changes, account_id)
+            cursor = self._connection.execute(
+                "UPDATE accounts SET account_icon_json = ?, nickname = COALESCE(?, nickname), "
+                "favorite_game = CASE WHEN ? THEN ? ELSE favorite_game END "
+                "WHERE account_id = ? AND is_owned = 1",
+                (
+                    _json(icon.to_dict()) if icon else None, nickname, favorite_game is not None,
+                    favorite, account_id,
+                ),
+            )
+            if cursor.rowcount != 1:
+                raise KeyError("Owned account was not found")
 
     def save_equipped_icons(
         self, account_id: str, puuid: str, *, league: object, valorant: object,
@@ -482,7 +539,7 @@ class Database(AbstractContextManager["Database"]):
             nickname = normalize_account_nickname(row["nickname"])
         if row["favorite_game"] is not None:
             with suppress(ValueError):
-                favorite_game = Game.parse(row["favorite_game"])
+                favorite_game = parse_account_favorite_game(row["favorite_game"])
         if icon_data is not None:
             # A damaged optional presentation value must not hide an account.
             with suppress(TypeError, ValueError, KeyError):
@@ -567,6 +624,16 @@ class Database(AbstractContextManager["Database"]):
     def get_account_match(self, account_id: str, match_id: str) -> MatchRecord | None:
         row = self._execute("SELECT * FROM matches WHERE account_id=? AND match_id=?", (account_id, match_id)).fetchone()
         return self._match_from_row(row) if row is not None else None
+
+    def get_account_matches(self, account_id: str, match_ids: Sequence[str]) -> list[MatchRecord]:
+        if not match_ids:
+            return []
+        placeholders = ",".join("?" for _ in match_ids)
+        rows = self._execute(
+            f"SELECT * FROM matches WHERE account_id=? AND match_id IN ({placeholders}) ORDER BY played_at DESC",
+            (account_id, *match_ids),
+        ).fetchall()
+        return [self._match_from_row(row) for row in rows]
 
     def cached_player_profile(self, riot_id: str) -> dict[str, Any] | None:
         from .player_profiles import cached_profile
@@ -686,13 +753,16 @@ class Database(AbstractContextManager["Database"]):
         self._execute(
             """INSERT INTO followed_accounts(
                 account_id, game, game_name, tag_line, region, rank_json,
-                peak_rank_json, last_game_at, followed_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                peak_rank_json, last_game_at, followed_at, updated_at,
+                league_profile_icon_id, valorant_player_card_id
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(account_id, game) DO UPDATE SET
                 game_name=excluded.game_name, tag_line=excluded.tag_line,
                 region=excluded.region, rank_json=excluded.rank_json,
                 peak_rank_json=excluded.peak_rank_json, last_game_at=excluded.last_game_at,
-                followed_at=excluded.followed_at, updated_at=excluded.updated_at""",
+                followed_at=excluded.followed_at, updated_at=excluded.updated_at,
+                league_profile_icon_id=excluded.league_profile_icon_id,
+                valorant_player_card_id=excluded.valorant_player_card_id""",
             (
                 account.account_id,
                 account.game.value if account.game else "",
@@ -704,6 +774,8 @@ class Database(AbstractContextManager["Database"]):
                 _encode_datetime(account.last_game_at),
                 _encode_datetime(account.followed_at),
                 _encode_datetime(account.updated_at),
+                account.league_profile_icon_id,
+                account.valorant_player_card_id,
             ),
         )
         return account
@@ -761,6 +833,8 @@ class Database(AbstractContextManager["Database"]):
             last_game_at=_decode_datetime(row["last_game_at"]),
             followed_at=_decode_datetime(row["followed_at"]) or datetime.now(),
             updated_at=_decode_datetime(row["updated_at"]),
+            league_profile_icon_id=row["league_profile_icon_id"],
+            valorant_player_card_id=row["valorant_player_card_id"],
         )
 
     # -- matches ----------------------------------------------------------
@@ -810,8 +884,13 @@ class Database(AbstractContextManager["Database"]):
         return False
 
     def _upsert_match(self, match: MatchRecord) -> MatchRecord:
-        if self.get_account(match.account_id) is None:
+        # Match ingestion only needs to establish the foreign-key parent,
+        # not hydrate its account, profile icon and every rank on every
+        # poll. Keep the existing missing-account error.
+        if self._execute("SELECT 1 FROM accounts WHERE account_id=?", (match.account_id,)).fetchone() is None:
             raise KeyError(f"Unknown account: {match.account_id}")
+        # Compare the exact final stored values atomically, NULL-safe in
+        # SQLite. Dataclass equality is insufficient (e.g. True == 1).
         self._execute(
             """INSERT INTO matches(
                 match_id, account_id, game, played_at, result, queue, map_name,
@@ -822,7 +901,18 @@ class Database(AbstractContextManager["Database"]):
                 queue=excluded.queue, map_name=excluded.map_name,
                 duration_seconds=excluded.duration_seconds, kills=excluded.kills,
                 deaths=excluded.deaths, assists=excluded.assists,
-                rank_delta=excluded.rank_delta, metadata_json=excluded.metadata_json""",
+                rank_delta=excluded.rank_delta, metadata_json=excluded.metadata_json
+            WHERE matches.game IS NOT excluded.game
+                OR matches.played_at IS NOT excluded.played_at
+                OR matches.result IS NOT excluded.result
+                OR matches.queue IS NOT excluded.queue
+                OR matches.map_name IS NOT excluded.map_name
+                OR matches.duration_seconds IS NOT excluded.duration_seconds
+                OR matches.kills IS NOT excluded.kills
+                OR matches.deaths IS NOT excluded.deaths
+                OR matches.assists IS NOT excluded.assists
+                OR matches.rank_delta IS NOT excluded.rank_delta
+                OR matches.metadata_json IS NOT excluded.metadata_json""",
             (
                 match.match_id,
                 match.account_id,

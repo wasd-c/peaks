@@ -19,8 +19,12 @@ Peaks does not require a Riot API key for its local features:
 - the encrypted local vault, owned-account rows, search
   history, and player watchlist;
 - exact Riot ID search through the signed-in local Riot Client, with no game
-  or region selection; the signed-in League client also supplies League solo
-  and standard TFT ranks, and updates the matching owned account;
+  or region selection; while Riot Client is signed in, VALORANT ranks,
+  history, levels, and equipped player cards refresh without starting a game;
+  the signed-in League client or the optional developer key supplies
+  League/TFT ranks, history, and League profile icons;
+- followed-player refreshes from the signed-in client, including saved
+  profile pictures, without replacing known data with identity-only results;
 - TOTP generation/copying and identity-bound reusable Riot sessions; and
 - Windows local Riot Client discovery and current-game detection for League,
   TFT, and VALORANT when the supported client is running.
@@ -59,10 +63,13 @@ identities remain available internally for Riot actions and account matching.
 An optional key can be entered in Settings for the official League/TFT provider,
 including its remote match-history requests. Player search uses the signed-in
 local clients first and does not ask for this key. Riot Client alone resolves
-an exact identity; League/TFT ranks require the signed-in League client. Missing
-rank data is shown as unavailable, and Double Up or Hyper Roll ranks never
-replace standard TFT. The key is stored in Peaks' encrypted local vault and
-is never embedded in the application binary or source.
+an exact identity and supplies the signed-in VALORANT account's data; League/TFT
+ranks, history, and League profile icons still require the signed-in League
+client (or this key). Riot Client has no local endpoint for LoL match history,
+summoner icons, or rank data, so Peaks does not invent or scrape those values.
+Missing rank data is shown as unavailable, and Double Up or Hyper Roll ranks
+never replace standard TFT. The key is stored in Peaks' encrypted local vault
+and is never embedded in the application binary or source.
 
 The key is not required for the local features above. Riot development keys
 are short-lived and expire after 24 hours; they are intended for development,
@@ -187,16 +194,28 @@ expire its authorization; no fixed six-month or unlimited lifetime is promised.
 
 The **Connected** label means that renewal credentials or reusable SSO cookies
 are saved and have not been marked as rejected; it is not set merely because
-a running game returned data. VALORANT rank and match-history
-refresh currently requires the authenticated local game client to be active.
-Saved SSO cookies alone do not provide the entitlements token, shard URLs, and
-client version required by VALORANT's private PD/GLZ services. Previously loaded
-rank and match rows remain available from the local database while the game is
-closed. While the authenticated game client is active, Peaks retries transient
-entitlement/history reads and enriches each bounded history row from Riot's
-match-detail endpoint with the human map name, own-team result, score, and
-duration. Detail failures retain the safe summary instead of discarding the
-entire page.
+a running game returned data. When Riot Client is signed in, Peaks reads its local
+entitlements token directly and can refresh VALORANT rank, bounded match
+history, level, and equipped player card for that account without starting
+VALORANT. The regional PD host is taken from Riot's local region/session data
+(or the game log when present), and the public client build is used only when
+no active game session supplies it. The same authenticated local reads power
+followed-player history/rank/card refresh and searched-player profiles. Saved
+SSO cookies alone do not provide these local entitlement tokens. Previously
+loaded rows remain available from the local database while Riot Client is
+closed. Peaks retries transient entitlement/history reads and enriches each
+bounded history row from Riot's match-detail endpoint with the human map name,
+own-team result, score, duration, and player card. Detail failures retain the
+safe summary instead of discarding the entire page.
+
+These local Riot Client and game-client endpoints are undocumented and
+unsupported by Riot and may change without notice. Peaks uses only read-only
+requests with the signed-in local session: it does not inject into game
+processes, modify game files, automate gameplay, or mutate Riot state. Riot
+does not formally guarantee third-party local-client access, so this is not a
+zero-risk substitute for an approved RSO/developer integration. League of
+Legends match history, ranks, and summoner profile icons are not exposed by
+Riot Client alone; those keep using the League client or the optional key.
 
 While the vault is unlocked, the desktop polls local Riot activity every 15
 seconds. The sidebar and Current match screen therefore update from the real
@@ -263,11 +282,14 @@ service, which continues to own persistence, Riot integrations, encrypted
 secrets, TOTP, and authentication. Secret material is never added
 to the React state tree.
 
-Use a Python environment managed by `uv` alongside the Node workspace:
+For Rune, follow the [Windows system browser setup](docs/rune-system-browser.md).
+The default Python environment uses Rune's dependency group.
+
+For the legacy Electron app, enable its browser dependency explicitly.
 
 ```bash
-uv sync --dev
-uv run patchright install chromium
+uv sync --dev --group electron
+uv run --group electron patchright install chromium
 npm install
 npm run dev
 ```
@@ -336,55 +358,29 @@ Electron Builder. The installed app never falls back to a system Python or a
 user browser cache. Its encrypted profile lives outside the installation
 directory and is preserved across upgrades and uninstall.
 
-To produce the configured Windows NSIS installer after the same runtime build
-and smoke checks, run `npm run package:win`. Signing remains a release-time
-responsibility; do not distribute unsigned artifacts as production releases.
-Patchright's staged browser remains separate from Electron's embedded Chromium.
+### Windows 1.x installer and updates
 
-### In-app Windows updates
+Windows 1.x uses the native Rune interface and installed Chrome or Edge.
+Use `npm run package:win` on a Windows x64 build machine with the
+[build prerequisites](packaging/README.md#peaks-1x-on-windows).
+The command prints the verified directory for GitHub under
+`release/peaks-<version>-<timestamp>/github`. Publish all five assets
+from the same build to the stable `v<version>` release in
+[wasd-c/peaks](https://github.com/wasd-c/peaks/releases).
 
-Starting with **0.3.0**, the installed Windows app checks the public
-[wasd-c/peaks releases](https://github.com/wasd-c/peaks/releases) after startup
-and every six hours. A new stable release adds an **Update** action to the
-sidebar. One click downloads the update, shows progress, verifies the installer,
-installs it silently, and restarts Peaks. Failed checks or downloads can be
-retried from the same control. Updates do not require a GitHub token and never
-open a browser download page. Accounts and the encrypted vault remain outside
-the installation directory.
+Installed Peaks 0.7.4, 0.7.5 and 0.7.6 clients use their existing Update action
+to download, verify and start the per-user NSIS installer. Peaks 1 keeps
+the existing installation identity and launches as `Peaks.exe`.
+On first use, an existing Electron profile is copied to
+`%LOCALAPPDATA%\Peaks\Rune` if no Rune profile exists. The original
+profile remains available. Existing Rune profiles are kept without merging.
+If both Electron and Rune DEV profiles are present on first use, Peaks asks
+which to copy. Unlock with the PIN for the selected profile.
 
-Development/browser previews do not check or install releases. Updates never
-install automatically just because an available release was discovered or the
-app was closed. An older installation without the updater needs to install
-0.3.0 once before it can receive subsequent releases in-app.
+The native 1.0.0 release checker opens the GitHub release for subsequent
+updates. This is separate from the 0.7.x one-click upgrade.
 
-For each Windows release:
-
-1. Set the same stable version in `package.json` and `pyproject.toml`, refresh
-   their lockfiles, and run the verification suite.
-2. Run `npm run package:win` on Windows. The build generates the installer,
-   its `.blockmap`, and `release/electron/latest.yml` for the GitHub provider.
-3. Publish a non-draft, non-prerelease GitHub release tagged `v<version>` with
-   the installer, blockmap, `latest.yml`, `SHA256SUMS.txt`, and
-   `installed-files-sha256.json`. The release workflow creates both checksum
-   manifests from that build. Upload the installer using the **exact asset name in
-   `latest.yml` under `files[].url`**, and upload its blockmap using that same
-   name plus `.blockmap`. For 0.3.0 this is `Peaks-Setup-0.3.0.exe` and
-   `Peaks-Setup-0.3.0.exe.blockmap`; the local installer may instead be named
-   `Peaks Setup 0.3.0.exe`. Upload `latest.yml` last, or publish the draft only
-   after every artifact is attached.
-4. Verify the public feed from an earlier installed version and exercise the
-   complete download/install/restart flow. A synthetic preview or a passing
-   unit test does not verify installation. Confirm the new executable version,
-   installed artifact hashes, preserved vault, and restarted process. For a CI
-   build, compare the installed files to that release's
-   `installed-files-sha256.json`, rather than an independently built local copy.
-
-The updater uses `electron-updater` with the Windows NSIS target. Release
-metadata and the downloaded installer are verified before installation;
-prereleases, downgrades, arbitrary download URLs, and renderer-supplied paths
-are rejected. See the [electron-builder auto-update documentation](https://www.electron.build/docs/features/auto-update/)
-for provider and signing details. Publishing credentials belong only in the
-release environment, never in the app or checked-in configuration.
+### Legacy Electron packaging
 
 Packaging copies the native Electron distribution installed by `npm install`
 from `node_modules/electron/dist`, avoiding an additional archive extraction and

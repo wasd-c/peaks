@@ -4,7 +4,8 @@ TFT now runs in its own Unreal client (TFTClient-Win64-Shipping.exe). It has no
 local API: no LCU, no live-data port and an empty product lockfile. Its state
 comes from three local sources instead:
 
-* the Riot Client's external product session (phase ``Idle``/``Gameplay``);
+* the Riot Client's external product session (phase ``Idle``/``Gameplay``)
+  and the signed-in player's TFT presence (standard ranked tier and division);
 * TFT.log, which records lobby state transitions (``Frontend``, ``SoloMode``,
   ``Matchmaking``, ``InGame``, ``EndOfGameSummary``) and the matchmaking and
   game-server notifications the client receives, with queue and game IDs;
@@ -27,9 +28,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from .client import RiotClientError, RiotClientHTTP, RiotClientUnavailable
+from peaks.domain.regions import normalize_league_region
+
+from .client import RiotClientError, RiotClientHTTP, RiotClientUnavailable, decode_private_presence
 from .discovery import running_process_names
-from .league import GamePlayer, LiveGame, is_tft_double_up
+from .league import LEAGUE_RANK_TIERS, GamePlayer, LiveGame, is_tft_double_up
 
 TFT_PROCESS_NAME = "TFTClient-Win64-Shipping.exe"
 EXTERNAL_SESSIONS_PATH = "/product-session/v1/external-sessions"
@@ -259,6 +262,14 @@ def roster(payload: dict[str, Any], own_puuid: str | None, *, duos: bool) -> tup
     return tuple(players)
 
 
+@dataclass(frozen=True, slots=True)
+class TftPresenceRank:
+    puuid: str = field(repr=False)
+    region: str
+    tier: str
+    division: str
+
+
 class StandaloneTftClient:
     """Session reader for the standalone TFT client, shaped like LeagueClient."""
 
@@ -317,6 +328,44 @@ class StandaloneTftClient:
         token = self._read(ENTITLEMENTS_PATH)
         subject = token.get("subject") if isinstance(token, dict) else None
         return _text(subject, 128)
+
+    def own_rank(self) -> TftPresenceRank | None:
+        """Read the signed-in player's standard TFT rank without inferring LP."""
+        if not self.running():
+            return None
+        phase, patchline = self.product_session()
+        if not phase or not (subject := self.owner()):
+            return None
+        payload = self._read("/chat/v4/presences")
+        rows = payload.get("presences") if isinstance(payload, dict) else None
+        if not isinstance(rows, list):
+            return None
+        # A newer presence without a valid rank supersedes any older one.
+        candidates = (
+            row for row in rows[:512] if isinstance(row, dict)
+            and row.get("product") == "teamfighttactics" and row.get("puuid") == subject
+            and row.get("patchline") == (patchline or "live")
+            and type(row.get("time")) is int and row["time"] > 0
+        )
+        latest = max(candidates, key=lambda row: row["time"], default=None)
+        if latest is None:
+            return None
+        region = normalize_league_region(latest.get("platform"))
+        if not region or (region == "PBE") != (patchline == "pbe"):
+            return None
+        private = decode_private_presence(latest.get("private"))
+        rank = private.get("accountRank") if private else None
+        if not isinstance(rank, str) or len(rank) > 64:
+            return None
+        parts = rank.split(",")
+        if len(parts) != 3 or parts[2] != "RANKED_TFT" or parts[0] not in LEAGUE_RANK_TIERS:
+            return None
+        tier, division, _ = parts
+        if tier in {"MASTER", "GRANDMASTER", "CHALLENGER"} and division in {"", "NA"}:
+            division = ""
+        elif division not in {"I", "II", "III", "IV"}:
+            return None
+        return TftPresenceRank(subject, region, tier.lower(), division)
 
     def current_session(self) -> LiveGame | None:
         closed = not self.running()

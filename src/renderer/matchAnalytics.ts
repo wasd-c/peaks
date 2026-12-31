@@ -1,5 +1,5 @@
 import type {Game, Match, MatchPlayer, PlayerStats} from './types'
-import {hasValidRoundEvents, hasValidWeaponEvents, isStatCount, selectPerformanceTags, type PerformanceTag} from './performanceTags'
+import {hasValidRoundEvents, hasValidWeaponEvents, isStatCount, selectPerformanceTags, type CategorizedTag, type PerformanceTag} from './performanceTags'
 
 export type MatchAnalyticsStats = PlayerStats
 export type {PerformanceTag} from './performanceTags'
@@ -26,7 +26,7 @@ export function playerPerformanceTags(player: MatchPlayer, game: Game): Performa
 }
 
 /** Recent-history tags are never derived from the current game's statistics. */
-export function historicalPerformanceTags(player: MatchPlayer, game: Game): PerformanceTag[] {
+export function historicalPerformanceTags(player: MatchPlayer, game: Game): CategorizedTag[] {
   const stats = player.overallStats
   if (game !== 'VALORANT' || player.hidden || !stats || !isCount(stats.matchesPlayed)) return []
   return selectPerformanceTags([stats], {context: 'history', expectedMatches: 1, aggregatedMatches: stats.matchesPlayed})
@@ -70,7 +70,7 @@ function analyzePlayerStats(selected: MatchAnalyticsStats[], expectedMatches = s
     weaponMatches,
     roundMatches,
     totalHits,
-    tags,
+    tags: tags.map(({label, detail}) => ({label, detail})),
     hitDistribution: [
       {label: 'Head', hits: head},
       {label: 'Body', hits: body},

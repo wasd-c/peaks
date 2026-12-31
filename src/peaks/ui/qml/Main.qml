@@ -181,7 +181,7 @@ ApplicationWindow {
             bridge.runSearch(searchRiotId.text.trim(), searchRegion.currentText, searchGame.currentText)
     }
     function autoLockMinutes() {
-        var setting = value(settings, "autoLockMinutes", value(settings, "autoLock", 15))
+        var setting = value(settings, "autoLockMinutes", value(settings, "autoLock", 0))
         return Number(setting)
     }
     function settingBool(key, fallback) {

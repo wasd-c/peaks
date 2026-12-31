@@ -8,6 +8,7 @@ lockfile; public requests are intentionally out of scope for this adapter.
 from __future__ import annotations
 
 import base64
+import binascii
 import json
 import logging
 import warnings
@@ -284,6 +285,20 @@ class RiotClientHTTP:
 
 RiotClient = RiotClientHTTP
 LocalRiotClient = RiotClientHTTP
+
+
+def decode_private_presence(value: object) -> Mapping[str, Any] | None:
+    """Decode a bounded private field from the authenticated player's presence."""
+    if not isinstance(value, str) or not 1 <= len(value) <= 65_536:
+        return None
+    try:
+        decoded = base64.b64decode(value, validate=True)
+        if len(decoded) > 49_152:
+            return None
+        payload = json.loads(decoded.decode("utf-8"))
+    except (binascii.Error, ValueError, UnicodeError, RecursionError):
+        return None
+    return payload if isinstance(payload, Mapping) else None
 
 
 def local_authorization_subject(client: RiotClientHTTP) -> str | None:

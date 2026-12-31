@@ -1,0 +1,210 @@
+{
+  "schema": 1,
+  "source": "Peaks renderer working copy based on fed837a (not the clean release)",
+  "kind": "isolated-renderer-reference",
+  "data": "synthetic",
+  "motion": "reduced",
+  "network": "off",
+  "frames": [
+    {
+      "file": "01-onboarding.png",
+      "locale": "fr",
+      "width": 1280,
+      "height": 720,
+      "streamer": false,
+      "sha256": "8425c515abd6eb33fcd614747dd8c88693a9475bb78f4e8e046e98a699bdc81f"
+    },
+    {
+      "file": "02-lock.png",
+      "locale": "fr",
+      "width": 1080,
+      "height": 680,
+      "streamer": false,
+      "sha256": "731571dc8944e32b09ee8810fc4ed4bbc0131d49c55d18e96ee4e3a0a61cf03f"
+    },
+    {
+      "file": "03-empty.png",
+      "locale": "fr",
+      "width": 1080,
+      "height": 680,
+      "streamer": false,
+      "sha256": "627237d2adb229bbef0aa0187a766c1d715cfedee7c8a4a217067eb373186ae2"
+    },
+    {
+      "file": "04-grid.png",
+      "locale": "fr",
+      "width": 1080,
+      "height": 680,
+      "streamer": false,
+      "sha256": "a490b3637eaaf0aed7da92942a873f0f0eafd2490d58af308b45ac02338c709d"
+    },
+    {
+      "file": "05-carousel.png",
+      "locale": "fr",
+      "width": 1280,
+      "height": 720,
+      "streamer": false,
+      "sha256": "2c661b7b2f816685c4265b653f9620c6fd95e709aab75bf89ded55a29229d13b"
+    },
+    {
+      "file": "06-add.png",
+      "locale": "fr",
+      "width": 1080,
+      "height": 680,
+      "streamer": false,
+      "sha256": "0a81e4f969ffc0c3e82d72f728de6b0c70e955039ca4b8a50e7fbfe3f15fade0"
+    },
+    {
+      "file": "07-edit.png",
+      "locale": "fr",
+      "width": 1080,
+      "height": 680,
+      "streamer": false,
+      "sha256": "26ebed77ba9bc63801ce8631b95986632e5bca26b738a681045d9d5ced3b4ac3"
+    },
+    {
+      "file": "08-choose.png",
+      "locale": "fr",
+      "width": 1080,
+      "height": 680,
+      "streamer": false,
+      "sha256": "4e4e8245980cdd15a726c3d3b15200a2a69c43cc79c0c397c00f44244a3ef415"
+    },
+    {
+      "file": "09-details.png",
+      "locale": "fr",
+      "width": 1280,
+      "height": 720,
+      "streamer": false,
+      "sha256": "bcfcb3ee87321ba6b02154a112af49a09834f102fc91adfe22aa3f2f6fcc9a0f"
+    },
+    {
+      "file": "10-riot.png",
+      "locale": "fr",
+      "width": 1280,
+      "height": 720,
+      "streamer": false,
+      "sha256": "bda68cb241d995b373a3f7db4a91cb180e5f4bc0a1715bf2712488a9a479a288"
+    },
+    {
+      "file": "11-valorant.png",
+      "locale": "fr",
+      "width": 1280,
+      "height": 720,
+      "streamer": false,
+      "sha256": "51e4a4e6d4d408c90df54f21bda687a4fa2bead43fd90a7543986c7988a61986"
+    },
+    {
+      "file": "12-league.png",
+      "locale": "fr",
+      "width": 1280,
+      "height": 720,
+      "streamer": false,
+      "sha256": "72da7c58d055a307084e2471df2960fa0f4af95e9bba3d567dfd7fe6d3883459"
+    },
+    {
+      "file": "13-tft.png",
+      "locale": "fr",
+      "width": 1280,
+      "height": 720,
+      "streamer": false,
+      "sha256": "c6ea2124b4c785da3cabb55de909978deae81305527869c264f430d17aba2d3e"
+    },
+    {
+      "file": "14-search.png",
+      "locale": "fr",
+      "width": 1080,
+      "height": 680,
+      "streamer": false,
+      "sha256": "579aac79096e560f72df3d5d11424929b397c5f40102d30f518d2130c0e3f10e"
+    },
+    {
+      "file": "15-watchlist.png",
+      "locale": "fr",
+      "width": 1080,
+      "height": 680,
+      "streamer": false,
+      "sha256": "b966b3a4acecb72b7ab993a8b36d186dd7af32ab017b026f573b139861694424"
+    },
+    {
+      "file": "16-standby.png",
+      "locale": "fr",
+      "width": 1080,
+      "height": 680,
+      "streamer": false,
+      "sha256": "05510939d5a999bf80ee6b5a4269379ce79c322b27f9182acb7592c1643410e1"
+    },
+    {
+      "file": "17-live.png",
+      "locale": "fr",
+      "width": 1080,
+      "height": 680,
+      "streamer": false,
+      "sha256": "d317c85d7d7e28b0506fa13776d1141396b76592e7789029fa9161d369bf33c1"
+    },
+    {
+      "file": "18-streamer.png",
+      "locale": "fr",
+      "width": 1280,
+      "height": 720,
+      "streamer": true,
+      "sha256": "96e4f18886e255a7dd1061be189ed02611aba55442a3bad1ef0b16249363dddc"
+    },
+    {
+      "file": "19-report.png",
+      "locale": "fr",
+      "width": 1280,
+      "height": 720,
+      "streamer": false,
+      "sha256": "5211eb4a709e8085975efe33793c68f6f79c3d69573b386a32e7b8ad061d55dc"
+    },
+    {
+      "file": "20-recap.png",
+      "locale": "fr",
+      "width": 1280,
+      "height": 720,
+      "streamer": false,
+      "sha256": "ff9364f599c85975677f75d0a62b95bf832a24ee618e40a52d29b53a8d635f41"
+    },
+    {
+      "file": "21-share.png",
+      "locale": "fr",
+      "width": 1280,
+      "height": 720,
+      "streamer": false,
+      "sha256": "87d885a7c0082819f1aefa84a6c5b0c44d85619482c4e14d8a70ff84689c9eed"
+    },
+    {
+      "file": "22-settings.png",
+      "locale": "fr",
+      "width": 1280,
+      "height": 720,
+      "streamer": false,
+      "sha256": "82be847b17a29f06880f76cb7622f67817f427a0cecb10a3b4dc376874ebb284"
+    },
+    {
+      "file": "23-notes.png",
+      "locale": "fr",
+      "width": 1080,
+      "height": 680,
+      "streamer": false,
+      "sha256": "b6015bfa3a6dfbed0aa78b6bc6a94765efaf8ac9c5da29456b07547f9ef9a7a2"
+    },
+    {
+      "file": "24-valorant-en.png",
+      "locale": "en",
+      "width": 1440,
+      "height": 900,
+      "streamer": false,
+      "sha256": "11d2f68636ca49e3fb0efa80fa9f70a4bc4382425f4084adba2639cd8e54d515"
+    },
+    {
+      "file": "25-long-ko.png",
+      "locale": "ko",
+      "width": 1080,
+      "height": 680,
+      "streamer": false,
+      "sha256": "c2b402094b7d78a853a347882c1fd05cb1e979d30a2df237eb6030d6fa915366"
+    }
+  ]
+}

@@ -7,6 +7,10 @@ dist/
 dist-electron/
 *.tsbuildinfo
 
+# Local Cargo dependency cache and compiled artifacts
+/native/cargo-home/
+/native/**/target/
+
 # Python build and test output
 .venv/
 __pycache__/

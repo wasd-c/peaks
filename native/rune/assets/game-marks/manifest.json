@@ -1,0 +1,20 @@
+{
+  "league": {
+    "svg": "src/renderer/assets/profiles/league.svg",
+    "svg_sha256": "aa2ab257bf182107369fa3ead9362547870caf6da828dfea69f0709d902ce546",
+    "png": "native/rune/assets/game-marks/league.png",
+    "png_sha256": "4559ddb44633830ab3aed54f9d86db4943caf0ea8edfb8df82a7d80aaf64fe5f",
+    "width": 112,
+    "height": 112,
+    "rasterizer": "Rune b3dc36baabd082508dd8e613dea2a881b060dfa7 rune_svg::render_svg_rgba, px=112, default options"
+  },
+  "tft": {
+    "svg": "src/renderer/assets/profiles/tft.svg",
+    "svg_sha256": "1d1a9289cc2344bf57ed7c0af30dad686405c2511193524264a75bb1eddc5919",
+    "png": "native/rune/assets/game-marks/tft.png",
+    "png_sha256": "ec3208c66b9fd32a1ad425afe935e40dfd5afe92daf173eaae65806b91d7e443",
+    "width": 112,
+    "height": 112,
+    "rasterizer": "Rune b3dc36baabd082508dd8e613dea2a881b060dfa7 rune_svg::render_svg_rgba, px=112, default options"
+  }
+}

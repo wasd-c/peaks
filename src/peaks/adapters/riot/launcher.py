@@ -44,9 +44,6 @@ _LOGGER = logging.getLogger(__name__)
 class RiotSignInRequired(RuntimeError):
     """The selected local Riot session can no longer authorize this launch."""
 
-    def __init__(self) -> None:
-        super().__init__("Riot Client is no longer signed in to the selected account. Connect it again and retry.")
-
 
 @dataclass(frozen=True, slots=True)
 class PendingGameLaunch:
@@ -188,8 +185,7 @@ def _launch_when_ready(
                 ):
                     continue
                 player_session = None
-                route_league = not pending and game != Game.VALORANT and routed_subject != subject
-                if require_existing_session or route_league:
+                if require_existing_session or (not pending and game != Game.VALORANT and routed_subject != subject):
                     stage = "player_session"
                     player_session = client.get_json(PLAYER_SESSION_PATH)
                     if not isinstance(player_session, dict) or player_session.get("puuid") != subject:
@@ -198,12 +194,13 @@ def _launch_when_ready(
                         _check_session_action(player_session)
                         if player_session.get("actionRequired") is not False:
                             continue
-                    if route_league:
-                        region = league_region_from_player_session(player_session, subject)
-                        if region is None and subject == expected_puuid:
-                            region = normalize_league_region(league_region)
-                        patchline = "pbe" if region == "PBE" else "live"
-                        routed_subject = subject
+                if not pending and game != Game.VALORANT and routed_subject != subject:
+                    assert isinstance(player_session, dict)
+                    region = league_region_from_player_session(player_session, subject)
+                    if region is None and subject == expected_puuid:
+                        region = normalize_league_region(league_region)
+                    patchline = "pbe" if region == "PBE" else "live"
+                    routed_subject = subject
 
                 target = f"/products/{product}/patchlines/{patchline}"
                 stage = "patch_state"

@@ -43,7 +43,7 @@ _SESSION_PHASES = {
 }
 _CHAMPION_NAMES: dict[int, str] = {}
 
-_RANK_TIERS = frozenset({"IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"})
+LEAGUE_RANK_TIERS = frozenset({"IRON", "BRONZE", "SILVER", "GOLD", "PLATINUM", "EMERALD", "DIAMOND", "MASTER", "GRANDMASTER", "CHALLENGER"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +89,7 @@ def parse_ranked_stats(
         tier, division = tier.upper(), division.upper()
         if tier in {"", "NONE", "UNRANKED"} and division in {"", "NA", "NONE"}:
             tier, division = "UNRANKED", ""
-        elif tier not in _RANK_TIERS or division not in {"I", "II", "III", "IV", "", "NA"}:
+        elif tier not in LEAGUE_RANK_TIERS or division not in {"I", "II", "III", "IV", "", "NA"}:
             continue
         values = [row.get(key) for key in ("leaguePoints", "wins", "losses")]
         if any(not isinstance(value, int) or isinstance(value, bool) or not 0 <= value <= 1_000_000 for value in values):

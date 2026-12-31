@@ -177,6 +177,41 @@ def test_automatic_qr_retries_each_interruption_once_and_verifies_every_challeng
     assert approver.closed
 
 
+@pytest.mark.parametrize("stage", ["renewal", "session_info", "approve"])
+def test_qr_403_suggests_checking_vpn_without_retrying_or_expiring_the_account(
+    monkeypatch: pytest.MonkeyPatch, stage: str,
+) -> None:
+    from unittest.mock import Mock
+
+    from peaks.application.riot_connect import RiotConnectHTTPError
+
+    importer = FakeImporter()
+    bridge, _, vault, log = _bridge(importer)
+    vault.put_entry(SecretEntry("owned-puuid", cookies={"ssid": "SAVED-COOKIE"}))
+    approver = FakeQrApprover()
+    bridge._qr_approval_factory = lambda: approver
+    prepare = Mock(return_value=QRLoginPayload("private-qr", "eu"))
+    monkeypatch.setattr(qr_session, "start_local_qr", prepare)
+    if stage == "renewal":
+        denied = Mock(side_effect=SessionAuthorizationHTTPError(403))
+        monkeypatch.setattr(importer, "mint_access_token", denied)
+    else:
+        denied = Mock(side_effect=RiotConnectHTTPError("private-operation", 403))
+        monkeypatch.setattr(approver, stage, denied)
+
+    with pytest.raises(RuntimeError, match=r"HTTP 403.*If you use a VPN.*Peaks and Riot Client") as error:
+        bridge.handle("connect_riot_client", {"accountId": "owned-puuid", "qrCaptureState": "automatic"})
+
+    denied.assert_called_once()
+    assert prepare.call_count == (0 if stage == "renewal" else 1)
+    assert not approver.approval_calls
+    # A reusable session can be ready without a confirmed local sign-in.
+    assert getattr(bridge, "_active_account_id", None) is None
+    assert bridge.accounts[0].get("sessionStatus") != "reauth_required"
+    assert "private-" not in str(error.value) + log.getvalue()
+    assert importer.closed and approver.closed
+
+
 def test_bad_saved_identity_never_opens_or_switches_local_riot(monkeypatch: pytest.MonkeyPatch) -> None:
     bridge, _, vault, _ = _bridge(FakeImporter(puuid="different-account"))
     vault.put_entry(SecretEntry("owned-puuid", cookies={"ssid": "SAVED-COOKIE"}))

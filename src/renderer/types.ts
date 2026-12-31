@@ -1,4 +1,5 @@
 export type Game = 'League of Legends' | 'VALORANT' | 'Teamfight Tactics'
+export type AccountFavoriteGame = Game | 'ask'
 
 export interface Rank {
   game: Game
@@ -166,6 +167,7 @@ export interface Player {
   leagueRegion?: string | null
   valorantRegion?: string | null
   valorantAct?: string
+  equippedIcons?: EquippedAccountIcons
   ranks?: Rank[]
   peakRanks?: Rank[]
   matches?: Match[]
@@ -199,7 +201,7 @@ export interface Account {
   accountIcon?: AccountIconSelection
   equippedIcons?: EquippedAccountIcons
   nickname?: string
-  favoriteGame?: Game
+  favoriteGame?: AccountFavoriteGame
   /** Last observed Riot connection, in Unix milliseconds. Never a stats refresh. */
   lastConnectedAt?: number | null
   ranks: Rank[]
@@ -218,6 +220,7 @@ export interface Account {
 
 export interface ProfileActivity {
   matches: Match[]
+  matchBatchSize?: number
   totalStoredMatches?: number
   historyLimit?: number
   connectionDays: string[]
@@ -265,9 +268,21 @@ export interface Settings {
   clipboardClearSeconds: number
 }
 
-export interface LockedRiotStatus {
-  account: Pick<Account, 'accountIcon' | 'equippedIcons'> & {riotId?: string} | null
+export interface GameLaunchUpdate {
+  game: Game
+  phase: 'waiting' | 'launched' | 'failed' | 'reconnect'
+}
+
+export interface LockedGameLaunchResult {
+  gameLaunchUpdate?: GameLaunchUpdate | null
+  operationNotice?: string
+  runningGames?: Game[]
+}
+
+export interface LockedRiotStatus extends LockedGameLaunchResult {
+  account: {id: string; riotId?: string; accountIcon?: AccountIconSelection; equippedIcons?: EquippedAccountIcons} | null
   sessionState: 'active' | 'signed_out' | 'unavailable'
+  runningGames: Game[]
 }
 
 export interface AppState {
@@ -282,7 +297,7 @@ export interface AppState {
   gameDetected: boolean
   settings: Settings
   riotClient: {detected: boolean; label: string; game?: string; sessionState?: 'active' | 'signed_out' | 'unavailable'}
-  gameLaunchUpdate?: {game: Game; phase: 'waiting' | 'launched' | 'failed' | 'reconnect'} | null
+  gameLaunchUpdate?: GameLaunchUpdate | null
   operationNotice?: string
   /** The command needs the user's go-ahead first, e.g. closing a running game to sign out. */
   confirmationRequired?: 'close_game'

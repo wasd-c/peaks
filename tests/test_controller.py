@@ -113,7 +113,10 @@ def test_auto_lock_uses_persisted_timeout_and_grid_is_default(services) -> None:
     unlock_new_controller(controller)
 
     assert controller.viewMode == "grid"
-    assert controller.settings["autoLockMinutes"] == 15
+    assert controller.settings["autoLockMinutes"] == 0
+    controller._last_activity = time.monotonic() - 61 * 60
+    controller._check_auto_lock()
+    assert not controller.locked
     controller.setAutoLock(1)
     controller._last_activity = time.monotonic() - 61
     controller._check_auto_lock()
@@ -125,6 +128,7 @@ def test_auto_lock_uses_persisted_timeout_and_grid_is_default(services) -> None:
 def test_application_deactivation_never_locks_before_timeout(services) -> None:
     controller, _, _ = services
     unlock_new_controller(controller)
+    controller.setAutoLock(15)
     controller.setLockOnBlur(True)  # A persisted legacy value must remain inert.
 
     controller.eventFilter(

@@ -22,9 +22,15 @@ from typing import TYPE_CHECKING, Any, cast
 from peaks.adapters.riot.redaction import redact_player
 from peaks.adapters.riot.tft_composition import composition_view
 from peaks.adapters.riot.tft_damage import damage_available, damage_to_players
-from peaks.domain.regions import normalize_league_region, normalize_valorant_region
+from peaks.domain.regions import (
+    normalize_league_region,
+    normalize_valorant_region,
+    valorant_pd_shard,
+    valorant_region_from_league_region,
+)
 
 if TYPE_CHECKING:
+    from peaks.adapters.riot.tft_client import TftPresenceRank
     from peaks.adapters.riot.valorant import (
         ValorantCoregame,
         ValorantMatchSummary,
@@ -218,6 +224,18 @@ class RiotSearchService:
                 result["valorantRegion"] = snapshot["region"]
                 if result.get("region") in {None, "", "GLOBAL"}:
                     result["region"] = snapshot["region"]
+            icons = snapshot.get("equippedIcons")
+            if isinstance(icons, Mapping):
+                existing = result.get("equippedIcons")
+                merged_icons = dict(existing) if isinstance(existing, Mapping) else {}
+                for key in ("league", "valorant"):
+                    value = icons.get(key)
+                    if key == "league" and isinstance(value, int) and not isinstance(value, bool):
+                        merged_icons["league"] = value
+                    elif key == "valorant" and isinstance(value, str) and value:
+                        merged_icons["valorant"] = value
+                if merged_icons:
+                    result["equippedIcons"] = merged_icons
             result.pop("valorantStatus", None)
             result["lastUpdated"] = "Just now"
             LOGGER.info(
@@ -331,6 +349,9 @@ class RiotSearchService:
         if isinstance(level, int) and not isinstance(level, bool):
             result["level"] = level
             result["leagueLevel"] = level
+        league_icon = getattr(profile, "profile_icon_id", None)
+        if isinstance(league_icon, int) and not isinstance(league_icon, bool):
+            result["equippedIcons"] = {"league": league_icon}
         result["leagueRegion"] = result["region"]
         return [result]
 
@@ -1465,6 +1486,8 @@ class CurrentGameService:
                 snapshot["peakRank"] = profile.rank.peak_name
                 if profile.rank.peak_season:
                     snapshot["peakRankSeason"] = profile.rank.peak_season
+        if profile.player_card_id is not None:
+            snapshot["equippedIcons"] = {"valorant": profile.player_card_id}
         if self._valorant_enrichment_key:
             route = re.fullmatch(r"https://pd\.([a-z0-9-]+)\.a\.pvp\.net/?", self._valorant_enrichment_key[1])
             if route:
@@ -1523,6 +1546,7 @@ class CurrentGameService:
                             "deaths": player.deaths,
                             "assists": player.assists,
                             "combatScore": player.combat_score,
+                            "performanceScore": getattr(player, "performance_score", None),
                             "roundsPlayed": player.rounds_played,
                             "roundsAnalyzed": player.rounds_analyzed,
                             "headshots": player.headshots,
@@ -1622,6 +1646,19 @@ class CurrentGameService:
         return snapshot
 
     refresh_owned_valorant_account = owned_valorant_snapshot
+
+    def active_tft_rank(self) -> TftPresenceRank | None:
+        """Read the standalone rank once per refresh, even without League running."""
+        if platform.system() != "Windows":
+            return None
+        from peaks.adapters.riot.discovery import discover_riot_client
+        from peaks.adapters.riot.tft_client import StandaloneTftClient
+
+        client = StandaloneTftClient.from_discovery(discover_riot_client())
+        try:
+            return client.own_rank()
+        finally:
+            client.close()
 
     def owned_tft_local_snapshot(self, puuid: str, *, platform: str) -> dict[str, Any] | None:
         """Recover owner-bound final TFT reports without contacting Riot."""
@@ -1887,13 +1924,69 @@ class CurrentGameService:
                 return True
         return False
 
+    @staticmethod
+    def _valorant_region_from_locale(payload: object) -> str | None:
+        if not isinstance(payload, Mapping):
+            return None
+        for key in ("region", "webRegion", "regionId"):
+            value = payload.get(key)
+            region = normalize_valorant_region(value) or valorant_region_from_league_region(value)
+            if region is not None:
+                return region
+        return None
+
+    def _valorant_public_client_version(self) -> str | None:
+        """Resolve the current build from public metadata when no game ran."""
+
+        cached = getattr(self, "_valorant_public_version", None)
+        if (
+            isinstance(cached, tuple)
+            and len(cached) == 2
+            and cached[0] > time.monotonic()
+            and self._valid_valorant_client_version(cached[1])
+        ):
+            return cast(str, cached[1])
+        try:
+            from peaks.adapters.providers.valorant_metadata import ValorantMetadataClient
+
+            version = ValorantMetadataClient().get_client_version()
+        except Exception:
+            return None
+        if not self._valid_valorant_client_version(version):
+            return None
+        self._valorant_public_version = (time.monotonic() + 21_600, version)
+        return version
+
+    @staticmethod
+    def _valorant_inactive_session(discovery: Any) -> bool:
+        """Confirm that a signed-in Riot Client has no active VALORANT session."""
+
+        lockfile = getattr(discovery, "lockfile", None)
+        if lockfile is None:
+            return False
+        from peaks.adapters.riot.client import RiotClientHTTP
+
+        local: Any | None = None
+        try:
+            local = RiotClientHTTP(lockfile)
+            sessions = local.get_json("/product-session/v1/external-sessions")
+        except Exception:
+            return False
+        finally:
+            close = getattr(local, "close", None)
+            if callable(close):
+                close()
+        return CurrentGameService._has_active_valorant_product_session(sessions) is False
+
     @contextmanager
     def _open_valorant_client(self, discovery: Any) -> Iterator[tuple[Any, str] | None]:
         """Open a short-lived authenticated VALORANT service client.
 
-        The lockfile password, entitlements, and access token stay inside
-        this context and are discarded when the remote transport is closed.
-        No credential-bearing client is returned to the UI or persisted.
+        A signed-in Riot Client supplies the short-lived entitlements even when
+        VALORANT is not running, so account/search history can refresh without
+        a game process. The lockfile password, entitlements, and access token
+        stay inside this context and are discarded when the remote transport is
+        closed. No credential-bearing client is returned to the UI or persisted.
         """
 
         if getattr(discovery, "lockfile", None) is None:
@@ -1916,13 +2009,15 @@ class CurrentGameService:
             yield None
             return
         product_sessions: object = None
-        product_sessions_known = False
         entitlements: object = None
         entitlements_error: Exception | None = None
+        region_locale: object = None
+        pd_url, glz_url, log_client_version = self._valorant_log_service_parts(
+            valorant_log_path()
+        )
         try:
             try:
                 product_sessions = local.get_json("/product-session/v1/external-sessions")
-                product_sessions_known = True
             except Exception as exc:
                 # The log still carries a compatible version fallback. A
                 # product-session failure must not discard valid entitlements.
@@ -1930,40 +2025,35 @@ class CurrentGameService:
                     "current_game.valorant_auth.product_session_unavailable error_type=%s",
                     type(exc).__name__,
                 )
-            if not (
-                product_sessions_known
-                and self._has_active_valorant_product_session(product_sessions) is False
+            for attempt in range(3):
+                try:
+                    entitlements = local.get_json("/entitlements/v1/token")
+                    entitlements_error = None
+                    break
+                except Exception as exc:
+                    entitlements_error = exc
+                    if (
+                        getattr(exc, "detail_code", None) == "entitlements_not_ready"
+                        and attempt < 2
+                    ):
+                        LOGGER.info(
+                            "current_game.valorant_auth.entitlements_retry attempt=%s",
+                            attempt + 2,
+                        )
+                        self._retry_sleep(0.25 * (attempt + 1))
+                        continue
+                    break
+            if (
+                entitlements_error is None
+                and isinstance(entitlements, dict)
+                and (pd_url is None or glz_url is None)
             ):
-                for attempt in range(3):
-                    try:
-                        entitlements = local.get_json("/entitlements/v1/token")
-                        entitlements_error = None
-                        break
-                    except Exception as exc:
-                        entitlements_error = exc
-                        if (
-                            getattr(exc, "detail_code", None) == "entitlements_not_ready"
-                            and attempt < 2
-                        ):
-                            LOGGER.info(
-                                "current_game.valorant_auth.entitlements_retry attempt=%s",
-                                attempt + 2,
-                            )
-                            self._retry_sleep(0.25 * (attempt + 1))
-                            continue
-                        break
+                try:
+                    region_locale = local.get_json("/riotclient/region-locale")
+                except Exception:
+                    region_locale = None
         finally:
             local.close()
-        if (
-            product_sessions_known
-            and self._has_active_valorant_product_session(product_sessions) is False
-        ):
-            self._last_valorant_snapshot_failure = "valorant_session_inactive"
-            LOGGER.info(
-                "current_game.valorant_auth.unavailable reason=valorant_session_inactive"
-            )
-            yield None
-            return
         if entitlements_error is not None:
             status_code = getattr(entitlements_error, "status_code", None)
             detail_code = getattr(entitlements_error, "detail_code", None)
@@ -2015,15 +2105,34 @@ class CurrentGameService:
         access_token_text = cast(str, access_token)
         entitlements_token_text = cast(str, entitlements_token)
         subject_text = cast(str, subject)
-        pd_url, glz_url, log_client_version = self._valorant_log_service_parts(
-            valorant_log_path()
-        )
+        if pd_url is None or glz_url is None:
+            derived_shard = valorant_pd_shard(
+                self._valorant_region_from_locale(region_locale)
+            )
+            if derived_shard is None and pd_url is not None:
+                route = re.fullmatch(r"https://pd\.([a-z0-9-]+)\.a\.pvp\.net", pd_url)
+                derived_shard = route.group(1) if route is not None else None
+            if derived_shard is None and glz_url is not None:
+                route = re.search(r"\.([a-z0-9-]+)\.a\.pvp\.net$", glz_url)
+                derived_shard = route.group(1) if route is not None else None
+            if derived_shard is not None:
+                pd_url = pd_url or f"https://pd.{derived_shard}.a.pvp.net"
+                glz_url = (
+                    glz_url
+                    or f"https://glz-{derived_shard}1.{derived_shard}.a.pvp.net"
+                )
         if pd_url is None or glz_url is None:
             self._last_valorant_snapshot_failure = "service_routes"
             LOGGER.info("current_game.valorant_auth.unavailable reason=service_routes")
             yield None
             return
-        client_version = self._valorant_product_version(product_sessions) or log_client_version
+        product_version = self._valorant_product_version(product_sessions)
+        if self._valid_valorant_client_version(product_version):
+            client_version = product_version
+        else:
+            client_version = (
+                self._valorant_public_client_version() or log_client_version
+            )
         if not self._valid_valorant_client_version(client_version):
             self._last_valorant_snapshot_failure = "service_version"
             LOGGER.info("current_game.valorant_auth.unavailable reason=service_version")
@@ -2081,6 +2190,15 @@ class CurrentGameService:
     def _detect_valorant(self, discovery: Any) -> dict[str, Any] | None:
         self.detection_available = False
         self.active_account_puuid = None
+        if self._valorant_inactive_session(discovery):
+            self._last_valorant_snapshot_failure = "valorant_session_inactive"
+            LOGGER.info(
+                "current_game.valorant_auth.unavailable reason=valorant_session_inactive"
+            )
+            # An authenticated Riot Client with no VALORANT product session is
+            # a confirmed empty live-activity result.
+            self.detection_available = True
+            return None
         with self._open_valorant_client(discovery) as authenticated:
             if authenticated is None:
                 # A closed product session or client is a confirmed empty

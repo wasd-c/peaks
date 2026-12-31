@@ -141,6 +141,56 @@ def test_follow_preserves_both_game_ranks_after_database_reopen(tmp_path: Path) 
         reopened.close()
 
 
+def test_followed_icons_merge_and_identity_only_refresh_keeps_known_evidence() -> None:
+    card = "f0dd8074-4675-88bb-4824-f9b8e9091b30"
+    player = Bridge._player({
+        "id": "target-puuid", "riotId": "Peak#TAG", "region": "EUW",
+        "games": ["League"],
+        "ranks": [{"game": "League", "tier": "Diamond III", "rating": 70}],
+        "currentRank": "Diamond III · 70 LP",
+        "equippedIcons": {"league": 685},
+    })
+    followed = Bridge._follow_player(player)
+    assert followed["equippedIcons"] == {"league": 685}
+    domain = Bridge._followed_domain(followed)
+    assert (domain.league_profile_icon_id, domain.valorant_player_card_id) == (685, None)
+    projected = Bridge._followed_view(domain)
+    assert projected["equippedIcons"] == {"league": 685}
+
+    identity_only = Bridge._player({
+        "id": "target-puuid", "riotId": "Peak#TAG", "region": "GLOBAL",
+        "games": [], "ranks": [], "currentRank": "Rank unavailable",
+        "lastUpdated": "Just now",
+    })
+    preserved = Bridge._merge_followed_refresh(projected, identity_only)
+    assert preserved["games"] == ["League of Legends"]
+    assert preserved["ranks"][0]["tier"] == "diamond"
+    assert preserved["currentRank"] == "Diamond III · 70 LP"
+    assert preserved["equippedIcons"] == {"league": 685}
+
+    fresh = Bridge._player({
+        "id": "target-puuid", "riotId": "Peak#TAG", "region": "EU",
+        "games": ["VALORANT"],
+        "ranks": [{"game": "VALORANT", "tier": "Ascendant 1", "rating": 45}],
+        "currentRank": "Ascendant 1 · 45 RR",
+        "matches": [{
+            "id": "match-1", "game": "VALORANT", "result": "win",
+            "playedAt": "2 min ago", "playedAtTimestamp": 1_789_000_000_000,
+        }],
+        "lastUpdated": "Just now",
+        "equippedIcons": {"valorant": card},
+    })
+    merged = Bridge._merge_followed_refresh(projected, fresh)
+    assert set(merged["games"]) == {"League of Legends", "VALORANT"}
+    ranks = {rank["game"]: rank for rank in merged["ranks"]}
+    assert ranks["League of Legends"]["tier"] == "diamond"
+    assert ranks["VALORANT"]["tier"] == "ascendant"
+    assert merged["region"] == "EU"
+    assert merged["equippedIcons"] == {"league": 685, "valorant": card}
+    assert merged["lastGame"] == "2 min ago"
+    assert merged["currentRank"] == "Ascendant 1 · 45 RR"
+
+
 def test_follow_ignores_unavailable_rank_placeholders() -> None:
     player = Bridge._follow_player({
         "id": "target-puuid", "riotId": "Peak#TAG", "game": "League of Legends",

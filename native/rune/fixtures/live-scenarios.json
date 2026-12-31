@@ -1,0 +1,655 @@
+{
+  "valorant": {
+    "game": "VALORANT",
+    "mode": "Competitive",
+    "map": "Abyss",
+    "elapsed": "18:42",
+    "phase": "live",
+    "teams": [
+      {
+        "name": "Your team",
+        "players": [
+          {
+            "name": "Aurélïne#EUW",
+            "riotId": "Aurélïne#EUW",
+            "agent": "Omen",
+            "rank": "Ascendant 2",
+            "self": true,
+            "stats": {
+              "kills": 18,
+              "deaths": 8,
+              "assists": 5,
+              "roundsPlayed": 14,
+              "combatScore": 4410,
+              "damage": 2660,
+              "headshots": 15,
+              "bodyshots": 25,
+              "legshots": 3
+            },
+            "overallStats": {
+              "kills": 106,
+              "deaths": 73,
+              "assists": 32,
+              "combatScore": 28672,
+              "headshots": 92,
+              "bodyshots": 161,
+              "legshots": 10,
+              "damage": 17360,
+              "roundsPlayed": 112,
+              "matchesPlayed": 5
+            }
+          },
+          {
+            "name": "dusk#EU",
+            "riotId": "dusk#EU",
+            "agent": "Sova",
+            "rank": "Diamond 3",
+            "self": false,
+            "stats": {
+              "kills": 11,
+              "deaths": 9,
+              "assists": 11,
+              "roundsPlayed": 14,
+              "combatScore": 3136,
+              "damage": 2030,
+              "headshots": 8,
+              "bodyshots": 26,
+              "legshots": 2
+            },
+            "overallStats": {
+              "kills": 89,
+              "deaths": 71,
+              "assists": 47,
+              "combatScore": 25536,
+              "headshots": 67,
+              "bodyshots": 164,
+              "legshots": 16,
+              "damage": 15680,
+              "roundsPlayed": 112,
+              "matchesPlayed": 5
+            }
+          },
+          {
+            "name": "zephyr#WIND",
+            "riotId": "zephyr#WIND",
+            "agent": "Jett",
+            "rank": "Ascendant 1",
+            "self": false,
+            "stats": {
+              "kills": 14,
+              "deaths": 11,
+              "assists": 3,
+              "roundsPlayed": 14,
+              "combatScore": 3626,
+              "damage": 2310,
+              "headshots": 7,
+              "bodyshots": 28,
+              "legshots": 2
+            },
+            "overallStats": {
+              "kills": 94,
+              "deaths": 86,
+              "assists": 23,
+              "combatScore": 27104,
+              "headshots": 112,
+              "bodyshots": 176,
+              "legshots": 14,
+              "damage": 18368,
+              "roundsPlayed": 112,
+              "matchesPlayed": 5
+            }
+          },
+          {
+            "name": "lumen#soft",
+            "riotId": "lumen#soft",
+            "agent": "Sage",
+            "rank": "Diamond 2",
+            "self": false,
+            "stats": {
+              "kills": 6,
+              "deaths": 9,
+              "assists": 12,
+              "roundsPlayed": 14,
+              "combatScore": 2044,
+              "damage": 1344,
+              "headshots": 3,
+              "bodyshots": 21,
+              "legshots": 2
+            },
+            "overallStats": {
+              "kills": 62,
+              "deaths": 68,
+              "assists": 61,
+              "combatScore": 19264,
+              "headshots": 43,
+              "bodyshots": 141,
+              "legshots": 17,
+              "damage": 12656,
+              "roundsPlayed": 112,
+              "matchesPlayed": 5
+            }
+          },
+          {
+            "name": "solstice#EU",
+            "riotId": "solstice#EU",
+            "agent": "Raze",
+            "rank": "Ascendant 1",
+            "self": false,
+            "stats": {
+              "kills": 12,
+              "deaths": 11,
+              "assists": 5,
+              "roundsPlayed": 14,
+              "combatScore": 3850,
+              "damage": 2464,
+              "headshots": 8,
+              "bodyshots": 30,
+              "legshots": 4
+            },
+            "overallStats": {
+              "kills": 101,
+              "deaths": 77,
+              "assists": 30,
+              "combatScore": 28224,
+              "headshots": 80,
+              "bodyshots": 166,
+              "legshots": 13,
+              "damage": 17920,
+              "roundsPlayed": 112,
+              "matchesPlayed": 5
+            }
+          }
+        ]
+      },
+      {
+        "name": "Opponents",
+        "players": [
+          {
+            "name": "nova#ACE",
+            "riotId": "nova#ACE",
+            "agent": "Reyna",
+            "rank": "Ascendant 3",
+            "self": false,
+            "stats": {
+              "kills": 16,
+              "deaths": 12,
+              "assists": 3,
+              "roundsPlayed": 14,
+              "combatScore": 4060,
+              "damage": 2590,
+              "headshots": 14,
+              "bodyshots": 24,
+              "legshots": 2
+            },
+            "overallStats": {
+              "kills": 106,
+              "deaths": 73,
+              "assists": 32,
+              "combatScore": 28672,
+              "headshots": 92,
+              "bodyshots": 161,
+              "legshots": 10,
+              "damage": 17360,
+              "roundsPlayed": 112,
+              "matchesPlayed": 5
+            }
+          },
+          {
+            "name": "calm#000",
+            "riotId": "calm#000",
+            "agent": "Cypher",
+            "rank": "Diamond 2",
+            "self": false,
+            "stats": {
+              "kills": 3,
+              "deaths": 14,
+              "assists": 2,
+              "roundsPlayed": 14,
+              "combatScore": 896,
+              "damage": 560,
+              "headshots": 1,
+              "bodyshots": 16,
+              "legshots": 2
+            },
+            "overallStats": {
+              "kills": 40,
+              "deaths": 94,
+              "assists": 20,
+              "combatScore": 10000,
+              "headshots": 8,
+              "bodyshots": 96,
+              "legshots": 16,
+              "damage": 8960,
+              "roundsPlayed": 112,
+              "matchesPlayed": 5
+            }
+          },
+          {
+            "name": "vanta#VENOM",
+            "riotId": "vanta#VENOM",
+            "agent": "Viper",
+            "rank": "Ascendant 2",
+            "self": false,
+            "stats": {
+              "kills": 11,
+              "deaths": 12,
+              "assists": 8,
+              "roundsPlayed": 14,
+              "combatScore": 3108,
+              "damage": 2114,
+              "headshots": 3,
+              "bodyshots": 35,
+              "legshots": 3
+            },
+            "overallStats": {
+              "kills": 94,
+              "deaths": 86,
+              "assists": 23,
+              "combatScore": 27104,
+              "headshots": 112,
+              "bodyshots": 176,
+              "legshots": 14,
+              "damage": 18368,
+              "roundsPlayed": 112,
+              "matchesPlayed": 5
+            }
+          },
+          {
+            "name": "atlas#EU",
+            "riotId": "atlas#EU",
+            "agent": "Breach",
+            "rank": "Diamond 3",
+            "self": false,
+            "stats": {
+              "kills": 10,
+              "deaths": 11,
+              "assists": 10,
+              "roundsPlayed": 14,
+              "combatScore": 2954,
+              "damage": 1974,
+              "headshots": 6,
+              "bodyshots": 25,
+              "legshots": 2
+            },
+            "overallStats": {
+              "kills": 62,
+              "deaths": 68,
+              "assists": 61,
+              "combatScore": 19264,
+              "headshots": 43,
+              "bodyshots": 141,
+              "legshots": 17,
+              "damage": 12656,
+              "roundsPlayed": 112,
+              "matchesPlayed": 5
+            }
+          },
+          {
+            "name": "echo#808",
+            "riotId": "echo#808",
+            "agent": "Fade",
+            "rank": "Ascendant 1",
+            "self": false,
+            "stats": {
+              "kills": 8,
+              "deaths": 12,
+              "assists": 6,
+              "roundsPlayed": 14,
+              "combatScore": 2520,
+              "damage": 1624,
+              "headshots": 6,
+              "bodyshots": 23,
+              "legshots": 3
+            },
+            "overallStats": {
+              "kills": 101,
+              "deaths": 77,
+              "assists": 30,
+              "combatScore": 28224,
+              "headshots": 80,
+              "bodyshots": 166,
+              "legshots": 13,
+              "damage": 17920,
+              "roundsPlayed": 112,
+              "matchesPlayed": 5
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "league": {
+    "game": "League of Legends",
+    "mode": "ranked_solo_5x5",
+    "map": "Summoner's Rift",
+    "elapsed": "16:05",
+    "phase": "live",
+    "teams": [
+      {
+        "name": "Your team",
+        "players": [
+          {
+            "name": "Practice 1#DEMO",
+            "agent": "Ahri",
+            "self": true,
+            "stats": {
+              "kills": 0,
+              "deaths": 0,
+              "assists": 1,
+              "level": 10,
+              "minions": 53,
+              "gold": 4660,
+              "vision": 5
+            }
+          },
+          {
+            "name": "Practice 2#DEMO",
+            "agent": "Vi",
+            "self": false,
+            "stats": {
+              "kills": 1,
+              "deaths": 1,
+              "assists": 2,
+              "level": 11,
+              "minions": 65,
+              "gold": 5151,
+              "vision": 11
+            }
+          },
+          {
+            "name": "Practice 3#DEMO",
+            "agent": "Jinx",
+            "self": false,
+            "stats": {
+              "kills": 2,
+              "deaths": 2,
+              "assists": 3,
+              "level": 12,
+              "minions": 77,
+              "gold": 5642,
+              "vision": 17
+            }
+          },
+          {
+            "name": "Practice 4#DEMO",
+            "agent": "Thresh",
+            "self": false,
+            "stats": {
+              "kills": 3,
+              "deaths": 3,
+              "assists": 4,
+              "level": 13,
+              "minions": 89,
+              "gold": 6133,
+              "vision": 23
+            }
+          },
+          {
+            "name": "Practice 5#DEMO",
+            "agent": "Ornn",
+            "self": false,
+            "stats": {
+              "kills": 4,
+              "deaths": 0,
+              "assists": 5,
+              "level": 14,
+              "minions": 101,
+              "gold": 6624,
+              "vision": 29
+            }
+          }
+        ],
+        "score": 14
+      },
+      {
+        "name": "Opponents",
+        "players": [
+          {
+            "name": "Practice 6#DEMO",
+            "agent": "Lucian",
+            "self": false,
+            "stats": {
+              "kills": 2,
+              "deaths": 0,
+              "assists": 1,
+              "level": 10,
+              "minions": 53,
+              "gold": 4660,
+              "vision": 5
+            }
+          },
+          {
+            "name": "Practice 7#DEMO",
+            "agent": "Braum",
+            "self": false,
+            "stats": {
+              "kills": 3,
+              "deaths": 1,
+              "assists": 2,
+              "level": 11,
+              "minions": 65,
+              "gold": 5151,
+              "vision": 11
+            }
+          },
+          {
+            "name": "Practice 8#DEMO",
+            "agent": "Garen",
+            "self": false,
+            "stats": {
+              "kills": 4,
+              "deaths": 2,
+              "assists": 3,
+              "level": 12,
+              "minions": 77,
+              "gold": 5642,
+              "vision": 17
+            }
+          },
+          {
+            "name": "Practice 9#DEMO",
+            "agent": "Lux",
+            "self": false,
+            "stats": {
+              "kills": 5,
+              "deaths": 3,
+              "assists": 4,
+              "level": 13,
+              "minions": 89,
+              "gold": 6133,
+              "vision": 23
+            }
+          },
+          {
+            "name": "Practice 10#DEMO",
+            "agent": "Warwick",
+            "self": false,
+            "stats": {
+              "kills": 6,
+              "deaths": 0,
+              "assists": 5,
+              "level": 14,
+              "minions": 101,
+              "gold": 6624,
+              "vision": 29
+            }
+          }
+        ],
+        "score": 11
+      }
+    ]
+  },
+  "tft": {
+    "game": "Teamfight Tactics",
+    "mode": "Ranked",
+    "elapsed": "09:35",
+    "phase": "live",
+    "teams": [
+      {
+        "name": "Lobby",
+        "players": [
+          {
+            "name": "Tactician 1#DEMO",
+            "self": false,
+            "stats": {
+              "standing": 1,
+              "health": 92,
+              "boardUnits": 6,
+              "level": 7,
+              "gold": 48
+            },
+            "composition": {
+              "units": [
+                {
+                  "id": "TFT17_Briar",
+                  "stars": 2,
+                  "items": []
+                }
+              ]
+            }
+          },
+          {
+            "name": "Tactician 2#DEMO",
+            "self": false,
+            "stats": {
+              "standing": 2,
+              "health": 82,
+              "boardUnits": 6,
+              "level": 7,
+              "gold": 43
+            },
+            "composition": {
+              "units": [
+                {
+                  "id": "TFT17_Briar",
+                  "stars": 2,
+                  "items": []
+                }
+              ]
+            }
+          },
+          {
+            "name": "Tactician 3#DEMO",
+            "self": true,
+            "stats": {
+              "standing": 3,
+              "health": 74,
+              "boardUnits": 6,
+              "level": 7,
+              "gold": 38
+            },
+            "composition": {
+              "units": [
+                {
+                  "id": "TFT17_Briar",
+                  "stars": 2,
+                  "items": []
+                }
+              ]
+            }
+          },
+          {
+            "name": "Tactician 4#DEMO",
+            "self": false,
+            "stats": {
+              "standing": 4,
+              "health": 57,
+              "boardUnits": 5,
+              "level": 6,
+              "gold": 33
+            },
+            "composition": {
+              "units": [
+                {
+                  "id": "TFT17_Briar",
+                  "stars": 2,
+                  "items": []
+                }
+              ]
+            }
+          },
+          {
+            "name": "Tactician 5#DEMO",
+            "self": false,
+            "stats": {
+              "standing": 5,
+              "health": 38,
+              "boardUnits": 5,
+              "level": 6,
+              "gold": 28
+            },
+            "composition": {
+              "units": [
+                {
+                  "id": "TFT17_Briar",
+                  "stars": 2,
+                  "items": []
+                }
+              ]
+            }
+          },
+          {
+            "name": "Tactician 6#DEMO",
+            "self": false,
+            "stats": {
+              "standing": 6,
+              "health": 25,
+              "boardUnits": 5,
+              "level": 6,
+              "gold": 23
+            },
+            "composition": {
+              "units": [
+                {
+                  "id": "TFT17_Briar",
+                  "stars": 2,
+                  "items": []
+                }
+              ]
+            }
+          },
+          {
+            "name": "Tactician 7#DEMO",
+            "self": false,
+            "stats": {
+              "standing": 7,
+              "health": 11,
+              "boardUnits": 4,
+              "level": 5,
+              "gold": 18
+            },
+            "composition": {
+              "units": [
+                {
+                  "id": "TFT17_Briar",
+                  "stars": 2,
+                  "items": []
+                }
+              ]
+            }
+          },
+          {
+            "name": "Tactician 8#DEMO",
+            "self": false,
+            "stats": {
+              "standing": 8,
+              "health": 0,
+              "boardUnits": 4,
+              "level": 5,
+              "gold": 13
+            },
+            "composition": {
+              "units": [
+                {
+                  "id": "TFT17_Briar",
+                  "stars": 2,
+                  "items": []
+                }
+              ]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

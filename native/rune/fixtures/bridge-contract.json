@@ -1,0 +1,318 @@
+{
+  "version": 1,
+  "bridgeCommands": [
+    "account_activity",
+    "account_match",
+    "activity",
+    "add_account",
+    "api_key",
+    "cancel_connection",
+    "cancel_totp_setup",
+    "change_pin",
+    "close_locked_game",
+    "confirm_totp_setup",
+    "connect_riot_client",
+    "connect_riot_qr_image",
+    "copy_totp",
+    "enable_riot_mfa",
+    "import_session",
+    "launch_favorite_game",
+    "launch_locked_game",
+    "lock",
+    "locked_riot_status",
+    "open_riot_account",
+    "pin",
+    "prepare_totp_setup",
+    "refresh",
+    "refresh_equipped_icons",
+    "remove_account",
+    "reset_application",
+    "search",
+    "set_account_icon",
+    "settings",
+    "sign_out_riot",
+    "state",
+    "toggle_follow",
+    "toggle_watchlist"
+  ],
+  "nativeCommands": [
+    "copy_match_image",
+    "discord_presence",
+    "release_history",
+    "release_history_ack",
+    "telemetry_settings",
+    "update_check",
+    "update_install",
+    "update_status",
+    "window_behavior"
+  ],
+  "events": [
+    "peaks:connect-account"
+  ],
+  "rejected": [
+    "scan_qr",
+    "read_file",
+    "unknown",
+    "",
+    "State"
+  ],
+  "cases": [
+    {
+      "name": "locked-snapshot",
+      "mode": "locked",
+      "request": {
+        "id": 101,
+        "command": "state",
+        "payload": {}
+      },
+      "response": {
+        "id": 101,
+        "result": {
+          "locked": true,
+          "hasPasscode": true,
+          "pinMode": "unlock",
+          "pinError": "",
+          "accounts": [],
+          "followed": [],
+          "searchHistory": [],
+          "currentMatch": {},
+          "gameDetected": false,
+          "settings": {
+            "autoLockMinutes": 0,
+            "favoriteGame": "VALORANT",
+            "autoLaunchFavoriteGame": false,
+            "gameLaunchMode": "off",
+            "lockOnBlur": true,
+            "streamerMode": false,
+            "reduceMotion": false,
+            "riotApiConfigured": false,
+            "clipboardClearSeconds": 15
+          },
+          "riotClient": {
+            "detected": false,
+            "label": "Not detected",
+            "game": ""
+          },
+          "gameLaunchPending": false,
+          "gameLaunchUpdate": null,
+          "activeAccountId": null
+        }
+      }
+    },
+    {
+      "name": "badge",
+      "mode": "locked",
+      "request": {
+        "id": 102,
+        "command": "locked_riot_status",
+        "payload": {}
+      },
+      "response": {
+        "id": 102,
+        "result": {
+          "account": {
+            "id": "account-synthetic",
+            "riotId": "雪Éclair#KR"
+          },
+          "sessionState": "active",
+          "runningGames": [],
+          "gameLaunchPending": false,
+          "gameLaunchUpdate": null
+        }
+      }
+    },
+    {
+      "name": "private-badge",
+      "mode": "streamer",
+      "request": {
+        "id": 103,
+        "command": "locked_riot_status",
+        "payload": {}
+      },
+      "response": {
+        "id": 103,
+        "result": {
+          "account": {
+            "id": "account-synthetic"
+          },
+          "sessionState": "active",
+          "runningGames": [],
+          "gameLaunchPending": false,
+          "gameLaunchUpdate": null
+        }
+      }
+    },
+    {
+      "name": "preview-launch",
+      "mode": "locked",
+      "request": {
+        "id": 104,
+        "command": "launch_locked_game",
+        "payload": {
+          "accountId": "account-synthetic",
+          "game": "VALORANT"
+        }
+      },
+      "response": {
+        "id": 104,
+        "result": {
+          "gameLaunchPending": false,
+          "gameLaunchUpdate": null,
+          "operationNotice": "Game launch is unavailable in preview mode."
+        }
+      }
+    },
+    {
+      "name": "preview-close",
+      "mode": "locked",
+      "request": {
+        "id": 105,
+        "command": "close_locked_game",
+        "payload": {
+          "game": "VALORANT"
+        }
+      },
+      "response": {
+        "id": 105,
+        "result": {
+          "runningGames": [],
+          "gameLaunchPending": false,
+          "gameLaunchUpdate": null
+        }
+      }
+    },
+    {
+      "name": "invalid-game",
+      "mode": "locked",
+      "request": {
+        "id": 106,
+        "command": "launch_locked_game",
+        "payload": {
+          "accountId": "account-synthetic",
+          "game": "unknown"
+        }
+      },
+      "response": {
+        "id": 106,
+        "error": "Choose a supported game",
+        "errorType": "ValueError"
+      }
+    },
+    {
+      "name": "unlock-required",
+      "mode": "locked",
+      "request": {
+        "id": 107,
+        "command": "search",
+        "payload": {
+          "query": "雪Éclair#KR"
+        }
+      },
+      "response": {
+        "id": 107,
+        "error": "Unlock Peaks to continue",
+        "errorType": "PermissionError"
+      }
+    },
+    {
+      "name": "lock-required",
+      "mode": "unlocked",
+      "request": {
+        "id": 108,
+        "command": "locked_riot_status",
+        "payload": {}
+      },
+      "response": {
+        "id": 108,
+        "error": "Peaks must be locked to use this action",
+        "errorType": "PermissionError"
+      }
+    },
+    {
+      "name": "match-missing",
+      "mode": "unlocked",
+      "request": {
+        "id": 109,
+        "command": "account_match",
+        "payload": {
+          "accountId": "account-synthetic",
+          "matchId": "unknown"
+        }
+      },
+      "response": {
+        "id": 109,
+        "result": null
+      }
+    },
+    {
+      "name": "profile-history",
+      "mode": "unlocked",
+      "request": {
+        "id": 110,
+        "command": "account_activity",
+        "payload": {
+          "accountId": "account-synthetic"
+        }
+      },
+      "response": {
+        "id": 110,
+        "result": {
+          "matches": [],
+          "connectionDays": [],
+          "identities": [],
+          "ranks": []
+        }
+      }
+    },
+    {
+      "name": "unicode-search",
+      "mode": "unlocked",
+      "request": {
+        "id": 111,
+        "command": "search",
+        "payload": {
+          "query": "雪Éclair#KR",
+          "region": "KR",
+          "game": "VALORANT"
+        }
+      },
+      "response": {
+        "id": 111,
+        "result": [
+          {
+            "id": "search-雪éclair#kr-kr",
+            "riotId": "雪Éclair#KR",
+            "region": "KR",
+            "games": [
+              "VALORANT"
+            ],
+            "currentRank": "Ascendant 1 · 48 RR",
+            "peakRank": "Immortal 1",
+            "lastGame": "2h ago",
+            "lastUpdated": "Demo data",
+            "followed": false,
+            "initials": "雪K",
+            "ranks": [],
+            "matches": [],
+            "game": "VALORANT"
+          }
+        ]
+      }
+    },
+    {
+      "name": "idle-cancel",
+      "mode": "unlocked",
+      "request": {
+        "id": 112,
+        "command": "cancel_connection",
+        "payload": {}
+      },
+      "response": {
+        "id": 112,
+        "result": {
+          "cancelled": false
+        }
+      }
+    }
+  ]
+}

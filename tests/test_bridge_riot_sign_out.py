@@ -10,7 +10,7 @@ from peaks.adapters import persistence
 from peaks.adapters.persistence import InMemoryPepperProvider, SecretVault
 from peaks.adapters.riot import qr_session
 from peaks.bridge import Bridge
-from peaks.domain.models import Account
+from peaks.domain.models import Account, Game
 
 
 @pytest.fixture
@@ -76,6 +76,38 @@ def test_sign_out_skips_watched_players(bridge: Bridge, monkeypatch: pytest.Monk
     with pytest.raises(ValueError):
         bridge.handle("sign_out_riot", {"accountId": _renderer_id(bridge, "friend")})
     sign_out.assert_not_called()
+
+
+def test_locked_sign_out_requires_confirmation_for_a_running_game(
+    bridge: Bridge, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sign_out = Mock(side_effect=[qr_session.GameCloseConfirmationRequired, True])
+    monkeypatch.setattr(qr_session, "sign_out_local_riot", sign_out)
+    bridge.handle("lock", {})
+    with pytest.raises(ValueError):
+        bridge.handle("sign_out_riot", {"accountId": "owner"})
+    handle = _renderer_id(bridge, "owner")
+    reply = bridge.handle("sign_out_riot", {"accountId": handle})
+    assert reply["confirmationRequired"] == "close_game"
+    assert reply["locked"] and reply["accounts"] == []
+    reply = bridge.handle("sign_out_riot", {"accountId": handle, "closeGame": True})
+    sign_out.assert_called_with("owner-puuid", close_games=True)
+    assert reply["locked"] and reply["operationNotice"] == "Signed out of Riot Client"
+
+
+def test_locked_quit_closes_only_the_requested_game(bridge: Bridge, monkeypatch: pytest.MonkeyPatch) -> None:
+    close = Mock()
+    monkeypatch.setattr(qr_session, "close_running_games", close)
+    monkeypatch.setattr(qr_session, "running_riot_games", lambda: [Game.TFT])
+    with pytest.raises(PermissionError):
+        bridge.handle("close_locked_game", {"game": "VALORANT"})
+    bridge.handle("lock", {})
+    with pytest.raises(ValueError):
+        bridge.handle("close_locked_game", {"game": "RiotClientServices.exe"})
+    progress = bridge.handle("close_locked_game", {"game": "VALORANT"})
+    close.assert_called_once_with(Game.VALORANT)
+    assert progress["runningGames"] == ["Teamfight Tactics"]
+    assert bridge.state()["locked"] is True
 
 
 def test_demo_sign_out_clears_the_active_account_until_reconnect(monkeypatch: pytest.MonkeyPatch) -> None:

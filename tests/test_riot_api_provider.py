@@ -255,6 +255,16 @@ def test_valorant_metadata_is_public_allowlisted_and_cacheable() -> None:
     assert cache.set_calls == [("valorant-api:/v1/agents", 60.0)]
 
 
+def test_valorant_metadata_reads_current_client_build_version() -> None:
+    session = FakeSession(
+        FakeResponse({"data": {"riotClientVersion": "release-13.04-shipping-20-5340415"}})
+    )
+    client = ValorantMetadataClient(session=session)
+
+    assert client.get_client_version() == "release-13.04-shipping-20-5340415"
+    assert session.calls[0][0] == "https://valorant-api.com/v1/version"
+
+
 def test_official_valorant_limitations_are_explicit_and_no_private_fallback() -> None:
     provider = ValorantOfficialProvider()
 

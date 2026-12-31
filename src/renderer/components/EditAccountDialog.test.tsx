@@ -4,7 +4,7 @@ import {describe, expect, it} from 'vitest'
 import {AccountIconPicker, EditAccountDialog} from './EditAccountDialog'
 import {AccountSelectionTile} from './AccountSelectionTile'
 import {PlayerPrivacyProvider} from './PlayerPrivacy'
-import type {AppState, Game} from '../types'
+import type {AccountFavoriteGame, AppState} from '../types'
 
 const state: AppState = {
   locked: false, hasPasscode: true, pinMode: 'unlock', pinError: '',
@@ -18,7 +18,7 @@ const state: AppState = {
 }
 
 describe('account icon editor privacy', () => {
-  const render = (privateMode: boolean, favoriteGame?: Game) => renderToStaticMarkup(<LayerProvider>
+  const render = (privateMode: boolean, favoriteGame?: AccountFavoriteGame) => renderToStaticMarkup(<LayerProvider>
     <PlayerPrivacyProvider state={{...state, settings: {...state.settings, streamerMode: privateMode}}}>
       <EditAccountDialog account={{...state.accounts[0], favoriteGame}} onClose={() => undefined}
         onSave={async () => undefined} onDelete={async () => undefined} />
@@ -41,14 +41,15 @@ describe('account icon editor privacy', () => {
     expect(normalHtml).not.toContain('pd-account-picker__character')
   })
 
-  it.each([undefined, 'VALORANT', 'League of Legends', 'Teamfight Tactics'] as const)(
-    'renders four icon buttons and marks the saved favorite when it is %s', favoriteGame => {
+  it.each([undefined, 'VALORANT', 'League of Legends', 'Teamfight Tactics', 'ask'] as const)(
+    'renders five icon buttons and marks the saved favorite when it is %s', favoriteGame => {
       const html = render(false, favoriteGame)
-      const choices = ['Use global favorite', 'VALORANT', 'League of Legends', 'Teamfight Tactics']
+      const choices = ['Use global favorite', 'VALORANT', 'League of Legends', 'Teamfight Tactics', 'Ask every time']
+      const selected = favoriteGame === 'ask' ? 'Ask every time' : favoriteGame ?? choices[0]
       expect(html).not.toContain('role="combobox"')
       expect(html.match(/<img class="pd-account-editor__favorite-logo"/g)).toHaveLength(3)
       for (const label of choices) {
-        expect(html).toMatch(new RegExp(`<button(?=[^>]*aria-label="${label}")(?=[^>]*aria-pressed="${label === (favoriteGame ?? choices[0])}")[^>]*>`))
+        expect(html).toMatch(new RegExp(`<button(?=[^>]*aria-label="${label}")(?=[^>]*aria-pressed="${label === selected}")[^>]*>`))
       }
     },
   )
@@ -89,7 +90,7 @@ describe('account icon editor privacy', () => {
   const tile = (privateMode: boolean, phase?: 'pending' | 'approved' | 'leaving') => renderToStaticMarkup(
     <LayerProvider><PlayerPrivacyProvider state={{...state, settings: {...state.settings, streamerMode: privateMode}}}>
       <AccountSelectionTile account={state.accounts[0]} isBusy={Boolean(phase)} phase={phase}
-        onUse={() => undefined} onEdit={() => undefined} onSelect={() => undefined} />
+        onUse={() => undefined} onEdit={() => undefined} onSignOut={() => undefined} onSelect={() => undefined} />
     </PlayerPrivacyProvider></LayerProvider>,
   )
 

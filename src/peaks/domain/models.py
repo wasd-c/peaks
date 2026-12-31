@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Any, Self
+from typing import Any, Literal, Self
 from uuid import uuid4
 
 from peaks.domain.regions import normalize_valorant_region
@@ -93,6 +93,13 @@ class Game(_StringEnum):
             Game.VALORANT: "VALORANT",
             Game.TFT: "Teamfight Tactics",
         }[self]
+
+
+AccountFavoriteGame = Game | Literal["ask"]
+
+
+def parse_account_favorite_game(value: str) -> AccountFavoriteGame:
+    return "ask" if value == "ask" else Game.parse(value)
 
 
 class AccountLayout(_StringEnum):
@@ -324,14 +331,14 @@ class Account:
     valorant_region: str | None = None
     account_icon: AccountIcon | None = None
     nickname: str = ""
-    favorite_game: Game | None = None
+    favorite_game: AccountFavoriteGame | None = None
     league_profile_icon_id: int | None = None
     valorant_player_card_id: str | None = None
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "nickname", normalize_account_nickname(self.nickname))
         if self.favorite_game is not None:
-            object.__setattr__(self, "favorite_game", Game.parse(self.favorite_game))
+            object.__setattr__(self, "favorite_game", parse_account_favorite_game(self.favorite_game))
         object.__setattr__(self, "valorant_region", normalize_valorant_region(self.valorant_region))
         object.__setattr__(self, "league_profile_icon_id", normalize_summoner_icon_id(self.league_profile_icon_id))
         object.__setattr__(self, "valorant_player_card_id", normalize_player_card_id(self.valorant_player_card_id))
@@ -403,7 +410,7 @@ class Account:
             "valorant_region": self.valorant_region,
             "account_icon": self.account_icon.to_dict() if self.account_icon else None,
             "nickname": self.nickname,
-            "favorite_game": self.favorite_game.value if self.favorite_game else None,
+            "favorite_game": str(self.favorite_game) if self.favorite_game else None,
             "league_profile_icon_id": self.league_profile_icon_id,
             "valorant_player_card_id": self.valorant_player_card_id,
         }
@@ -497,6 +504,8 @@ class FollowedAccount:
     updated_at: datetime | None = None
     games: tuple[Game, ...] = ()
     ranks: tuple[RankInfo, ...] = ()
+    league_profile_icon_id: int | None = None
+    valorant_player_card_id: str | None = None
 
     def __post_init__(self) -> None:
         if not self.account_id.strip() or not self.game_name.strip():
@@ -511,6 +520,8 @@ class FollowedAccount:
         object.__setattr__(self, "last_game_at", _as_utc(self.last_game_at))
         object.__setattr__(self, "followed_at", _as_utc(self.followed_at) or utc_now())
         object.__setattr__(self, "updated_at", _as_utc(self.updated_at))
+        object.__setattr__(self, "league_profile_icon_id", normalize_summoner_icon_id(self.league_profile_icon_id))
+        object.__setattr__(self, "valorant_player_card_id", normalize_player_card_id(self.valorant_player_card_id))
 
     @property
     def id(self) -> str:
@@ -534,6 +545,8 @@ class FollowedAccount:
             "last_game_at": _encode_datetime(self.last_game_at),
             "followed_at": _encode_datetime(self.followed_at),
             "updated_at": _encode_datetime(self.updated_at),
+            "league_profile_icon_id": self.league_profile_icon_id,
+            "valorant_player_card_id": self.valorant_player_card_id,
         }
 
     @classmethod
@@ -553,6 +566,8 @@ class FollowedAccount:
             last_game_at=_decode_datetime(data.get("last_game_at")),
             followed_at=_decode_datetime(data.get("followed_at")) or utc_now(),
             updated_at=_decode_datetime(data.get("updated_at")),
+            league_profile_icon_id=data.get("league_profile_icon_id"),
+            valorant_player_card_id=data.get("valorant_player_card_id"),
         )
 
 
@@ -642,7 +657,7 @@ GAME_LAUNCH_MODES = frozenset({"favorite", "ask", "off"})
 class Settings:
     """User preferences persisted by :class:`~peaks.adapters.persistence.Database`."""
 
-    lock_timeout_seconds: int = 900
+    lock_timeout_seconds: int = 0
     layout: AccountLayout = AccountLayout.GRID
     streamer_mode: bool = False
     lock_on_blur: bool = True
@@ -690,7 +705,7 @@ class Settings:
         if timeout is None and data.get("lock_timeout_minutes") is not None:
             timeout = round(float(data["lock_timeout_minutes"]) * 60)
         return cls(
-            lock_timeout_seconds=900 if timeout is None else int(timeout),
+            lock_timeout_seconds=0 if timeout is None else int(timeout),
             layout=AccountLayout.parse(data.get("layout", AccountLayout.GRID)),
             streamer_mode=bool(data.get("streamer_mode", False)),
             lock_on_blur=bool(data.get("lock_on_blur", True)),

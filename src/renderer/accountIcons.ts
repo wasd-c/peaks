@@ -1,4 +1,4 @@
-import type {Account, AccountIconSelection, EquippedAccountIcons} from './types'
+import type {Account, AccountIconSelection, EquippedAccountIcons, Player} from './types'
 import {valorantAgentAsset} from './assets'
 import valorantIndex from '../peaks/ui/assets/riot/valorant/index.json'
 import accountIconIndex from './assets/account-icons/index.json'
@@ -71,6 +71,20 @@ export function equippedAccountIcon(game: AccountIconGame, icons?: EquippedAccou
   const id = icons?.league
   if (typeof id !== 'number' || !Number.isInteger(id) || id < 0 || id > 99999) return undefined
   return {...selection, image: `${leagueProfileIcons}/${id}.jpg`}
+}
+
+export function resolvePlayerIcon(player: Pick<Player, 'game' | 'games' | 'equippedIcons'>): AccountIconOption | undefined {
+  const icons = player.equippedIcons
+  if (!icons) return undefined
+  const preferred = player.game ?? player.games?.[0]
+  const order: AccountIconGame[] = preferred === 'VALORANT'
+    ? ['VALORANT', 'League of Legends']
+    : ['League of Legends', 'VALORANT']
+  for (const game of order) {
+    const option = equippedAccountIcon(game, icons)
+    if (option) return option
+  }
+  return undefined
 }
 
 /** Names and numeric League IDs from client histories resolve to stable saved IDs. */

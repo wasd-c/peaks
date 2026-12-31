@@ -38,21 +38,26 @@ interface LiveRosterView {
   resetOrder: ReactNode
 }
 
-export function LiveRoster({match, onSelectPlayer, children}: LiveGameProps & {
+export function LiveRoster({match, onSelectPlayer, children, onMove, phaseLabel}: LiveGameProps & {
   children: (view: LiveRosterView) => ReactNode
+  onMove?: () => void
+  phaseLabel?: string
 }) {
   useLocale()
   const {displayName} = usePlayerPrivacy()
+  const phase = match.phase ?? 'live'
+  const inParty = phase === 'lobby' || phase === 'matchmaking' || phase === 'readycheck'
   const roster = useMatchRoster({
-    ...match, teams: match.teams ?? [], phase: 'live', queueId: match.queue,
+    ...match, teams: match.teams ?? [], phase, queueId: match.queue,
     matchId: match.id, allowReorder: !match.isStale,
-  })
+  }, onMove)
   const groups = roster.sortedTeams.map((team, teamIndex): LiveRosterGroup => {
     const offset = roster.sortedTeams.slice(0, teamIndex).reduce((total, group) => total + group.players.length, 0)
     const unpaired = roster.duos && !isConfirmedDuo(team)
     const neutral = roster.freeForAll || unpaired || !roster.ownTeam
     const tone = neutral ? 'neutral' : team === roster.ownTeam ? 'ally' : 'enemy'
     const heading = roster.duos ? unpaired ? t('Players') : tone === 'ally' ? t('Your duo') : displayText(team.name)
+      : inParty && roster.sortedTeams.length === 1 ? t('Your party')
       : tone === 'ally' ? t('Your team') : tone === 'enemy' && roster.sortedTeams.length === 2 ? t('Opponents') : displayText(team.name)
     // The source may deliver the same lobby in a different order on the next
     // snapshot. Keep an open player detail attached to that identity.
@@ -64,9 +69,16 @@ export function LiveRoster({match, onSelectPlayer, children}: LiveGameProps & {
       return JSON.stringify([team.name, id, occurrence])
     })
     const rows = roster.orders[teamIndex].map((originalIndex, position): LiveRosterRow => {
-      const player = team.players[originalIndex]
-      const name = player.hidden ? t('Hidden player {{number}}', {number: offset + originalIndex + 1}) : displayName(player.riotId ?? player.name)
-      const profile = match.game && matchPlayerProfile(player, {game: match.game, map: match.map, matchId: match.id, team: team.name, label: t('In game'), result: 'Live'})
+      const original = team.players[originalIndex]
+      // Earlier snapshots may still carry the previous match's score and stats.
+      const player = phase === 'live' ? original : {...original, stats: undefined, score: undefined}
+      const name = player.hidden
+        ? phase !== 'live' && player.self ? t('You') : t('Hidden player {{number}}', {number: offset + originalIndex + 1})
+        : displayName(player.riotId ?? player.name)
+      const profile = match.game && matchPlayerProfile(player, {
+        game: match.game, map: match.map, matchId: match.id, team: team.name,
+        label: phaseLabel ?? t('In game'), result: phase === 'live' ? 'Live' : undefined,
+      })
       const move = roster.reorderableTeam(team) ? roster.reorder(teamIndex, originalIndex, position) : undefined
       return {
         key: keys[originalIndex],

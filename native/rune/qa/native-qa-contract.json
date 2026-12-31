@@ -1,0 +1,98 @@
+{
+  "schema": "peaks-rune-native-qa-source-v1",
+  "coverage": "Reviewed source boundary for native preview and fixture tooling, not an installer or runtime attestation.",
+  "isolated_preview_modes": {
+    "--peaks-preview-first-run": "FirstRun",
+    "--peaks-preview-empty-accounts": "EmptyAccounts",
+    "--peaks-preview-recap-summary": "RecapSummary",
+    "--peaks-preview-release-notes-reference": "ReleaseNotesReference"
+  },
+  "poster": {
+    "switch_prefix": "--peaks-preview-poster-output=",
+    "lab_root_relative_to_crate": "target/preview-poster-lab",
+    "profile_max_components": 1,
+    "required_runner_flags": ["--script", "--snap", "--tree"],
+    "optional_runner_flags": ["--at", "--prefer", "--realtime", "--scale", "--size"],
+    "headless_only": true
+  },
+  "preferences": {
+    "switch_prefix": "--peaks-preview-prefs=",
+    "lab_root_relative_to_crate": "target/preview-preferences-lab",
+    "profile_max_components": 3
+  },
+  "active_native_qa": {
+    "environment": "PEAKS_QA_NATIVE_ACTIVE",
+    "values": ["1", "transactions"],
+    "requires_demo_environment": {"PEAKS_DEMO": "1"},
+    "disposable_working_directory_prefix": "perf-active-run-",
+    "isolated_environment_paths": {"APPDATA": "roaming", "LOCALAPPDATA": "local", "TEMP": "temp"},
+    "may_open_native_window": true
+  },
+  "tray_surface_benchmark": {
+    "switch": "--peaks-release-tray-gpu",
+    "cargo_feature": "windows-shell-preview",
+    "default_behavior": "keep_surface_warm",
+    "distribution_default": false
+  },
+  "packaged_smoke": {
+    "binary": "peaks-rune-packaged-smoke",
+    "cargo_feature": "qa-packaged-bridge",
+    "profile_switch": "--disposable-profile",
+    "optional_status_switch": "--locked-status",
+    "lab_root_relative_to_crate": "target/preview-packaged-bridge-lab",
+    "profile_max_components": 1
+  },
+  "packaged_reader_smoke": {
+    "binary": "peaks-rune-packaged-reader-smoke",
+    "source": "src/packaged_reader_smoke_main.rs",
+    "cargo_feature": "qa-product-reader",
+    "headless_harness_feature": "qa-product-reader-headless",
+    "stdio_switch": "--stdio-locked-demo",
+    "supervisor_owns_process_launch": true
+  },
+  "packaged_demo_archive_smoke": {
+    "binary": "peaks-rune-packaged-demo-archive-smoke",
+    "source": "src/packaged_demo_archive_smoke_main.rs",
+    "cargo_feature": "qa-demo-archive-reader",
+    "stdio_switch": "--stdio-demo-archive-headless",
+    "supervisor_owns_process_launch": true
+  },
+  "dev_reader": {
+    "binary": "peaks-rune-dev-reader",
+    "source": "src/dev_reader_main.rs",
+    "cargo_feature": "qa-dev-reader",
+    "stdio_switch": "--stdio-synthetic-dev-reader",
+    "headless_switch": "--stdio-synthetic-dev-reader-headless",
+    "supervisor_owns_process_launch": true
+  },
+  "sandbox_vault": {
+    "disposable_working_directory_prefix": "b7-sandbox-vault-",
+    "configuration_file": "B7-SyntheticVault.wsb"
+  },
+  "cargo": {
+    "default_features": ["preview-ui"],
+    "native_qa_feature": "qa-native",
+    "native_qa_tooling_dependency": "rune/tooling",
+    "preview_ui_feature": "preview-ui",
+    "production_bridge_feature": "product-bridge",
+    "inactive_product_entry": {
+      "binary": "peaks-rune-product",
+      "source": "src/product_main.rs",
+      "feature": "product-entry",
+      "requires_no_default_features": true,
+      "startup_enabled": false
+    }
+  },
+  "release_exclusion_policy": {
+    "qa_only_features": ["qa-native", "qa-packaged-bridge", "qa-product-reader", "qa-product-reader-headless", "qa-demo-archive-reader", "qa-product-boot-tests", "qa-dev-reader"],
+    "qa_only_binaries": ["peaks-rune-packaged-smoke", "peaks-rune-packaged-reader-smoke", "peaks-rune-packaged-demo-archive-smoke", "peaks-rune-dev-reader"],
+    "excluded_fixture_tree_locations": [
+      "native/rune/qa",
+      "native/rune/target/preview-poster-lab",
+      "native/rune/target/preview-preferences-lab",
+      "native/rune/target/preview-packaged-bridge-lab"
+    ],
+    "do_not_inherit_qa_switches_or_environment": true,
+    "claim_fixture_switches_compiled_out": false
+  }
+}

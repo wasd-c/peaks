@@ -185,7 +185,7 @@ class AppController(QObject):
         self._view_mode = "grid"
         self._selected_account: dict[str, Any] = {}
         self._settings: dict[str, Any] = {
-            "autoLockMinutes": 15,
+            "autoLockMinutes": 0,
             "lockOnBlur": True,
             "reduceMotion": False,
             "riotApiConfigured": False,
@@ -610,7 +610,7 @@ class AppController(QObject):
         self._qr_approver = None
         self._view_mode = "grid"
         self._settings = {
-            "autoLockMinutes": 15,
+            "autoLockMinutes": 0,
             "lockOnBlur": True,
             "reduceMotion": False,
             "riotApiConfigured": False,
@@ -2548,6 +2548,6 @@ class AppController(QObject):
     def _check_auto_lock(self) -> None:
         if self._locked or not self._has_passcode:
             return
-        minutes = int(self._settings.get("autoLockMinutes", 15))
+        minutes = int(self._settings.get("autoLockMinutes", 0))
         if minutes and time.monotonic() - self._last_activity >= minutes * 60:
             self.lockNow()

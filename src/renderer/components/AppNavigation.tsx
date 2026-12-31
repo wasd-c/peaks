@@ -1,8 +1,8 @@
 import {t, useLocale} from '../i18n'
 import {useEffect, useState} from 'react'
-import {Badge, Dropdown, Flex, Menu, Tooltip} from 'antd'
+import {Badge, Flex, Menu, Tooltip} from 'antd'
 import {ChevronUp, Crosshair, Fingerprint, LockKeyhole, LogOut, PanelLeft, PencilLine, Search, Settings2, UsersRound} from 'lucide-react'
-import {Button, Icon, type IconType} from '../ui'
+import {ActionDropdown, Button, Icon, type IconType} from '../ui'
 import type {Account, AppState} from '../types'
 import {SidebarUpdate} from './SidebarUpdate'
 import {usePlayerPrivacy} from './PlayerPrivacy'
@@ -78,22 +78,22 @@ function SidebarAccount({account, isActive, isCollapsed, onOpen, onEdit, onSignO
   const openLabel = t('Open profile for {{name}}', {name: identity})
 
   if (isCollapsed) {
-    return <Dropdown menu={menu} trigger={['contextMenu']}>
+    return <ActionDropdown menu={menu} trigger={['contextMenu']}>
       <Tooltip title={identity} placement="right">
         <button type="button" className="pd-sidebar-account pd-sidebar-account--collapsed" aria-label={openLabel} onClick={onOpen}>{badge}</button>
       </Tooltip>
-    </Dropdown>
+    </ActionDropdown>
   }
 
   return <div className="pd-sidebar-account" data-open={menuOpen || undefined}>
     <button type="button" className="pd-sidebar-account__main" aria-label={openLabel} onClick={onOpen}>
       {badge}
     </button>
-    <Dropdown menu={menu} trigger={['click']} placement="topRight" open={menuOpen} onOpenChange={setMenuOpen}>
+    <ActionDropdown menu={menu} trigger={['click']} placement="topRight" open={menuOpen} onOpenChange={setMenuOpen}>
       <button type="button" className="pd-sidebar-account__menu" aria-label={t('Account options')} aria-haspopup="menu" aria-expanded={menuOpen}>
         <Icon icon={ChevronUp} size="sm" />
       </button>
-    </Dropdown>
+    </ActionDropdown>
   </div>
 }
 

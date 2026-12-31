@@ -1,0 +1,396 @@
+{
+  "process": {
+    "longest_side": 768,
+    "format": "indexed PNG",
+    "palette": 256,
+    "resample": "Lanczos",
+    "dither": "Floyd-Steinberg",
+    "source": "original Electron catalogue"
+  },
+  "maps": [
+    {
+      "id": 0,
+      "displayName": "Kasbah",
+      "uuid": "12452a9d-48c3-0b02-e7eb-0381c3520404",
+      "mapUrl": "/Game/Maps/HURM/HURM_Bowl/HURM_Bowl"
+    },
+    {
+      "id": 1,
+      "displayName": "Corrode",
+      "uuid": "1c18ab1f-420d-0d8b-71d0-77ad3c439115",
+      "mapUrl": "/Game/Maps/Rook/Rook"
+    },
+    {
+      "id": 2,
+      "displayName": "Skirmish D",
+      "uuid": "1c7555fc-4bc6-3b98-9674-789d47ef6c50",
+      "mapUrl": "/Game/Maps/Duel/Duel_Platform/Skirmish_D"
+    },
+    {
+      "id": 3,
+      "displayName": "Basic Training",
+      "uuid": "1f10dab3-4294-3827-fa35-c2aa00213cf3",
+      "mapUrl": "/Game/Maps/NPEV2/NPEV2"
+    },
+    {
+      "id": 4,
+      "displayName": "Abyss",
+      "uuid": "224b0a95-48b9-f703-1bd8-67aca101a61f",
+      "mapUrl": "/Game/Maps/Infinity/Infinity"
+    },
+    {
+      "id": 5,
+      "displayName": "Haven",
+      "uuid": "2bee0dc9-4ffe-519b-1cbd-7fbe763a6047",
+      "mapUrl": "/Game/Maps/Triad/Triad"
+    },
+    {
+      "id": 6,
+      "displayName": "Drift",
+      "uuid": "2c09d728-42d5-30d8-43dc-96a05cc7ee9d",
+      "mapUrl": "/Game/Maps/HURM/HURM_Helix/HURM_Helix"
+    },
+    {
+      "id": 7,
+      "displayName": "Bind",
+      "uuid": "2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba",
+      "mapUrl": "/Game/Maps/Duality/Duality"
+    },
+    {
+      "id": 8,
+      "displayName": "Breeze",
+      "uuid": "2fb9a4fd-47b8-4e7d-a969-74b4046ebd53",
+      "mapUrl": "/Game/Maps/Foxtrot/Foxtrot"
+    },
+    {
+      "id": 9,
+      "displayName": "Lotus",
+      "uuid": "2fe4ed3a-450a-948b-6d6b-e89a78e680a9",
+      "mapUrl": "/Game/Maps/Jam/Jam"
+    },
+    {
+      "id": 2,
+      "displayName": "Skirmish E",
+      "uuid": "4490f1d6-4818-bf5f-9b3a-9c9a8dbb52ed",
+      "mapUrl": "/Game/Maps/Duel/Duel_Heady/Skirmish_E"
+    },
+    {
+      "id": 3,
+      "displayName": "The Range",
+      "uuid": "5914d1e0-40c4-cfdd-6b88-eba06347686c",
+      "mapUrl": "/Game/Maps/PovegliaV2/RangeV2"
+    },
+    {
+      "id": 10,
+      "displayName": "District",
+      "uuid": "690b3ed2-4dff-945b-8223-6da834e30d24",
+      "mapUrl": "/Game/Maps/HURM/HURM_Alley/HURM_Alley"
+    },
+    {
+      "id": 11,
+      "displayName": "Summit",
+      "uuid": "756da597-416b-c0f2-f47b-afbdf28670bc",
+      "mapUrl": "/Game/Maps/Plummet/Plummet"
+    },
+    {
+      "id": 12,
+      "displayName": "Ascent",
+      "uuid": "7eaecc1b-4337-bbf6-6ab9-04b8f06b3319",
+      "mapUrl": "/Game/Maps/Ascent/Ascent"
+    },
+    {
+      "id": 13,
+      "displayName": "Sunset",
+      "uuid": "92584fbe-486a-b1b2-9faa-39b0f486b498",
+      "mapUrl": "/Game/Maps/Juliett/Juliett"
+    },
+    {
+      "id": 2,
+      "displayName": "Skirmish C",
+      "uuid": "a264de0f-4a04-9c78-c97a-a6b192ce6e86",
+      "mapUrl": "/Game/Maps/Duel/Duel_3/Skirmish_C"
+    },
+    {
+      "id": 2,
+      "displayName": "Skirmish B",
+      "uuid": "a38a3f9a-4042-844c-8970-a3ac2f7ce93d",
+      "mapUrl": "/Game/Maps/Duel/Duel_2/Skirmish_B"
+    },
+    {
+      "id": 2,
+      "displayName": "Skirmish A",
+      "uuid": "a9009649-421f-d5d5-f80c-0cbe02c125bb",
+      "mapUrl": "/Game/Maps/Duel/Duel_1/Skirmish_A"
+    },
+    {
+      "id": 14,
+      "displayName": "Fracture",
+      "uuid": "b529448b-4d60-346e-e89e-00a4c527a405",
+      "mapUrl": "/Game/Maps/Canyon/Canyon"
+    },
+    {
+      "id": 15,
+      "displayName": "Glitch",
+      "uuid": "d6336a5a-428f-c591-98db-c8a291159134",
+      "mapUrl": "/Game/Maps/HURM/HURM_HighTide/HURM_HighTide"
+    },
+    {
+      "id": 16,
+      "displayName": "Split",
+      "uuid": "d960549e-485c-e861-8d71-aa9d1aed12a2",
+      "mapUrl": "/Game/Maps/Bonsai/Bonsai"
+    },
+    {
+      "id": 17,
+      "displayName": "Gauntlet",
+      "uuid": "dd3a1cd9-41b1-50ea-3bd6-a7bb3c5978bd",
+      "mapUrl": "/Game/Maps/AbilityDraft/AbilityDraft"
+    },
+    {
+      "id": 18,
+      "displayName": "Piazza",
+      "uuid": "de28aa9b-4cbe-1003-320e-6cb3ec309557",
+      "mapUrl": "/Game/Maps/HURM/HURM_Yard/HURM_Yard"
+    },
+    {
+      "id": 19,
+      "displayName": "Icebox",
+      "uuid": "e2ad5c54-4114-a870-9641-8ea21279579a",
+      "mapUrl": "/Game/Maps/Port/Port"
+    },
+    {
+      "id": 20,
+      "displayName": "The Range",
+      "uuid": "ee613ee9-28b7-4beb-9666-08db13bb2244",
+      "mapUrl": "/Game/Maps/Poveglia/Range"
+    },
+    {
+      "id": 21,
+      "displayName": "Pearl",
+      "uuid": "fd267378-4d1d-484f-ff52-77821ed10dc2",
+      "mapUrl": "/Game/Maps/Pitt/Pitt"
+    }
+  ],
+  "payloads": [
+    {
+      "id": 0,
+      "path": "native/rune/assets/recap-maps/val-00.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/12452a9d-48c3-0b02-e7eb-0381c3520404.png",
+      "source_sha256": "ac7f55b75ad6483045cce2ad305724cdfc646131a580d2b7d2d521edea9ca581",
+      "png_sha256": "81b86b584cdc73251c5e0bc41fddbace1621f5ea49682dcf3370b13e040b72be",
+      "width": 768,
+      "height": 432,
+      "bytes": 139266
+    },
+    {
+      "id": 1,
+      "path": "native/rune/assets/recap-maps/val-01.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/1c18ab1f-420d-0d8b-71d0-77ad3c439115.png",
+      "source_sha256": "f57c960a64f0507370c847d1dfdc21c07adce9e868d1faa7698ff314f79fe081",
+      "png_sha256": "44a7081cbf869b8702603306d8fd49323cc79726ae0f6744ac50190883499ac2",
+      "width": 768,
+      "height": 432,
+      "bytes": 172386
+    },
+    {
+      "id": 2,
+      "path": "native/rune/assets/recap-maps/val-02.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/1c7555fc-4bc6-3b98-9674-789d47ef6c50.png",
+      "source_sha256": "88b4019a4bf262f546c56060ae51b48a078e19835aee9369df6ad0dc1468fe5e",
+      "png_sha256": "882676a0ee5dd602d1800b9971883f3136b5718f461c15eaab6431ba8107e943",
+      "width": 768,
+      "height": 432,
+      "bytes": 169985
+    },
+    {
+      "id": 3,
+      "path": "native/rune/assets/recap-maps/val-03.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/1f10dab3-4294-3827-fa35-c2aa00213cf3.png",
+      "source_sha256": "6eeea7e5000e4423b3a01fdee0afa1d16622484aa431acf6dc4d911266a70a99",
+      "png_sha256": "46c54bee992b1ec9fe842ccf5aef56e2edc4ca0770888112d8c461cb8bfe0007",
+      "width": 768,
+      "height": 432,
+      "bytes": 129695
+    },
+    {
+      "id": 4,
+      "path": "native/rune/assets/recap-maps/val-04.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/224b0a95-48b9-f703-1bd8-67aca101a61f.png",
+      "source_sha256": "082d21e5302d943277910bcd0634fdd13cda93d67f13bbaca9b09c125c2cbedd",
+      "png_sha256": "823fb23cfa3594b6cbf0494f1ae41c879204895c7f32017ca9b141a5295ba5ca",
+      "width": 768,
+      "height": 432,
+      "bytes": 143956
+    },
+    {
+      "id": 5,
+      "path": "native/rune/assets/recap-maps/val-05.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/2bee0dc9-4ffe-519b-1cbd-7fbe763a6047.png",
+      "source_sha256": "b277d5a98afad1acfe098468377796cc8e849d75f698a9730e0f571831b3d8e8",
+      "png_sha256": "40a3c6735c415d45f45744b2d7709157e7984f45d68e2e4b85e17d60e40290d5",
+      "width": 768,
+      "height": 432,
+      "bytes": 212621
+    },
+    {
+      "id": 6,
+      "path": "native/rune/assets/recap-maps/val-06.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/2c09d728-42d5-30d8-43dc-96a05cc7ee9d.png",
+      "source_sha256": "0f058285154270b45787d8bf23629659e6ff8a38d99432fb078832216e52cf79",
+      "png_sha256": "cca22d2bb8bccbf8bb0e84372a45c56b7e211726d95f0eb894b4e6e25cad6b13",
+      "width": 768,
+      "height": 432,
+      "bytes": 148338
+    },
+    {
+      "id": 7,
+      "path": "native/rune/assets/recap-maps/val-07.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/2c9d57ec-4431-9c5e-2939-8f9ef6dd5cba.png",
+      "source_sha256": "1fc43b6c53436830e0346558ba33c63a4b0e14381a0e86ec461a7a6858707cba",
+      "png_sha256": "0e9fde455ce72a75cc8b5858ac99dd0eefb568824328cbf893558ff1204428be",
+      "width": 768,
+      "height": 432,
+      "bytes": 188049
+    },
+    {
+      "id": 8,
+      "path": "native/rune/assets/recap-maps/val-08.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/2fb9a4fd-47b8-4e7d-a969-74b4046ebd53.png",
+      "source_sha256": "371f3c0bd8f8cb7889700ad8fa363ee41353c9d0581b98fd2b2c913e19fc8f4f",
+      "png_sha256": "678271a9075a89f2dcdd24a23540841288eeacc0233448a4f78adc932118d7ba",
+      "width": 768,
+      "height": 432,
+      "bytes": 171196
+    },
+    {
+      "id": 9,
+      "path": "native/rune/assets/recap-maps/val-09.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/2fe4ed3a-450a-948b-6d6b-e89a78e680a9.png",
+      "source_sha256": "638a74501fbd3d759fd9e5a0918755cd61ca2bee9382ab25a6253ce15caf372a",
+      "png_sha256": "f1fe9d15f93db5b91b37acca4740a6e1cfe45d30f9e28542b1186b0f7eb58de8",
+      "width": 768,
+      "height": 432,
+      "bytes": 161440
+    },
+    {
+      "id": 10,
+      "path": "native/rune/assets/recap-maps/val-10.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/690b3ed2-4dff-945b-8223-6da834e30d24.png",
+      "source_sha256": "d857ec3f8cfd2a5c1c8a854b626ffb96bb2f49e519500591f4f35b744fe539b9",
+      "png_sha256": "1a2c6c8a78b83d3148d368df47dcab2b9ad4d76107afd6d17dbf580063b948c9",
+      "width": 768,
+      "height": 432,
+      "bytes": 157323
+    },
+    {
+      "id": 11,
+      "path": "native/rune/assets/recap-maps/val-11.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/756da597-416b-c0f2-f47b-afbdf28670bc.png",
+      "source_sha256": "c757bfe1651ef78dbd5aecbd6bf7872178f76f40ad6b75924f548519f00e8796",
+      "png_sha256": "f649336f5089924cba1512fa017d39e301048802a01a44eb138ebd137264f5e3",
+      "width": 768,
+      "height": 432,
+      "bytes": 133043
+    },
+    {
+      "id": 12,
+      "path": "native/rune/assets/recap-maps/val-12.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/7eaecc1b-4337-bbf6-6ab9-04b8f06b3319.png",
+      "source_sha256": "86927ba1937e16640aa108b8d0adce51c4ee12250401ccdde5fa8433270d6921",
+      "png_sha256": "2890b47e08b390475958fabc34b3b3ab7b4927867900d3d1e07b37038d28d773",
+      "width": 768,
+      "height": 432,
+      "bytes": 167390
+    },
+    {
+      "id": 13,
+      "path": "native/rune/assets/recap-maps/val-13.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/92584fbe-486a-b1b2-9faa-39b0f486b498.png",
+      "source_sha256": "9948766f1e2f9200214c40f10fed6af1e152910a048d29e0deded8d51272b797",
+      "png_sha256": "f7c6ac9482ec56ff9e3df65f4ba1234b7c7d250f9fe918b586e9ffe336b688c8",
+      "width": 768,
+      "height": 432,
+      "bytes": 170857
+    },
+    {
+      "id": 14,
+      "path": "native/rune/assets/recap-maps/val-14.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/b529448b-4d60-346e-e89e-00a4c527a405.png",
+      "source_sha256": "1ec44d0040929a90d77e10b730abe25de18ae1a5f711086140c19440a2761998",
+      "png_sha256": "3e41e8bbc68c5fa0117f6487323563e1771a5e590478e0dd02e0b9a3289fb0df",
+      "width": 768,
+      "height": 432,
+      "bytes": 154383
+    },
+    {
+      "id": 15,
+      "path": "native/rune/assets/recap-maps/val-15.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/d6336a5a-428f-c591-98db-c8a291159134.png",
+      "source_sha256": "5caed811175e7fdbcf60d75ba2ac8602deb3ebff0389244ed6d9c866764b94df",
+      "png_sha256": "3b777daa9ef00d7601587ca5c8aec43aa4d08e91e51838d421ee72fb58035afa",
+      "width": 768,
+      "height": 432,
+      "bytes": 136927
+    },
+    {
+      "id": 16,
+      "path": "native/rune/assets/recap-maps/val-16.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/d960549e-485c-e861-8d71-aa9d1aed12a2.png",
+      "source_sha256": "31db997c79e7f9653506e5f21634dde170b2ab507fe6a331f2d663320d0a754b",
+      "png_sha256": "9f785fef7ee6a6d4442060540742381aa78ff5ab1ec5a496a23fca9c6add168a",
+      "width": 768,
+      "height": 432,
+      "bytes": 183528
+    },
+    {
+      "id": 17,
+      "path": "native/rune/assets/recap-maps/val-17.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/dd3a1cd9-41b1-50ea-3bd6-a7bb3c5978bd.png",
+      "source_sha256": "e539e4ea81e39d13dac62314195a1dc5a1c9189e35a8fb9d4a22f98de286771c",
+      "png_sha256": "514e790125e53933dcf2c467ee20d0cd89d7953196e10e6647b2edabac6b1ebe",
+      "width": 768,
+      "height": 432,
+      "bytes": 142486
+    },
+    {
+      "id": 18,
+      "path": "native/rune/assets/recap-maps/val-18.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/de28aa9b-4cbe-1003-320e-6cb3ec309557.png",
+      "source_sha256": "a3533af32914bfa812ac87a8e2a576867dbf7348a7664735b63c7ff83e7a55ce",
+      "png_sha256": "f78352ece4aa84b295f1c0f36f8721b29e1c2232b18f1be4298e536bcd499b7f",
+      "width": 768,
+      "height": 432,
+      "bytes": 137038
+    },
+    {
+      "id": 19,
+      "path": "native/rune/assets/recap-maps/val-19.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/e2ad5c54-4114-a870-9641-8ea21279579a.png",
+      "source_sha256": "9e380c89430bad688c92559f3aa1c2d21208d7a90f460ebddd74751c7c702714",
+      "png_sha256": "f4f8875416a3afafd3a08cb49d195f8d8b945948e0609514efc7526548dc708c",
+      "width": 768,
+      "height": 432,
+      "bytes": 186014
+    },
+    {
+      "id": 20,
+      "path": "native/rune/assets/recap-maps/val-20.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/ee613ee9-28b7-4beb-9666-08db13bb2244.png",
+      "source_sha256": "38b8ae4da9f089e9c61c8a556b18e7ef011210efcb4f8119c6aa8b3173f266d0",
+      "png_sha256": "b35c3e68d48ce7047891349ef56940aa45c5dc5de12847d36adad86ce3f3bc70",
+      "width": 768,
+      "height": 432,
+      "bytes": 159141
+    },
+    {
+      "id": 21,
+      "path": "native/rune/assets/recap-maps/val-21.png",
+      "source": "src/peaks/ui/assets/riot/valorant/maps/fd267378-4d1d-484f-ff52-77821ed10dc2.png",
+      "source_sha256": "196a9f7156309646a92d5d36235b9c647253b6f67f641518e51609208426a170",
+      "png_sha256": "4d834cc958e5f89c1ddf8215b5c492695e44cfa73280782415ea35ad90d5842e",
+      "width": 768,
+      "height": 432,
+      "bytes": 160799
+    }
+  ]
+}

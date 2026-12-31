@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from peaks.adapters.riot.tft_client import TftPresenceRank
 from peaks.bridge import Bridge, _match_stats
 from peaks.domain.models import Account, Game, MatchRecord, MatchResult, RankInfo
 
@@ -631,6 +632,38 @@ def test_native_tft_refresh_repairs_persisted_unranked_without_api_key() -> None
     rank = repository.accounts["owned-puuid"].rank_for(Game.TFT)
     assert rank is not None and rank.label == "Gold III" and rank.rating == 68
     assert state["accounts"][0]["ranks"] == [{"game": "Teamfight Tactics", "tier": "gold", "division": "III", "rating": 68}]
+
+
+def test_standalone_tft_repairs_only_matching_cached_rank_and_survives_reload() -> None:
+    bridge, repository, _ = _bridge(_result())
+    for owner in ("owned-puuid", "other"):
+        repository.add_account(Account(owner, owner, "EUW", "EUW", owner, ranks=(
+            RankInfo(Game.TFT, "platinum", "IV", 0, peak_tier="diamond", peak_division="II"),
+            RankInfo(Game.LEAGUE_OF_LEGENDS, "silver", "IV", 43),
+        )))
+    bridge._load_database()
+    service = SimpleNamespace(
+        active_tft_rank=lambda: TftPresenceRank("owned-puuid", "EUW", "silver", "I"),
+        owned_league_snapshot=lambda _puuid: None,
+        owned_valorant_snapshot=lambda _puuid: None,
+    )
+    bridge._account_refresh_factory = lambda: service
+    bridge._refresh_owned_accounts_if_due()
+    expected = {"game": "Teamfight Tactics", "tier": "silver", "division": "I", "rating": None,
+                "peakTier": "diamond", "peakDivision": "II"}
+    assert expected in bridge.accounts[0]["ranks"]
+    bridge._load_database()
+    assert expected in bridge.accounts[0]["ranks"]
+    assert repository.accounts["other"].rank_for(Game.TFT).label == "Platinum IV"
+    assert repository.accounts["owned-puuid"].rank_for(Game.LEAGUE_OF_LEGENDS).rating == 43
+
+    service.owned_league_snapshot = lambda _: {"ranks": [{"game": "TFT", "tier": "Gold IV", "rating": 18}]}
+    bridge.handle("refresh", {"accountId": "owned-puuid"})
+    assert repository.accounts["owned-puuid"].rank_for(Game.TFT).label == "Gold IV"
+    service.owned_league_snapshot = lambda _: None
+    service.active_tft_rank = lambda: TftPresenceRank("owned-puuid", "EUW", "gold", "IV")
+    bridge.handle("refresh", {"accountId": "owned-puuid"})
+    assert repository.accounts["owned-puuid"].rank_for(Game.TFT).rating == 18
 
 
 def test_manual_refresh_reports_service_route_failure_instead_of_account_mismatch() -> None:

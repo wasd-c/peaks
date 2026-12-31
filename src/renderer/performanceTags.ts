@@ -13,9 +13,11 @@ interface TagWindow {
   aggregatedMatches?: number
 }
 
-type TagCategory = 'rounds' | 'aim' | 'impact' | 'support' | 'weapon' | 'form'
-interface Candidate extends PerformanceTag {
-  category: TagCategory
+export interface CategorizedTag extends PerformanceTag {
+  category: 'rounds' | 'aim' | 'impact' | 'support' | 'weapon' | 'form'
+}
+type TagCategory = CategorizedTag['category']
+interface Candidate extends CategorizedTag {
   priority: number
 }
 
@@ -84,7 +86,7 @@ function walkingOrbEvidence(stats: PlayerStats): Array<{kills: number; deaths: n
  * No entry, clutch, accuracy, AFK, smurf or cheating claims can be made from this data.
  * Every ratio requires its own complete denominator; absent fields never become zero.
  */
-export function selectPerformanceTags(stats: PlayerStats[], window: TagWindow): PerformanceTag[] {
+export function selectPerformanceTags(stats: PlayerStats[], window: TagWindow): CategorizedTag[] {
   const history = window.context === 'history'
   const sample = window.aggregatedMatches ?? stats.length
   if (stats.length === 0 || !isStatCount(sample) || sample < 1 || sample > 100
@@ -199,5 +201,5 @@ export function selectPerformanceTags(stats: PlayerStats[], window: TagWindow): 
       if (categories.has(candidate.category)) return false
       categories.add(candidate.category)
       return true
-    }).slice(0, 3).map(({label, detail}) => ({label: t(label), detail}))
+    }).slice(0, 3).map(({category, label, detail}) => ({category, label: t(label), detail}))
 }

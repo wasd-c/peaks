@@ -19,6 +19,8 @@ export function resolveMatchReport(
   const matchesSelection = (match: Match) => Boolean(selection.match.id)
     && match.id === selection.match.id && match.game === selection.match.game
   const owners = accounts.filter(account => account.owned !== false && account.matches?.some(matchesSelection))
+  // An archived report may only be recent for a different participant.
+  if (selection.accountId && !owners.some(owner => owner.id === selection.accountId)) return {match: selection.match}
   const account = owners.find(owner => owner.id === (selection.accountId ?? preferredAccountId)) ?? owners[0]
   const match = account?.matches?.find(matchesSelection)
     ?? [...accounts, ...followed].flatMap(owner => owner.matches ?? []).find(matchesSelection)

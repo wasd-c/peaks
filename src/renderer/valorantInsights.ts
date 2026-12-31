@@ -1,3 +1,5 @@
+import {profilePlayer} from './accountProfile'
+import {valorantModeName} from './valorantMode'
 import type {Match, MatchPlayer} from './types'
 
 export interface PerformanceBreakdown {
@@ -70,11 +72,6 @@ const resultKind = (result: string) => {
 }
 
 const playerIdentity = (player: MatchPlayer) => normalizeIdentity(player.riotId ?? player.name)
-
-function ownPlayer(match: Match, riotId: string) {
-  const players = (match.teams ?? []).flatMap(team => team.players)
-  return players.find(player => !player.hidden && playerIdentity(player) === normalizeIdentity(riotId))
-}
 
 function averageCombatScore(player?: MatchPlayer) {
   const score = player?.stats?.combatScore
@@ -170,7 +167,7 @@ export function valorantInsights(matches: Match[], riotId: string): ValorantInsi
 
   const trend = valorantMatches.map<MatchTrend>((match, index) => {
     const result = resultKind(match.result)
-    const player = ownPlayer(match, riotId)
+    const player = profilePlayer(match, riotId)
     const stats = player?.stats
     wins += result === 'win' ? 1 : 0
     losses += result === 'loss' ? 1 : 0
@@ -218,7 +215,7 @@ export function valorantInsights(matches: Match[], riotId: string): ValorantInsi
     return {
       id: match.id ?? `valorant-match-${index}`,
       map: match.map ?? 'Map unavailable',
-      mode: match.mode ?? 'Match',
+      mode: valorantModeName(match),
       result: match.result,
       score: match.score,
       kda: stats && [stats.kills, stats.deaths, stats.assists].some(value => value != null)

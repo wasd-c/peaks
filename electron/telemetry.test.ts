@@ -48,6 +48,7 @@ describe('optional bounded app diagnostics', () => {
     expect(safeTelemetryEvent('update.state', {state: 'private-stacktrace'}, '0.3.0', 'win32')).toBeNull()
   })
   it('covers tracked backend operations without copying sensitive fields', () => {
+    const localOnly = new Set(['close_locked_game', 'launch_locked_game', 'locked_riot_status'])
     for (const command of BACKEND_COMMANDS) {
       const event = safeTelemetryEvent('command.completed', {
         command, outcome: 'failure', duration_ms: 149,
@@ -55,7 +56,7 @@ describe('optional bounded app diagnostics', () => {
         token: 'private-token', cookies: {ssid: 'private-cookie'}, qrImage: 'private-image',
         error: new Error('private error'), payload: {key: 'private-api-key'},
       }, '0.3.0', 'win32')
-      expect(event).toEqual(command === 'locked_riot_status' ? null : {
+      expect(event).toEqual(localOnly.has(command) ? null : {
         event: 'command.completed', version: '0.3.0', platform: 'win32',
         command: command === 'account_activity' ? 'account' : command === 'account_match' ? 'match' : command, outcome: 'failure', duration_ms: 100,
         error_type: 'Unclassified',

@@ -40,7 +40,7 @@ describe('account profile presentation', () => {
     expect(html).not.toContain('Damage / round')
     expect(html).not.toContain('PrivateName')
   })
-  it.each([['League of Legends', 'League of Legends'], [undefined, 'Teamfight Tactics']] as const)(
+  it.each([['League of Legends', 'League of Legends'], [undefined, 'Teamfight Tactics'], ['ask', 'Teamfight Tactics']] as const)(
     'centers the effective favorite when the account preference is %s', (favoriteGame, center) => {
       const profile = {...account, favoriteGame}
       const state = {accounts: [profile], followed: [], searchHistory: [], currentMatch: {}, settings: {streamerMode: false}} as unknown as AppState

@@ -5,6 +5,7 @@ import {useCallback, useEffect, useRef, useState} from 'react'
 import {Button, Dialog, DialogHeader, FileInput, HStack, Icon, Layout, LayoutContent, LayoutFooter, VStack} from '../ui'
 import {Fingerprint, QrCode} from 'lucide-react'
 import {invoke} from '../bridge'
+import {riotSignInHint} from '../accountConnection'
 import {
   encodeQrImage,
   QR_IMAGE_ACCEPT,
@@ -20,7 +21,7 @@ interface PasteQrDialogProps {
   onOpenChange: (isOpen: boolean) => void
 }
 
-const userFacingError = (error: unknown) => (
+const userFacingError = (error: unknown) => riotSignInHint(error) ?? (
   error instanceof Error
     ? error.message.replace(/^Error invoking remote method '[^']+': Error:\s*/, '')
     : 'The QR image could not be connected'

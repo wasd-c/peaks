@@ -11,7 +11,7 @@ import {PlayerMatchCards} from '../components/PlayerMatchCards'
 import {fitsValorantRoster} from '../matchLayout'
 import {gameMode} from '../riotProfile'
 import type {Match, Player} from '../types'
-import {AuthenticatedScreen, resultColor, titleCase} from './shared'
+import {AuthenticatedScreen, resultColor} from './shared'
 
 export interface MatchDetailScreenProps {
   match: Match
@@ -25,7 +25,7 @@ export function MatchDetailScreen({match, region, onBack, onSelectPlayer}: Match
   const [isShareOpen, setShareOpen] = useState(false)
   const [tab, setTab] = useState('scoreboard')
   const activeTab = match.game === 'VALORANT' ? tab : 'scoreboard'
-  const mode = match.game === 'VALORANT' ? titleCase(match.mode ?? 'Match') : gameMode(match)
+  const mode = gameMode(match)
   const map = match.game === 'VALORANT' ? valorantMapName(match.map) : match.map ?? (match.game === 'Teamfight Tactics' ? 'Teamfight Tactics' : 'Map unavailable')
   const seconds = match.durationSeconds
   const duration = match.duration ?? (typeof seconds === 'number' && Number.isFinite(seconds) && seconds > 0

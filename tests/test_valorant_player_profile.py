@@ -138,6 +138,20 @@ def test_own_search_can_read_current_xp_and_prefer_it_to_old_match_level() -> No
     assert "/account-xp/v1/players/owner" in http.calls
 
 
+def test_search_profile_reads_target_card_from_completed_match_details() -> None:
+    http = ProfileHTTP()
+    detail = http.detail("shared-match")
+    players = detail["players"]
+    assert isinstance(players, list)
+    players[1]["playerIdentity"] = {"PlayerCardID": "F0DD8074-4675-88BB-4824-F9B8E9091B30"}
+    http.detail_override = detail
+
+    profile = client_for(http).player_profile("target")
+
+    assert profile is not None
+    assert profile.player_card_id == "f0dd8074-4675-88bb-4824-f9b8e9091b30"
+
+
 @pytest.mark.parametrize("target", ["", "bad/id", "bad\nidentity", " target", "a" * 129])
 def test_invalid_target_never_schedules_requests(target: str) -> None:
     http = ProfileHTTP()

@@ -16,6 +16,17 @@ ROOT = Path(__file__).resolve().parents[1]
 INSTALLED_FILES = ("Peaks.exe", "resources/app.asar", "resources/backend/PeaksBridge.exe")
 
 
+def installed_files(version: str) -> tuple[str, ...]:
+    if version.split(".")[0] == "0":
+        return INSTALLED_FILES
+    return (
+        "Peaks.exe",
+        "_internal/peaks-rune-daily.exe",
+        "_internal/peaks-webdriver.exe",
+        "_internal/packaging/rune.version",
+    )
+
+
 def _digest(path: Path, algorithm: str) -> bytes:
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, algorithm).digest()
@@ -65,9 +76,15 @@ def main() -> None:
     package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     files = verify(args.directory, package["version"])
     installed = args.directory / "win-unpacked"
+    paths = installed_files(package["version"])
+    if (
+        paths != INSTALLED_FILES
+        and (installed / paths[-1]).read_text(encoding="ascii").strip() != package["version"]
+    ):
+        raise ValueError("Mismatched native version")
     manifest = {
         "version": package["version"],
-        "files": {name: _digest(installed / name, "sha256").hex() for name in INSTALLED_FILES},
+        "files": {name: _digest(installed / name, "sha256").hex() for name in paths},
     }
     manifest_path = args.directory / "installed-files-sha256.json"
     manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")

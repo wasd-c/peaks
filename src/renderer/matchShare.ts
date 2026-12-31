@@ -1,6 +1,7 @@
 import type {Account, Match, MatchPlayer} from './types'
 import {historicalPerformanceTags, playerPerformanceTags} from './matchAnalytics'
 import {displayText, t} from './i18n'
+import {valorantModeName} from './valorantMode'
 
 export interface MatchShareTag {
   label: string
@@ -68,7 +69,7 @@ export function matchShareSummary(
     game: match.game,
     result: match.result,
     map: match.map,
-    mode: match.mode ?? 'Match',
+    mode: match.game === 'VALORANT' ? valorantModeName(match) : match.mode ?? 'Match',
     score: match.score ?? '—',
     duration: match.duration ?? '—',
     tags: shareTags(player, match.game),

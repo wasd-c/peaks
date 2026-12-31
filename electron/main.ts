@@ -13,7 +13,7 @@ import {
   isBackendCommand,
   localRiotConnectPayload,
 } from './security'
-import {rejectPendingBackendRequests, resolveBackendLaunch} from './runtime'
+import {backendExitError, rejectPendingBackendRequests, resolveBackendLaunch} from './runtime'
 import {createSensitiveClipboard} from './sensitiveClipboard'
 import {DiscordPresence} from './discordPresence'
 import {DiscordActivityHeartbeat} from './discordActivityHeartbeat'
@@ -105,18 +105,41 @@ function startBackend() {
   // Python writes sanitized diagnostics to its rotating peaks.log. Do not copy
   // arbitrary library stderr/tracebacks (which can contain credentials) to Electron.
   child.stderr.resume()
+  // The process may refuse a profile lease while a first state request is
+  // being written. Do not crash the shell on the broken stdin pipe, and let
+  // the exit event provide the more useful refusal reason. If a pipe fails
+  // without process exit, bound the wait and stop only this owned child.
+  let pipeFailure: NodeJS.Timeout | undefined
+  child.stdin.on('error', () => {
+    if (pipeFailure || backend !== child) return
+    pipeFailure = setTimeout(() => {
+      if (backend !== child) return
+      backend = null
+      gameLaunchPending = false
+      discordPresence?.clear()
+      rejectPendingBackendRequests(pending, backendExitError(child.exitCode))
+      child.kill()
+    }, 1000)
+    pipeFailure.unref()
+  })
   child.on('error', error => {
+    clearTimeout(pipeFailure)
+    if (backend !== child) return
     telemetry?.track('backend.failed', {reason: (error as NodeJS.ErrnoException).code})
     discordPresence?.clear()
     console.error('[backend] launch failed')
-    if (backend === child) { backend = null; gameLaunchPending = false }
+    backend = null
+    gameLaunchPending = false
     rejectPendingBackendRequests(pending, typedError('Peaks service could not start', 'BackendUnavailable'))
   })
   child.on('exit', code => {
+    clearTimeout(pipeFailure)
+    if (backend !== child) return
     telemetry?.track('backend.stopped', {reason: quitting ? 'quit' : code === 0 ? 'clean' : 'error'})
     discordPresence?.clear()
-    if (backend === child) { backend = null; gameLaunchPending = false }
-    rejectPendingBackendRequests(pending, typedError('Peaks service stopped', 'BackendStopped'))
+    backend = null
+    gameLaunchPending = false
+    rejectPendingBackendRequests(pending, backendExitError(code))
   })
 }
 

@@ -1,5 +1,62 @@
 # Peaks packaging
 
+## Peaks 1.x on Windows
+
+Use Windows x64, PowerShell 7, Rust stable with the x64 MSVC target,
+Visual Studio C++ Build Tools, Node 24, Python 3.13, uv and Chrome or Edge.
+Keep the version in the Node, Python and native manifests and lockfiles,
+`src/peaks/__init__.py` and `packaging/rune.version` in sync.
+
+```powershell
+npm ci
+uv sync --dev --locked
+npm run package:win
+```
+
+This builds the daily native UI and browser helper, freezes the Python
+supervisor, verifies the inventory, renames the supervisor to `Peaks.exe`
+and tests it with an isolated profile before packaging. The per-user
+NSIS installer retains the 0.7.x app ID `local.peaks.desktop`.
+The output includes the installer, its blockmap, `latest.yml`,
+`installed-files-sha256.json` and `SHA256SUMS.txt`. Upload all five
+files from the same `release/peaks-<version>-<timestamp>/github`
+directory without renaming them. Use a stable `v<version>` tag and
+mark it as the latest release. Keep the release in draft until every
+file is present. The build never publishes.
+
+To test a candidate against an installed 0.7.x updater, run
+`node scripts/test_legacy_update.mjs <github-directory>` on a machine
+with the matching cached installer and blockmap. Alternatively pass a
+second directory containing the previous installer, its blockmap and
+the extracted `resources/app.asar` and `resources/app-update.yml`.
+The harness checks full and differential downloads over loopback and
+intercepts process launch. Verify actual installation, relaunch,
+matching installed hashes, PIN, history and Riot sign-in separately on
+a test machine. Preserve both profile directories when testing rollback.
+
+To exercise the installer on a disposable GitHub-hosted Windows VM,
+create a draft targeting the full commit SHA and attach its five files.
+Run **Peaks CI** on that same commit with `publish` off and the verified
+installer SHA-256 in `upgrade_sha256`. This job installs 0.7.6, creates
+a synthetic profile with its bundled backend and applies the draft NSIS
+update silently. It checks the relaunch, copied vault, original files,
+installed hashes, shortcuts and startup smoke test. It never publishes.
+
+## Separate Rune preview channel
+
+The [Rune build](../docs/rune-daily.md#build-and-verification) has a separate application directory, profile, version and release channel. Use the x64 MSVC Rust toolchain, Python 3.13, `uv`, NSIS 3 and an installed Chrome or Edge. Set `PEAKS_MAKENSIS` to the full path of `makensis.exe` if it is outside PATH and the local electron-builder cache. From the repository root, build and verify a local candidate with
+
+```powershell
+uv sync --locked --group rune
+./scripts/build_rune_daily.ps1 -Distribution
+```
+
+Each successful run writes the installer, portable ZIP and `SHA256SUMS.txt` to `release/rune-local-<timestamp>/distribution`. The build verifies the helper and UI, exercises an isolated installation, checks shortcut targets and removal, and compares all ZIP entries to the original files. Keep the unpacked application's `_internal` folder next to `Peaks Rune.exe`.
+
+For a signed build, use `-Signed -Distribution` on a Windows signing runner configured for [sign.ps1](sign.ps1). Set the desired version in [rune.version](rune.version) before building. Unsigned distribution is limited to versions ending in `-rc.N`. Stable tags use `rune-vX.Y.Z` and the installer asset name must be `Peaks-Rune-Setup-X.Y.Z-x64.exe`. The build does not publish. Verify a clean install, upgrade, rollback and live game session separately before publishing.
+
+## Electron packaging
+
 The Electron package contains two application runtimes: Electron's renderer
 and main process, plus a dedicated PyInstaller **onedir** backend. Patchright's
 pinned headed Chromium is staged as a separate Electron resource. Keeping the
@@ -11,7 +68,7 @@ auditable and gives Windows endpoint protection stable files to inspect.
 Use Node.js 22.12 or later, a native Python 3.13 environment, and `uv`:
 
 ```powershell
-uv sync --dev --locked
+uv sync --dev --locked --group electron
 npm ci
 npm run build
 ```
@@ -63,31 +120,7 @@ used only for build-time dependency validation. Release owners must still
 review redistribution terms, corresponding-source obligations, and the update
 policy.
 
-## Electron Windows installer
-
-After native Windows tests, build the configured NSIS installer with:
-
-```powershell
-npm run package:win -- --publish never
-```
-
-This command repeats the clean runtime staging and smoke checks before Electron
-Builder creates the installer. Test the resulting installer under a non-admin
-Windows account with no Python installation and no Patchright browser cache.
-
-Before attaching a build to a GitHub release, run:
-
-```powershell
-uv run python scripts/verify_update_artifacts.py release/electron
-```
-
-It checks the package version, installer size, SHA-512 hashes and blockmap, then
-writes `installed-files-sha256.json` from the three installed application files
-and creates `SHA256SUMS.txt`. Keep only the installer for the current version in
-that output directory. Upload the `.exe`, its `.exe.blockmap`, `latest.yml`,
-`installed-files-sha256.json`, and `SHA256SUMS.txt` together without renaming them.
-Peaks reads public releases from
-`wasd-c/peaks`; the application contains no GitHub credential.
+## Windows release workflow
 
 The CI package steps use `--publish never` and a read-only repository token.
 Publishing a release is a separate maintainer action: create `v<version>` at the
@@ -147,9 +180,9 @@ executables/DLLs as appropriate, then sign the macOS bundle recursively.
 ## Release checks
 
 `.github/workflows/ci.yml` installs locked JavaScript and Python dependencies,
-runs Ruff, mypy, pytest, ESLint, Vitest and TypeScript, then builds the current
-Electron application. Both platforms smoke-test the frozen Python bridge,
-pinned browser, and packaged Electron renderer. Windows produces the NSIS
+runs Ruff, mypy, pytest, ESLint, Vitest and TypeScript, and builds the
+web renderer. Windows also runs the native test suite and exercises the
+packaged native supervisor with a temporary profile. Windows produces the NSIS
 installer, blockmap, verified updater metadata, and SHA-256 checksums. macOS
 produces a DMG, ZIP, updater metadata, and checksums. These are uploaded as CI
 artifacts, never automatically published as a GitHub release.
@@ -158,3 +191,18 @@ Riot Client integration still needs a real Windows installation for manual
 release testing. Electron release inspection should confirm that the runtime
 manifest, frozen bridge, Patchright driver, and exactly one pinned headed
 Chromium revision are present, while `.links` and build-machine paths are not.
+
+## Optional Windows bridge source-data trim
+
+The default bridge freeze is unchanged. For the separately reviewed Windows
+AMD64 Python 3.13.17 dependency set only, set
+`PEAKS_BRIDGE_TRIM_REDUNDANT_PYTHON_SOURCES=1` at build time to omit 171
+redundant `.py` data copies whose compiled modules remain in the PYZ. The
+build compares both collection plans and validates exact source and compiled
+module hashes against `bridge_source_trim_manifest.json`, keeping the two
+Patchright build hooks and all native/runtime files. Any mismatch fails the
+opt-in build; unset the flag (or set to `0`) to use the original path.
+The measured full onedir bridge saves 2.737 MiB; see
+`native/rune/qa/candidates/freeze-source-trim-candidate.md` for the controlled
+synthetic A/B and integration evidence. A successful smoke alone does not
+attest live Riot authentication, the installer, or the signed migration.

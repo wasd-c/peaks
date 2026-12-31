@@ -155,6 +155,7 @@ class ValorantMatchPlayer:
     overall_stats: Mapping[str, Any] | None = None
     stats_loading: bool = False
     impact: Mapping[str, int] | None = None
+    performance_score: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -196,6 +197,7 @@ class ValorantPlayerProfile:
     rank: ValorantRank | None = None
     level: int | None = None
     matches: tuple[ValorantMatchSummary, ...] = ()
+    player_card_id: str | None = None
 
 
 def _string(value: object) -> str | None:
@@ -682,6 +684,33 @@ def _match_detail_name_subjects(payload: Mapping[str, Any]) -> tuple[str, ...]:
     return _bounded_subjects(subjects)
 
 
+def _subject_player_card_id(payload: Mapping[str, Any], subject: str) -> str | None:
+    """Read one participant's equipped card id from a match-detail payload."""
+
+    players = payload.get("players")
+    if not isinstance(players, list):
+        players = payload.get("Players")
+    if not isinstance(players, list):
+        return None
+    for player in players[:MAX_LIVE_PLAYERS]:
+        if not isinstance(player, Mapping):
+            continue
+        if _mapping_text(player, "subject", "Subject", "puuid", "Puuid") != subject:
+            continue
+        identity = player.get("playerIdentity")
+        if not isinstance(identity, Mapping):
+            identity = player.get("PlayerIdentity")
+        for source in (identity, player):
+            if not isinstance(source, Mapping):
+                continue
+            for key in ("playerCardId", "PlayerCardID", "playerCard", "PlayerCard"):
+                card = normalize_player_card_id(source.get(key))
+                if card is not None:
+                    return card
+        return None
+    return None
+
+
 def _match_player_damage(player: Mapping[str, Any]) -> int | None:
     rounds = player.get("roundDamage")
     if not isinstance(rounds, list):
@@ -697,6 +726,44 @@ def _match_player_damage(player: Mapping[str, Any]) -> int | None:
     return sum(values) if values else None
 
 
+def _performance_scores(payload: Mapping[str, Any], players: list[Any]) -> dict[str, float]:
+    """Patch 13.06 player scores. Never approximate Performance Score from ACS.
+
+    The current wire field is temporary. Require an eligible queue, explicit
+    telemetry flag and a match MVP consistent with the maximum before using it.
+    """
+    info = payload.get("matchInfo")
+    if not isinstance(info, Mapping) or str(info.get("queueID") or info.get("queueId")).casefold() not in (
+        "competitive", "unrated", "swiftplay", "premier"
+    ):
+        return {}
+    official = {}
+    provisional = {}
+    for player in players[:MAX_LIVE_PLAYERS]:
+        if not isinstance(player, Mapping):
+            continue
+        subject = _mapping_text(player, "subject", "Subject", "puuid", "Puuid")
+        if not subject:
+            continue
+        scores = player.get("scores")
+        scores = scores if isinstance(scores, Mapping) else {}
+        stats = player.get("stats")
+        stats = stats if isinstance(stats, Mapping) else {}
+        named = scores.get("performanceScore", player.get("performanceScore", stats.get("performanceScore")))
+        if type(named) in (float, int) and 0 <= named <= 500:
+            official[subject] = float(named)
+        value = scores.get("TempValueF")
+        if isinstance(value, (float, int)) and not isinstance(value, bool) and 0 <= value <= 500:
+            provisional[subject] = float(value)
+    if official:
+        return official
+    mvp = payload.get("matchMvp")
+    if (payload.get("hasTempValues") is True and isinstance(mvp, str)
+            and mvp in provisional and provisional[mvp] == max(provisional.values())):
+        return provisional
+    return {}
+
+
 def _match_players(
     payload: Mapping[str, Any],
     *,
@@ -710,6 +777,7 @@ def _match_players(
     if not isinstance(values, list):
         return ()
     round_analytics = parse_round_analytics(payload)
+    performance = _performance_scores(payload, values)
     result: list[ValorantMatchPlayer] = []
     parties: dict[str, str] = {}
     for player in values[:MAX_LIVE_PLAYERS]:
@@ -780,6 +848,7 @@ def _match_players(
                 deaths=_mapping_int(stats, "deaths", "Deaths"),
                 assists=_mapping_int(stats, "assists", "Assists"),
                 combat_score=total_score,
+                performance_score=performance.get(subject or ""),
                 rounds_played=rounds_played,
                 headshots=headshots if headshots is not None else getattr(shot_analytics, "headshots", None),
                 bodyshots=bodyshots if bodyshots is not None else getattr(shot_analytics, "bodyshots", None),
@@ -825,6 +894,10 @@ def parse_match_details(
     queue_id = (
         _mapping_text(info, "queueID", "queueId", "QueueID") or fallback.queue_id
     )
+    if not queue_id:
+        flow = _mapping_text(info, "provisioningFlowID", "provisioningFlowId", "ProvisioningFlowID")
+        if flow and flow.casefold() == "customgame":
+            queue_id = "custom"
     free_for_all = is_free_for_all(queue_id, _mapping_text(info, "gameMode", "GameMode", "modeId", "ModeID"))
 
     own_team_id: str | None = None
@@ -1299,6 +1372,7 @@ class ValorantClient:
 
         details: dict[str, Mapping[str, Any]] = {}
         name_subjects: list[str] = []
+        player_card_id: str | None = None
         for match in history:
             if not budget.take():
                 break
@@ -1319,6 +1393,8 @@ class ValorantClient:
             ):
                 continue
             details[match.match_id] = detail
+            if player_card_id is None:
+                player_card_id = _subject_player_card_id(detail, subject)
             name_subjects.extend(_match_detail_name_subjects(detail))
         # A single batch resolves shared participants across reports. Larger
         # pages use bounded batches and stop at the same overall request budget.
@@ -1343,9 +1419,14 @@ class ValorantClient:
                     for team in parsed_match.teams for player in team.players
                     if player.self and player.account_level is not None
                 ), None)
-        if rank is None and level is None and not matches:
+        if rank is None and level is None and not matches and player_card_id is None:
             return None
-        return ValorantPlayerProfile(rank=rank, level=level, matches=tuple(matches))
+        return ValorantPlayerProfile(
+            rank=rank,
+            level=level,
+            matches=tuple(matches),
+            player_card_id=player_card_id,
+        )
 
     def rank_optional(self, season_id: str | None = None) -> ValorantRank | None:
         """Return rank data or ``None`` when the local service is unavailable.

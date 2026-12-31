@@ -38,7 +38,7 @@ describe('account and watched-player collections', () => {
   })
   it('shows accounts from every game without a game selector', () => {
     const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={state}>
-      <OverviewScreen state={state} view="grid" onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+      <OverviewScreen state={state} view="grid" onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} onSignOut={noop} />
     </PlayerPrivacyProvider></LayerProvider>)
     state.accounts.forEach(account => expect(html).toContain(account.riotId))
     expect(html).toContain('Find an account')
@@ -60,7 +60,7 @@ describe('account and watched-player collections', () => {
       ]},
     ]}
     const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={gridState}>
-      <OverviewScreen state={gridState} view="grid" onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+      <OverviewScreen state={gridState} view="grid" onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} onSignOut={noop} />
     </PlayerPrivacyProvider></LayerProvider>)
     expect(html.match(/aria-current="true"/g)).toHaveLength(1)
     expect(html).toMatch(/aria-label="Account1#TEST" aria-current="true"/)
@@ -80,7 +80,7 @@ describe('account and watched-player collections', () => {
       {...state.accounts[0], ranks: [{game: 'VALORANT', tier: 'Radiant'}, {game: 'Teamfight Tactics', tier: 'Challenger'}]},
     ]}
     const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={gridState}>
-      <OverviewScreen state={gridState} view="grid" onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+      <OverviewScreen state={gridState} view="grid" onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} onSignOut={noop} />
     </PlayerPrivacyProvider></LayerProvider>)
     expect(html).toContain('aria-label="VALORANT" style="grid-column:1"')
     expect(html).toContain('aria-label="Teamfight Tactics" style="grid-column:2"')
@@ -92,7 +92,7 @@ describe('account and watched-player collections', () => {
   it('loops the carousel around the signed-in account and offers both arrows', () => {
     const carouselState = {...state, activeAccountId: 'account-1'}
     const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={carouselState}>
-      <OverviewScreen state={carouselState} view="carousel" onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+      <OverviewScreen state={carouselState} view="carousel" onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} onSignOut={noop} />
     </PlayerPrivacyProvider></LayerProvider>)
     expect(html).toContain('pd-account-carousel__track')
     // Repeats on either side make the loop; only one copy is exposed to assistive technology.
@@ -114,7 +114,7 @@ describe('account and watched-player collections', () => {
       equippedIcons: {valorant: 'f0dd8074-4675-88bb-4824-f9b8e9091b30'},
     }]}
     const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={accountState}>
-      <OverviewScreen state={accountState} view={view} onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+      <OverviewScreen state={accountState} view={view} onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} onSignOut={noop} />
     </PlayerPrivacyProvider></LayerProvider>)
     expect(html).toContain(`/f0dd8074-4675-88bb-4824-f9b8e9091b30-${asset}.webp`)
     if (view === 'carousel') expect(html).toContain('data-art="banner"')
@@ -122,12 +122,14 @@ describe('account and watched-player collections', () => {
 
   it.each(['grid', 'carousel'] as const)('shows launch targets and local-only markers in %s', view => {
     const launchState: AppState = {...state, settings: {...state.settings, gameLaunchMode: 'favorite', favoriteGame: 'VALORANT'},
-      accounts: [{...state.accounts[0], favoriteGame: 'Teamfight Tactics', localOnly: true}, state.accounts[1]]}
+      accounts: [{...state.accounts[0], favoriteGame: 'Teamfight Tactics', localOnly: true}, state.accounts[1],
+        {...state.accounts[2], favoriteGame: 'ask'}]}
     const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={launchState}>
-      <OverviewScreen state={launchState} view={view} onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+      <OverviewScreen state={launchState} view={view} onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} onSignOut={noop} />
     </PlayerPrivacyProvider></LayerProvider>)
     expect(html).toContain('aria-label="Start Teamfight Tactics with Account0#TEST"')
     expect(html).toContain('aria-label="Start VALORANT with Account1#TEST"')
+    expect(html).toContain('aria-label="Use Account2#TEST"')
     expect(html).toContain('pd-account-local-marker')
   })
 
@@ -138,11 +140,24 @@ describe('account and watched-player collections', () => {
       accounts: state.accounts.slice(0, 2).map(account => ({...account, canConnectQr: false, localOnly: true})),
     }
     const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={localState}>
-      <OverviewScreen state={localState} view={view} onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} />
+      <OverviewScreen state={localState} view={view} onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} onSignOut={noop} />
     </PlayerPrivacyProvider></LayerProvider>)
     expect(html).toContain('aria-label="Start VALORANT with Account0#TEST"')
+    expect(html).toContain('aria-label="Sign out of Riot"')
     expect(html).toContain('aria-label="Connect Account1#TEST"')
     expect(html).not.toContain('aria-label="Start VALORANT with Account1#TEST"')
+  })
+
+  it.each(['grid', 'carousel'] as const)('shows dedicated actions for the signed-in account in %s with launch on sign-in off', view => {
+    const activeState: AppState = {...state, activeAccountId: 'account-0', settings: {...state.settings, gameLaunchMode: 'off'}}
+    const html = renderToStaticMarkup(<LayerProvider><PlayerPrivacyProvider state={activeState}>
+      <OverviewScreen state={activeState} view={view} onView={noop} onSelect={noop} onAdd={noop} onUse={noop} onEdit={noop} onSignOut={noop} />
+    </PlayerPrivacyProvider></LayerProvider>)
+    expect(html).toMatch(/aria-haspopup="dialog"[^>]*aria-label="Start a game with Account0#TEST"/)
+    expect(html).toContain('aria-label="Sign out of Riot"')
+    expect(html).toContain('aria-label="Edit Account0#TEST"')
+    expect(html).toContain('aria-label="Use Account1#TEST"')
+    expect(html).not.toContain('aria-label="Use Account0#TEST"')
   })
 
   it('keeps all watched players available without a game picker', () => {

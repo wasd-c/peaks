@@ -2,23 +2,24 @@ import {Button, FullscreenOverlay} from '../ui'
 import {t, useLocale} from '../i18n'
 import {gameProfileIcon} from '../profileAssets'
 import type {Game} from '../types'
-
-const games: readonly Game[] = ['VALORANT', 'League of Legends', 'Teamfight Tactics']
+import {launchableGames} from '../gameLaunch'
 
 /** Asked before an account is used: which game to launch, or (corner close) none. */
-export function GameChooser({isOpen, onChoose, onCancel}: {
+export function GameChooser({isOpen, canSkip = true, onChoose, onCancel}: {
   isOpen: boolean
+  canSkip?: boolean
   /** `null` when the chooser is dismissed: use the account without launching a game. */
   onChoose: (game: Game | null) => void
   /** Abandon using the account altogether. */
   onCancel: () => void
 }) {
   useLocale()
-  return <FullscreenOverlay isOpen={isOpen} onClose={() => onChoose(null)}
-    label={t('Choose a game to launch')} closeLabel={t('Do not launch a game')} closeText={t('Skip')}>
+  return <FullscreenOverlay isOpen={isOpen} onClose={canSkip ? () => onChoose(null) : onCancel}
+    label={t('Choose a game to launch')} closeLabel={t(canSkip ? 'Do not launch a game' : 'Close')}
+    closeText={canSkip ? t('Skip') : undefined}>
     <div className="pd-game-chooser-layout">
     <div className="pd-game-chooser">
-      {games.map(game => <Button key={game} className="pd-game-chooser__game" variant="ghost"
+      {launchableGames.map(game => <Button key={game} className="pd-game-chooser__game" variant="ghost"
         label={t('Launch {{game}}', {game})} onClick={() => onChoose(game)} hasTooltip={false}>
         <img className="pd-game-chooser__logo" src={gameProfileIcon(game)} alt="" />
         <span className="pd-game-chooser__name">{game}</span>

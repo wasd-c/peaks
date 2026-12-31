@@ -1,5 +1,5 @@
 import {Button, HStack, Icon, Spinner, Text, VStack} from '../ui'
-import {Check, Pencil, UserRound} from 'lucide-react'
+import {Check, UserRound} from 'lucide-react'
 import type {Account, Game} from '../types'
 import {resolveAccountIcon} from '../accountIcons'
 import {accountRegionForGame} from '../accountRegions'
@@ -9,10 +9,11 @@ import {gameProfileIcon} from '../profileAssets'
 import {favoriteGameFor, profileRankGames} from '../riotProfile'
 import {rankLabel} from '../screens/shared'
 import {AccountRankEmblem} from './AccountRankEmblem'
-import {AccountUseButton, LocalAccountMarker} from './AccountPickerControls'
+import {AccountActions, LocalAccountMarker} from './AccountPickerControls'
 import {usePlayerPrivacy} from './PlayerPrivacy'
+import {RiotAccountName} from './RiotAccountName'
 
-export function AccountSelectionTile({account, isActive = false, globalFavoriteGame, launchGame, phase, isBusy, onUse, onEdit, onSelect}: {
+export function AccountSelectionTile({account, isActive = false, globalFavoriteGame, launchGame, phase, isBusy, onUse, onEdit, onSignOut, onSelect}: {
   account: Account
   isActive?: boolean
   globalFavoriteGame?: Game
@@ -21,6 +22,7 @@ export function AccountSelectionTile({account, isActive = false, globalFavoriteG
   isBusy: boolean
   onUse: () => void
   onEdit: () => void
+  onSignOut: () => void
   onSelect: () => void
 }) {
   useLocale()
@@ -45,9 +47,11 @@ export function AccountSelectionTile({account, isActive = false, globalFavoriteG
         {account.localOnly && <LocalAccountMarker />}
       </div>
       <VStack className="pd-account-tile__identity" align="center" width="100%" gap={0}>
-        <Text className="pd-account-tile__name" weight="semibold" aria-hidden="true">{name}</Text>
+        <HStack className="pd-account-tile__short-name" align="center" justify="center" gap={1.5} width="100%" aria-hidden="true">
+          <Text className="pd-account-tile__name" weight="semibold"><RiotAccountName name={name} hasTotp={account.hasTotp} /></Text>
+        </HStack>
         <HStack className="pd-account-tile__full-name" align="center" justify="center" gap={1.5} width="100%">
-          <Text className="pd-account-tile__riot-id" weight="semibold">{identity}</Text>
+          <Text className="pd-account-tile__name" weight="semibold"><RiotAccountName name={identity} hasTotp={account.hasTotp} /></Text>
           {region && <Text className="pd-account-tile__region" type="supporting">{region}</Text>}
         </HStack>
       </VStack>
@@ -58,10 +62,9 @@ export function AccountSelectionTile({account, isActive = false, globalFavoriteG
           <AccountRankEmblem game={rank.game} rank={rankLabel(rank)} romanDivision />
         </div>)}
       </div>}
-      <HStack className="pd-account-tile__actions" gap={2} width="100%">
-        <AccountUseButton className="pd-account-tile__use" account={account} identity={identity} isActive={isActive} game={launchGame} onClick={onUse} isDisabled={isBusy} />
-        <Button variant="secondary" icon={<Icon icon={Pencil} />} isIconOnly label={t('Edit {{name}}', {name: identity})} tooltip={t('Edit')} onClick={onEdit} isDisabled={isBusy} />
-      </HStack>
+      <AccountActions className="pd-account-tile__actions" useClassName="pd-account-tile__use"
+        account={account} identity={identity} isActive={isActive} game={launchGame} isDisabled={isBusy}
+        onUse={onUse} onEdit={onEdit} onSignOut={onSignOut} />
     </VStack>
     {phase && <VStack className="pd-account-tile__status" align="center" justify="center" gap={3} role="status" aria-live="polite"
       aria-label={phase === 'pending' ? t('Waiting for Riot approval') : t('Approved by Riot')}>

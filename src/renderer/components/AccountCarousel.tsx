@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent} from 'react'
-import {ArrowUpRight, Check, ChevronLeft, ChevronRight, Pencil, UserRound} from 'lucide-react'
+import {ArrowUpRight, Check, ChevronLeft, ChevronRight, UserRound} from 'lucide-react'
 import type {Account, Game} from '../types'
 import type {AccountConnection} from '../accountConnection'
 import {resolveAccountIcon} from '../accountIcons'
@@ -10,8 +10,9 @@ import {championArtwork, gameProfileIcon} from '../profileAssets'
 import {rankLabel} from '../screens/shared'
 import {Button, HStack, Icon, Spinner, StatusDot, Text, VStack} from '../ui'
 import {AccountRankEmblem} from './AccountRankEmblem'
-import {AccountUseButton, LocalAccountMarker} from './AccountPickerControls'
+import {AccountActions, LocalAccountMarker} from './AccountPickerControls'
 import {usePlayerPrivacy} from './PlayerPrivacy'
+import {RiotAccountName} from './RiotAccountName'
 import './accountCarousel.css'
 
 /** How far, in slides, the depth effect reaches on either side of the centre. */
@@ -24,7 +25,7 @@ export function loopCopies(count: number) {
   return count > 1 ? Math.max(3, 2 * Math.ceil(FILL / count) + 1) : 1
 }
 
-export function AccountCarousel({accounts, activeAccountId, connection, launchGameFor, onSelect, onUse, onEdit}: {
+export function AccountCarousel({accounts, activeAccountId, connection, launchGameFor, onSelect, onUse, onEdit, onSignOut}: {
   accounts: Account[]
   activeAccountId?: string | null
   connection?: AccountConnection | null
@@ -32,6 +33,7 @@ export function AccountCarousel({accounts, activeAccountId, connection, launchGa
   onSelect: (account: Account) => void
   onUse: (account: Account) => void
   onEdit: (account: Account) => void
+  onSignOut: (account: Account) => void
 }) {
   useLocale()
   const {displayName} = usePlayerPrivacy()
@@ -181,7 +183,8 @@ export function AccountCarousel({accounts, activeAccountId, connection, launchGa
         index={index % count} count={count} isHidden={index !== current && (copy !== Math.floor(copies / 2) || account.id === currentAccount?.id)}
         isCurrent={index === current} isActive={account.id === activeAccountId} launchGame={launchGameFor?.(account)}
         phase={connection?.accountId === account.id ? connection.phase : undefined} isBusy={Boolean(connection)}
-        onFocus={() => scrollToIndex(index)} onSelect={() => onSelect(account)} onUse={() => onUse(account)} onEdit={() => onEdit(account)} />)}
+        onFocus={() => scrollToIndex(index)} onSelect={() => onSelect(account)} onUse={() => onUse(account)}
+        onEdit={() => onEdit(account)} onSignOut={() => onSignOut(account)} />)}
     </div>
     {loops ? <HStack className="pd-account-carousel__navigation" align="center" justify="center" gap={3}>
       <Button className="pd-account-carousel__arrow" variant="secondary" isIconOnly aria-controls={trackId}
@@ -201,7 +204,7 @@ export function AccountCarousel({accounts, activeAccountId, connection, launchGa
   </div>
 }
 
-function AccountSlide({account, index, count, isHidden, isCurrent, isActive, launchGame, phase, isBusy, onFocus, onSelect, onUse, onEdit}: {
+function AccountSlide({account, index, count, isHidden, isCurrent, isActive, launchGame, phase, isBusy, onFocus, onSelect, onUse, onEdit, onSignOut}: {
   account: Account
   index: number
   count: number
@@ -215,6 +218,7 @@ function AccountSlide({account, index, count, isHidden, isCurrent, isActive, lau
   onSelect: () => void
   onUse: () => void
   onEdit: () => void
+  onSignOut: () => void
 }) {
   const {displayName, enabled: privateMode} = usePlayerPrivacy()
   const identity = displayName(account.riotId)
@@ -252,7 +256,9 @@ function AccountSlide({account, index, count, isHidden, isCurrent, isActive, lau
         </HStack> : null}
       </div>
       <VStack className="pd-account-carousel__content" gap={3}>
-        <Text className="pd-account-carousel__name" type="display-3" weight="bold" title={name} style={{lineHeight: 1.12}}>{name}</Text>
+        <Text type="display-3" weight="bold" title={name} style={{lineHeight: 1.12}}>
+          <RiotAccountName name={name} hasTotp={account.hasTotp} />
+        </Text>
         <HStack className="pd-account-carousel__identity" align="center" gap={2}>
           {secondary ? <Text className="pd-account-carousel__tag" type="inherit" color="secondary" title={secondary}>{secondary}</Text> : null}
           {region ? <Text className="pd-account-carousel__region" type="label" weight="semibold" color="secondary">{region}</Text> : null}
@@ -267,11 +273,9 @@ function AccountSlide({account, index, count, isHidden, isCurrent, isActive, lau
         {phase && isCurrent ? <HStack className="pd-account-carousel__status" align="center" justify="center" gap={2} role="status">
           {phase === 'pending' ? <Spinner label={t('Waiting for Riot approval')} /> : <Icon icon={Check} color="success" />}
           <Text type="inherit" weight="semibold">{phase === 'pending' ? t('Connecting…') : t('Approved by Riot')}</Text>
-        </HStack> : <HStack className="pd-account-carousel__actions" gap={2}>
-          <AccountUseButton className="pd-account-carousel__use" account={account} identity={identity} isActive={isActive} game={launchGame} onClick={onUse} isDisabled={isBusy} />
-          <Button className="pd-account-carousel__edit" variant="secondary" icon={<Icon icon={Pencil} />} isIconOnly
-            label={t('Edit {{name}}', {name: identity})} tooltip={t('Edit')} onClick={onEdit} isDisabled={isBusy} />
-        </HStack>}
+        </HStack> : <AccountActions className="pd-account-carousel__actions" useClassName="pd-account-carousel__use"
+          editClassName="pd-account-carousel__edit" account={account} identity={identity} isActive={isActive}
+          game={launchGame} isDisabled={isBusy} onUse={onUse} onEdit={onEdit} onSignOut={onSignOut} />}
       </VStack>
     </div>
   </div>

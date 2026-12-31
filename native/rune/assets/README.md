@@ -1,0 +1,5 @@
+# Deterministic game-mark generation with the pinned Rune SVG rasterizer
+
+`game-marks/league.png` and `game-marks/tft.png` are lossless 112×112 RGBA rasterizations of the existing renderer's `profiles/league.svg` and `profiles/tft.svg`, respectively. Source and resulting PNG hashes are recorded in `game-marks/manifest.json`. Rune's SVG parser/rasterizer was used directly (`rune-svg` at the same `b3dc36b` revision as the workspace) with default SVG options and a 112-pixel longest-side target. This retains geometry and color at the tiny 14-point game marks, even at 4× DPI, without bringing SVG decode dependencies into the native product Reader. The VALORANT mark already is a PNG and is reused unchanged.
+
+To regenerate, call `rune_svg::render_svg_rgba(source, 112, &rune_svg::SvgOptions::default())` at the pinned Rune revision and save the returned straight RGBA buffer as a PNG, without quantization. Verify the SHA-256 source against the manifest; decoded PNG bytes must exactly match the rasterizer result. Only the two known local SVG files are inputs. Do not fetch or render remote SVGs or derive asset paths from wire data.

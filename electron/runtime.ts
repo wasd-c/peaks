@@ -28,6 +28,20 @@ export function rejectPendingBackendRequests(
   pending.clear()
 }
 
+/**
+ * The common Windows Python bridge can exit before creating services when
+ * another participating bridge owns the profile lease. Preserve that reason
+ * using the reserved process status, not private stderr or arbitrary text.
+ */
+export function backendExitError(code: number | null): Error & {errorType: string} {
+  const message = code === 73
+    ? 'Another Peaks instance is using this profile. Close it completely and retry.'
+    : code === 74
+      ? 'Peaks could not secure exclusive access to this profile. Retry or restart Windows.'
+      : 'Peaks service stopped'
+  return Object.assign(new Error(message), {errorType: code === 73 || code === 74 ? 'BackendUnavailable' : 'BackendStopped'})
+}
+
 /** Resolve the exact backend and browser runtime used by Electron. */
 export function resolveBackendLaunch(options: BackendLaunchOptions): BackendLaunch {
   const {

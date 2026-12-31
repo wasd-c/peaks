@@ -478,3 +478,17 @@ def test_close_running_games_reports_a_game_that_will_not_exit(monkeypatch: pyte
     monkeypatch.setattr(psutil, "wait_procs", lambda procs, **_kwargs: ([], list(procs)))
     with pytest.raises(RuntimeError, match="could not close the running game"):
         qr_session.close_running_games()
+
+
+def test_detecting_and_quitting_league_includes_its_lobby_without_closing_other_games(monkeypatch: pytest.MonkeyPatch) -> None:
+    import psutil
+
+    league, riot, tft = (_FakeProcess(name) for name in (
+        "LeagueClientUx.exe", "RiotClientServices.exe", "TFTClient-Win64-Shipping.exe",
+    ))
+    monkeypatch.setattr(qr_session.platform, "system", lambda: "Windows")
+    monkeypatch.setattr(psutil, "process_iter", lambda *_args, **_kwargs: [league, riot, tft])
+    monkeypatch.setattr(psutil, "wait_procs", lambda procs, **_kwargs: (list(procs), []))
+    assert qr_session.running_riot_games() == [qr_session.Game.LEAGUE_OF_LEGENDS, qr_session.Game.TFT]
+    assert qr_session.close_running_games(qr_session.Game.LEAGUE_OF_LEGENDS) == 1
+    assert league.terminated and not riot.terminated and not tft.terminated

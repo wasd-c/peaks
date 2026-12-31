@@ -1,0 +1,70 @@
+.pd-val-rr {
+  container: val-rr / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(var(--spacing-24), 1fr) auto;
+  min-block-size: calc(4 * var(--spacing-12) + var(--spacing-6));
+  gap: var(--spacing-3);
+  padding: var(--spacing-4) var(--spacing-5);
+  border-radius: var(--radius-element);
+  background: var(--color-background-muted);
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.pd-val-rr header, .pd-val-rr footer, .pd-val-rr [data-direction] {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-3);
+  font-size: var(--font-size-base);
+  white-space: nowrap;
+}
+.pd-val-rr h3 {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+.pd-val-rr [data-direction] { gap: var(--spacing-1); font-weight: var(--font-weight-semibold); }
+.pd-val-rr [data-direction="1"] { color: var(--color-success); }
+.pd-val-rr [data-direction="-1"] { color: var(--color-error); }
+.pd-val-rr header strong[data-direction] {
+  margin-inline-start: auto;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+}
+.pd-val-rr__empty { place-self: center; }
+
+.pd-val-rr__chart { position: relative; }
+.pd-val-rr__chart :is(svg, input) {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+}
+.pd-val-rr__marker {
+  position: absolute;
+  translate: -50% -50%;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  border: var(--spacing-0-5) solid var(--color-text-primary);
+  inline-size: calc(var(--spacing-2) + var(--spacing-0-5));
+  aspect-ratio: 1;
+}
+/* A native range gives the entire series one keyboard stop and arrow-key navigation. */
+.pd-val-rr__chart input { opacity: 0; cursor: crosshair; }
+.pd-val-rr__chart:has(input:focus-visible) {
+  outline: var(--focus-outline-width) solid var(--focus-outline-color);
+  outline-offset: var(--spacing-1);
+  border-radius: var(--radius-inner);
+}
+.pd-val-rr footer { min-block-size: var(--spacing-5); }
+.pd-val-rr footer > :first-child { margin-inline-end: auto; }
+.pd-val-rr footer > :last-child { margin-inline-start: auto; }
+.pd-val-rr__detail { overflow: hidden; text-overflow: ellipsis; color: var(--color-text-primary); }
+
+@container val-rr (max-width: 27rem) {
+  .pd-val-rr header, .pd-val-rr footer { flex-wrap: wrap; gap: var(--spacing-1) var(--spacing-2); }
+  .pd-val-rr header, .pd-val-rr footer, .pd-val-rr footer [data-direction] { font-size: var(--font-size-sm); }
+}

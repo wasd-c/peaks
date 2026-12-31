@@ -9,6 +9,8 @@ import {gameProfileIcon} from '../profileAssets'
 import {resolveAccountIcon} from '../accountIcons'
 import {AccountRankEmblem} from '../components/AccountRankEmblem'
 import {AccountMatchHistory} from '../components/AccountMatchHistory'
+import {useAccountHistory} from '../useProfileActivity'
+import {RiotAccountName} from '../components/RiotAccountName'
 import './accountDetail.css'
 import {CompetitiveInsights} from '../components/CompetitiveInsights'
 import {PasteQrDialog} from '../components/PasteQrDialog'
@@ -33,7 +35,7 @@ export interface AccountDetailScreenProps {
 }
 
 export function AccountDetailScreen({
-  account,
+  account: recent,
   onBack,
   onCopy,
   onConnect,
@@ -46,6 +48,13 @@ export function AccountDetailScreen({
   onOpenRiotAccount,
 }: AccountDetailScreenProps) {
   useLocale()
+  const [revision, setRevision] = useState(0)
+  const {matches, failed, loading} = useAccountHistory(recent, 'all', revision)
+  const account = {...recent, matches}
+  const refresh = async () => {
+    await onRefresh()
+    setRevision(value => value + 1)
+  }
   const {displayName} = usePlayerPrivacy()
   const [tab, setTab] = useState<AccountTab>('matches')
   const [isDeleteOpen, setDeleteOpen] = useState(false)
@@ -99,7 +108,9 @@ export function AccountDetailScreen({
           {iconButton(t('All accounts'), ArrowLeft, onBack)}
           <Avatar src={avatar?.image} alt="" name={name} size="lg" shape="rounded" tooltip={false} />
           <VStack gap={1}>
-            <Typography.Title level={3} className="peaks-screen__title">{name}</Typography.Title>
+            <Typography.Title level={3} className="peaks-screen__title">
+              <RiotAccountName name={name} hasTotp={account.hasTotp} truncate={false} />
+            </Typography.Title>
             <HStack className="account-detail__meta" gap={3} wrap align="center">
               <Tooltip title={connectionLabel}><Badge status={account.connected ? 'success' : 'default'} aria-label={connectionLabel} /></Tooltip>
               {regions.map(region => <Text key={region}>{region}</Text>)}
@@ -109,7 +120,7 @@ export function AccountDetailScreen({
         </HStack>}
         actions={<>
           {onOpenProfile ? iconButton(t('VALORANT profile'), BarChart3, onOpenProfile) : null}
-          {iconButton(t("Refresh account data"), RefreshCw, () => { void onRefresh() })}
+          {iconButton(t("Refresh account data"), RefreshCw, () => { void refresh() })}
           <Space.Compact>
             <AntButton type="primary" icon={<Radio size={16} />} onClick={onConnect}>
               {canQr ? t("Connect Riot Client") : t("Sign in to Riot again")}
@@ -140,6 +151,9 @@ export function AccountDetailScreen({
               <Text color="secondary">{unrankedGames.length ? t('Unranked') : t('Rank unavailable')}</Text>
             </HStack>}
           </HStack>
+          {failed || loading ? <Text role="status" color="secondary">{failed
+            ? t('Accumulated history could not be loaded. Showing available recent matches.')
+            : t('Loading match history…')}</Text> : null}
           <Tabs className="account-detail-tabs" activeKey={tab} onChange={value => setTab(value as AccountTab)}
             tabBarExtraContent={account.lastUpdated ? <Tooltip title={t('Synced')}><HStack className="account-detail__synced" align="center" gap={1.5}><Icon icon={RefreshCw} size="sm" label={t('Synced')} />{displayText(account.lastUpdated)}</HStack></Tooltip> : undefined}
             items={[

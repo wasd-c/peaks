@@ -1,0 +1,4 @@
+# These files are hashed or copied verbatim into the Windows package.
+/packaging/bridge_source_trim_manifest.json text eol=lf
+/packaging/rune.version text eol=lf
+/scripts/rune_discord.json text eol=lf

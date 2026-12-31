@@ -1,4 +1,4 @@
-import type {Account, AccountIconSelection, AppState, Game, Match, MatchPlayer, MatchTeam, Player, PlayerStats, TotpSetupProposal, TotpSetupResult, ValorantRoundEvent} from './types'
+import type {Account, AccountFavoriteGame, AccountIconSelection, AppState, Game, Match, MatchPlayer, MatchTeam, Player, PlayerStats, TotpSetupProposal, TotpSetupResult, ValorantRoundEvent} from './types'
 import {samePlayerIdentity} from './playerProfiles'
 
 export const RESET_APPLICATION_CONFIRMATION = 'clear-encrypted-data'
@@ -300,7 +300,7 @@ let webState: AppState = {
   },
   gameDetected: true,
   settings: {
-    autoLockMinutes: 15,
+    autoLockMinutes: 0,
     favoriteGame: 'VALORANT',
     autoLaunchFavoriteGame: false,
     gameLaunchMode: 'off',
@@ -409,13 +409,20 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
     }
   }
   if (command === 'state' || command === 'activity' || command === 'refresh') return clone(webState) as T
-  if (command === 'locked_riot_status') {
-    if (!webState.locked || webState.pinMode !== 'unlock') throw new Error('Peaks must be locked to view this status')
+  if (command === 'locked_riot_status' || command === 'launch_locked_game' || command === 'close_locked_game') {
+    if (!webState.locked || webState.pinMode !== 'unlock') throw new Error('Peaks must be locked to use this action')
+    if (command === 'launch_locked_game') return {operationNotice: 'Game launch is unavailable in preview mode.'} as T
+    const game = webState.currentMatch.game
+    if (command === 'close_locked_game') {
+      if (game === payload.game) webState = {...webState, gameDetected: false, currentMatch: {}}
+      return {runningGames: webState.gameDetected && game && game !== payload.game ? [game] : []} as T
+    }
     const active = webState.accounts.find(account => account.id === webState.activeAccountId && account.owned !== false)
-    const account = active && (webState.settings.streamerMode ? {} : {
-      riotId: active.riotId, accountIcon: active.accountIcon, equippedIcons: active.equippedIcons,
+    const account = active && (webState.settings.streamerMode ? {id: active.id} : {
+      id: active.id, riotId: active.riotId, accountIcon: active.accountIcon, equippedIcons: active.equippedIcons,
     })
-    return clone({account: account ?? null, sessionState: active ? 'active' : 'signed_out'}) as T
+    return clone({account: account ?? null, sessionState: active ? 'active' : 'signed_out',
+      runningGames: webState.gameDetected && game ? [game] : []}) as T
   }
   if (command === 'account_activity' || command === 'account_match') {
     if (webState.locked) throw new Error('Unlock Peaks to continue')
@@ -465,7 +472,7 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
       currentMatch: {},
       gameDetected: false,
       settings: {
-        autoLockMinutes: 15,
+        autoLockMinutes: 0,
         favoriteGame: 'VALORANT',
         autoLaunchFavoriteGame: false,
         gameLaunchMode: 'off',
@@ -480,6 +487,12 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
     return clone(webState) as T
   }
 
+  if (command === 'sign_out_riot' && (!webState.locked || webState.pinMode === 'unlock')) {
+    if (webState.gameDetected && payload.closeGame !== true) return {...clone(webState), confirmationRequired: 'close_game'} as T
+    webState = {...webState, activeAccountId: null, gameDetected: false, currentMatch: {},
+      riotClient: {...webState.riotClient, sessionState: 'signed_out'}}
+    return {...clone(webState), operationNotice: 'Signed out of Riot Client'} as T
+  }
   if (webState.locked) throw new Error('Unlock Peaks to continue')
 
   if (command === 'telemetry_settings') return {enabled: false, available: false} as T
@@ -573,17 +586,11 @@ const webInvoke = async <T,>(command: string, payload: Record<string, unknown> =
     }
     return {...clone(webState), openedAccountId: String(payload.accountId)} as T
   }
-  if (command === 'sign_out_riot') {
-    if (webState.gameDetected && payload.closeGame !== true) return {...clone(webState), confirmationRequired: 'close_game'} as T
-    webState = {...webState, activeAccountId: null, gameDetected: false,
-      riotClient: {...webState.riotClient, sessionState: 'signed_out'}}
-    return {...clone(webState), operationNotice: 'Signed out of Riot Client'} as T
-  }
   if (command === 'set_account_icon') {
     const accountId = String(payload.accountId ?? '')
     const icon = payload.icon as AccountIconSelection | null
     const preferences = 'nickname' in payload ? {nickname: String(payload.nickname ?? '').trim() || undefined} : {}
-    const favoriteGame = 'favoriteGame' in payload ? {favoriteGame: (payload.favoriteGame as Game | null) ?? undefined} : {}
+    const favoriteGame = 'favoriteGame' in payload ? {favoriteGame: (payload.favoriteGame as AccountFavoriteGame | null) ?? undefined} : {}
     webState = {...webState, accounts: webState.accounts.map(account => account.id === accountId
       ? {...account, ...preferences, ...favoriteGame, accountIcon: icon ?? undefined} : account)}
   }

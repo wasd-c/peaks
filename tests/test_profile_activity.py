@@ -139,6 +139,44 @@ def test_new_history_reads_require_unlock_and_an_owned_account(monkeypatch):
         assert report['teams'][0]['players'][0]['stats']['kills'] == 10
 
 
+def test_archived_match_batches_are_bounded_and_scoped_to_the_owner(monkeypatch, tmp_path):
+    monkeypatch.setenv('PEAKS_DEMO', '1')
+    bridge = Bridge()
+    bridge.demo = False
+    bridge._locked = False
+    bridge._renderer_account_handles = {'one': 'opaque-one'}
+    bridge.accounts = [{'id': 'one', 'riotId': 'Owner#TEST', 'owned': True}]
+    path = tmp_path / 'history.sqlite'
+    with Database(path) as database:
+        database.add_account(Account('one', 'Owner', 'TEST', 'EUW', 'subject'))
+        database.add_account(Account('two', 'Other', 'TEST', 'EUW', 'another'))
+        for index in range(25):
+            database.add_match(MatchRecord.from_dict({
+                'id': f'game-{index}', 'account_id': 'one', 'game': 'valorant',
+                'played_at': f'2026-09-{index + 1:02d}T12:00:00+00:00', 'rank_delta': 17,
+                'metadata': {'teams': [{'players': [{'self': True, 'stats': {'kills': index}}]}]},
+            }))
+        database.add_match(MatchRecord.from_dict({
+            'id': 'other', 'account_id': 'two', 'game': 'valorant', 'played_at': '2026-09-10T12:00:00+00:00',
+        }))
+    with Database(path) as database:
+        bridge._repository = database
+        payload = {'accountId': 'opaque-one'}
+        activity = bridge.handle('account_activity', payload)
+        older = [m['id'] for m in activity['matches'][20:]]
+        reports = bridge.handle('account_match', {**payload, 'matchIds': [*older, 'other']})
+        assert [row['id'] for row in reports] == older
+        assert len(reports) == 5
+        assert reports[-1]['delta'] == '+17 RR'
+        assert reports[-1]['teams'][0]['players'][0]['stats']['kills'] == 0
+        for invalid in ([], [''], ['bad id'], 'game-1', ['game-1'] * (activity['matchBatchSize'] + 1)):
+            with pytest.raises(ValueError):
+                bridge.handle('account_match', {**payload, 'matchIds': invalid})
+        bridge._locked = True
+        with pytest.raises(PermissionError):
+            bridge.handle('account_match', {**payload, 'matchIds': older})
+
+
 def test_partial_refresh_does_not_erase_accumulated_evidence():
     with Database() as database:
         database.add_account(Account('one', 'Owner', 'TEST', 'EUW', 'subject'))

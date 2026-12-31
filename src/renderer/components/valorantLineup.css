@@ -1,0 +1,268 @@
+/* The inner frame has a definite height. Keep scrolling available for custom
+   rosters and larger text, and let the artwork absorb the remaining space. */
+.peaks-screen--current-match .peaks-screen__content:has(.vas) {
+  container: lineup / size;
+  padding: var(--spacing-4);
+}
+.vas {
+  --row-size: clamp(var(--spacing-8), 6.6cqh, var(--spacing-12));
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+.vas-table {
+  --portrait-size: clamp(10rem, 100cqh - var(--stat-count) * var(--row-size) - var(--spacing-32), 28rem);
+  --team-color: var(--color-text-secondary);
+  --team-backdrop: var(--color-background-gray);
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: center;
+  color: var(--color-text-primary);
+}
+.vas-table[data-side="ally"] {
+  --team-color: var(--color-text-teal);
+  --team-backdrop: var(--peaks-team-ally);
+}
+.vas-table[data-side="enemy"] {
+  --team-color: var(--color-game-valorant);
+  --team-backdrop: var(--peaks-team-enemy);
+}
+.vas-table :is(td, th) { padding: 0; }
+.vas-key { width: var(--spacing-24); }
+.vas-table col[data-self] { background: color-mix(in srgb, var(--peaks-team-self) 24%, transparent); }
+.vas-team {
+  background: color-mix(in srgb, var(--team-backdrop) 28%, var(--color-background-surface));
+  color: var(--team-color);
+}
+.vas-team span {
+  display: block;
+  margin: auto;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-family: var(--live-display);
+  font-weight: 800;
+  font-size: var(--font-size-2xl);
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+.vas-player {
+  position: relative;
+  isolation: isolate;
+  height: var(--portrait-size);
+  overflow: hidden;
+  margin-inline-start: var(--spacing-1);
+  background: linear-gradient(155deg, var(--team-backdrop), var(--color-background-card) 75%);
+}
+.vas-table [data-self] .vas-player { --team-backdrop: var(--peaks-team-self); }
+.vas-art {
+  position: absolute;
+  z-index: -2;
+  top: -13%;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 240%;
+  max-width: none;
+  pointer-events: none;
+}
+.vas-player::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: max(45%, var(--spacing-24));
+  background: linear-gradient(transparent, var(--color-overlay) 72%, var(--color-background-body));
+  z-index: -1;
+}
+.vas-placeholder {
+  position: absolute;
+  width: var(--spacing-12);
+  height: var(--spacing-12);
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  color: color-mix(in srgb, var(--team-color) 45%, transparent);
+  stroke-width: 1.4;
+}
+.vas-controls {
+  position: absolute;
+  inset: var(--spacing-2) var(--spacing-2) auto;
+}
+.vas-controls .pmc-card__drag-handle.ant-btn {
+  margin-inline-start: auto;
+  color: var(--color-on-dark);
+  background: var(--color-shadow);
+}
+.vas-controls .pmc-card__drag-handle.ant-btn:is(:hover, :focus-visible, [aria-pressed=true]) {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+.vas-table [data-dragging] .vas-player { opacity: var(--peaks-artwork-opacity); }
+.vas-controls .vas-you {
+  margin: 0;
+  border: none;
+  background: var(--color-text-blue);
+  color: var(--color-background-blue);
+  font-weight: var(--font-weight-bold);
+}
+.vas-party, .vas-leader {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--spacing-1);
+  padding: var(--spacing-1);
+  color: var(--peaks-party-yellow);
+  background: var(--color-overlay);
+  border-radius: var(--radius-inner);
+  font-size: var(--font-size-base);
+  line-height: 1;
+}
+.vas-party[data-color="purple"] { color: var(--color-text-purple); }
+.vas-party[data-color="blue"] { color: var(--color-text-blue); }
+.vas-identity {
+  position: absolute;
+  inset: auto var(--spacing-2) var(--spacing-3);
+  color: var(--color-on-dark);
+}
+.vas-agent {
+  display: block;
+  font-family: var(--live-display);
+  font-size: var(--font-size-2xl);
+  font-weight: 800;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+.vas-agent[data-pending] { font-family: inherit; font-size: var(--font-size-base); text-transform: none; }
+.vas-identity .vas-profile.ant-btn {
+  display: flex;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  border: none;
+  color: inherit;
+}
+.vas-identity .vas-profile.ant-btn:is(:hover, :focus-visible) strong {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.vas-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: start;
+  overflow: hidden;
+  height: 1.5em;
+  min-width: 0;
+  justify-content: center;
+  align-items: baseline;
+  line-height: 1.5;
+  font-size: var(--font-size-lg);
+}
+.vas-name strong, .vas-name small, .vas-agent {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.vas-name strong { max-width: 100%; font-weight: var(--font-weight-semibold); }
+.vas-table [data-self] .vas-name strong { color: var(--color-text-blue); }
+.vas-name small, .vas-status {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-normal);
+  color: var(--color-text-secondary);
+}
+.vas-name small { margin-inline-start: var(--spacing-0-5); }
+.vas-status { white-space: nowrap; }
+
+.vas-table tbody tr { border-bottom: var(--border-width) solid var(--color-border); }
+.vas-table tbody th, .vas-foot {
+  text-align: start;
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-base);
+}
+.vas-table tbody th { padding-inline-start: var(--spacing-3); }
+.vas-table tbody th > span, .vas-peak {
+  display: flex;
+  align-items: center;
+}
+.vas-table tbody th svg { vertical-align: middle; margin-inline-end: var(--spacing-2); }
+.vas-table tbody th span { cursor: help; }
+.vas-table tbody td { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); }
+.vas-table tr[data-stat] { height: var(--row-size); }
+.vas-table [data-stat]:hover { background: var(--color-overlay-hover); }
+.vas-table [data-stat="K/D/A"] td { font-size: var(--font-size-xl); }
+.vas-table td i {
+  font-size: var(--font-size-base);
+  font-style: normal;
+  font-weight: var(--font-weight-normal);
+  color: var(--color-text-secondary);
+}
+.vas-table .vas-unavailable { color: var(--color-text-secondary); }
+.vas-rank-row { height: calc(var(--spacing-12) + var(--spacing-1)); background: var(--color-overlay-hover); }
+.vas-ranks { font-size: var(--font-size-base); }
+.vas-ranks > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.vas-ranks .account-rank-emblem small { color: var(--color-text-primary); font-size: var(--font-size-base); }
+.vas-ranks .vas-current:empty::after { content: '—'; color: var(--color-text-secondary); }
+.vas-peak {
+  color: var(--color-text-secondary);
+  gap: var(--spacing-1);
+  padding-inline-start: var(--spacing-2);
+  border-inline-start: var(--border-width) solid var(--color-border);
+}
+.vas-peak:not(:has(> span)) { display: none; }
+.vas-peak .account-rank-emblem img { width: var(--spacing-6); height: var(--spacing-6); }
+.vas-tags { height: var(--spacing-10); }
+.vas-tag.ant-tag {
+  display: grid;
+  place-items: center;
+  width: var(--spacing-8);
+  height: var(--spacing-7);
+  padding: 0;
+  background: transparent;
+  color: var(--team-color);
+  border: none;
+}
+.vas-table .pk-token-button:is(:focus-visible, :hover) .vas-tag { background: var(--color-overlay-pressed); }
+.vas-table .pk-token-button:focus-visible { outline: var(--focus-outline-width) solid var(--focus-outline-color); }
+.vas-foot {
+  min-height: var(--spacing-8);
+  padding-inline-start: var(--spacing-3);
+  font-weight: var(--font-weight-normal);
+}
+
+.vas[data-party] .vas-table { --portrait-size: 10rem; }
+.vas[data-compact] {
+  --row-size: clamp(var(--spacing-5), 4.1cqh, var(--spacing-8));
+}
+.vas[data-compact] .vas-table {
+  --portrait-size: clamp(calc(var(--spacing-12) + var(--spacing-1)), 50cqh - var(--stat-count) * var(--row-size) - var(--spacing-24), 10rem);
+}
+.vas-table + .vas-table { margin-block-start: var(--spacing-2); }
+.vas[data-compact] .vas-team span { writing-mode: horizontal-tb; transform: none; font-size: var(--font-size-lg); }
+.vas[data-compact] .vas-art { height: 100%; top: 0; left: 0; transform: none; }
+.vas[data-compact] .vas-player::after { height: 100%; background: linear-gradient(90deg, transparent, var(--color-overlay) 53%); }
+.vas[data-compact] .vas-controls { inset: var(--spacing-1) var(--spacing-1) auto auto; }
+.vas[data-compact] .vas-identity { inset: auto var(--spacing-1) var(--spacing-1); text-shadow: var(--shadow-low); }
+.vas[data-compact] .vas-agent, .vas[data-compact] .vas-name small { display: none; }
+.vas[data-compact] .vas-rank-row { height: var(--spacing-9); }
+.vas[data-compact] .vas-tags { height: var(--spacing-8); }
+.vas[data-compact] .vas-foot { min-height: var(--spacing-7); }
+.vas[data-compact] .vas-table tbody td, .vas[data-compact] .vas-name { font-size: var(--font-size-base); }
+@container lineup (max-height: 38rem) {
+  .vas[data-compact] .vas-rank-row { height: var(--spacing-8); }
+  .vas[data-compact] .vas-current img { width: var(--spacing-7); height: var(--spacing-7); }
+}
+@container lineup (max-width: 65rem) {
+  .vas-key { width: calc(var(--spacing-12) + var(--spacing-8)); }
+  .vas-table [data-stat="K/D/A"] td { font-size: var(--font-size-lg); }
+  .vas-name small { display: none; }
+  .vas-ranks { gap: var(--spacing-2); }
+  .vas-peak .account-rank-emblem small { display: none; }
+}
+@container lineup (max-width: 52rem) {
+  .vas-key { width: calc(var(--spacing-12) + var(--spacing-2)); }
+  .vas-table tbody th { padding-inline-start: var(--spacing-1); }
+  .vas-table tbody tr:not(.vas-tags) th svg { display: none; }
+  .vas-table [data-stat="K/D/A"] td { font-size: var(--font-size-base); }
+  .vas-controls { inset: var(--spacing-1) var(--spacing-1) auto; }
+  .vas-ranks .account-rank-emblem img { width: var(--spacing-6); height: var(--spacing-6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vas .ant-skeleton-node { animation: none; }
+}

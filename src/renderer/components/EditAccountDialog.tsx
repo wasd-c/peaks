@@ -1,11 +1,11 @@
 import {useEffect, useId, useRef, useState} from 'react'
 import {Avatar, Button, Dialog, DialogHeader, Grid, HStack, Icon, IconButton, Layout, LayoutContent, LayoutFooter, Text, TextInput, VStack} from '../ui'
-import {Check, Globe, ImageOff, RotateCcw, Search, Trash2} from 'lucide-react'
+import {Check, Globe, HelpCircle, ImageOff, RotateCcw, Search, Trash2} from 'lucide-react'
 import {accountGameIcon, accountIconOptions, EQUIPPED_ACCOUNT_ICON, equippedAccountIcon, findAccountIcon, resolveAccountIcon, type AccountIconGame} from '../accountIcons'
 import {t, useLocale} from '../i18n'
 import {gameProfileIcon} from '../profileAssets'
 import {PROFILE_GAMES} from '../riotProfile'
-import type {Account, AccountIconSelection, EquippedAccountIcons, Game} from '../types'
+import type {Account, AccountFavoriteGame, AccountIconSelection, EquippedAccountIcons, Game} from '../types'
 import {usePlayerPrivacy} from './PlayerPrivacy'
 
 export interface EditAccountDialogProps {
@@ -13,12 +13,13 @@ export interface EditAccountDialogProps {
   globalFavorite?: Game
   onClose: () => void
   onRefreshIcons?: () => Promise<void>
-  onSave: (changes: {icon: AccountIconSelection | null; nickname: string; favoriteGame: Game | null}) => Promise<void>
+  onSave: (changes: {icon: AccountIconSelection | null; nickname: string; favoriteGame: AccountFavoriteGame | null}) => Promise<void>
   onDelete: () => Promise<void>
 }
 
 const searchable = (value: string) => value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const games: AccountIconGame[] = ['League of Legends', 'VALORANT']
+const favoriteGameChoices = [null, ...PROFILE_GAMES, 'ask'] as const
 
 export function AccountIconPicker({selection, initialGame, equippedIcons, refreshingIcons, onSelect, onClose}: {
   selection: AccountIconSelection | null
@@ -112,7 +113,7 @@ function AccountEditor({account, globalFavorite = 'VALORANT', onClose, onRefresh
   const name = displayName(account.riotId)
   const [draft, setDraft] = useState<AccountIconSelection | null>(account.accountIcon ?? null)
   const [nickname, setNickname] = useState(account.nickname ?? '')
-  const [favoriteGame, setFavoriteGame] = useState<Game | null>(account.favoriteGame ?? null)
+  const [favoriteGame, setFavoriteGame] = useState<AccountFavoriteGame | null>(account.favoriteGame ?? null)
   const favoriteGameLabelId = useId()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [refreshingIcons, setRefreshingIcons] = useState(false)
@@ -179,15 +180,21 @@ function AccountEditor({account, globalFavorite = 'VALORANT', onClose, onRefresh
             <VStack gap={2}>
               <Text id={favoriteGameLabelId} weight="semibold">{t('Favorite game')}</Text>
               <HStack role="group" aria-labelledby={favoriteGameLabelId} gap={2} wrap>
-                {[null, ...PROFILE_GAMES].map(game => <IconButton key={game ?? 'global'}
-                  className="pd-account-editor__favorite-game" variant={game === favoriteGame ? 'primary' : 'secondary'}
-                  label={game ?? t('Use global favorite')} aria-pressed={game === favoriteGame}
-                  tooltip={game ? t(game) : t('Global favorite · {{game}}', {game: t(globalFavorite)})}
-                  icon={<>{game ? <img className="pd-account-editor__favorite-logo" src={gameProfileIcon(game)} alt="" />
-                    : <Icon icon={Globe} />}{game === favoriteGame && <span className="pd-account-editor__favorite-check"><Icon icon={Check} size="xsm" /></span>}</>}
-                  isDisabled={Boolean(pending)} onClick={() => setFavoriteGame(game)} />)}
+                {favoriteGameChoices.map(game => {
+                  const isSelected = game === favoriteGame
+                  const label = t(game === 'ask' ? 'Ask every time' : game ?? 'Use global favorite')
+                  const icon = game && game !== 'ask'
+                    ? <img className="pd-account-editor__favorite-logo" src={gameProfileIcon(game)} alt="" />
+                    : <Icon icon={game === 'ask' ? HelpCircle : Globe} />
+                  return <IconButton key={game ?? 'global'} className="pd-account-editor__favorite-game"
+                    variant={isSelected ? 'primary' : 'secondary'} label={label} aria-pressed={isSelected}
+                    tooltip={game === null ? t('Global favorite · {{game}}', {game: t(globalFavorite)}) : label}
+                    icon={<>{icon}{isSelected && <span className="pd-account-editor__favorite-check"><Icon icon={Check} size="xsm" /></span>}</>}
+                    isDisabled={Boolean(pending)} onClick={() => setFavoriteGame(game)} />
+                })}
               </HStack>
               {favoriteGame === null && <Text type="supporting" color="secondary">{t('Global favorite · {{game}}', {game: t(globalFavorite)})}</Text>}
+              {favoriteGame === 'ask' && <Text type="supporting" color="secondary">{t('Ask every time')}</Text>}
             </VStack>
           </VStack>}
         </LayoutContent>}

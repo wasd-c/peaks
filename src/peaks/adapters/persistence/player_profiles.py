@@ -8,7 +8,7 @@ from typing import Any
 
 MAX_PROFILES = 200
 MAX_AGE_SECONDS = 90 * 86400
-PROFILE_FIELDS = frozenset({'id', 'riotId', 'region', 'games', 'ranks', 'peakRanks', 'currentRank', 'peakRank', 'lastUpdated', 'lastGame', 'initials', 'level', 'leagueLevel', 'valorantLevel', 'leagueRegion', 'valorantRegion', 'valorantAct', 'matches'})
+PROFILE_FIELDS = frozenset({'id', 'riotId', 'region', 'games', 'ranks', 'peakRanks', 'currentRank', 'peakRank', 'lastUpdated', 'lastGame', 'initials', 'level', 'leagueLevel', 'valorantLevel', 'leagueRegion', 'valorantRegion', 'valorantAct', 'equippedIcons', 'matches'})
 
 
 def cached_profile(database: Any, riot_id: str, *, now: float | None = None) -> dict[str, Any] | None:
@@ -34,6 +34,12 @@ def remember_profile(database: Any, profile: dict[str, Any], *, now: float | Non
             old = {}  # A reused Riot ID must never inherit another PUUID's data.
         clean = {name: value for name, value in old.items() if name in PROFILE_FIELDS}
         clean.update({name: value for name, value in profile.items() if name in PROFILE_FIELDS and value is not None})
+        icons = {}
+        for source in (old.get('equippedIcons'), profile.get('equippedIcons')):
+            if isinstance(source, dict):
+                icons.update({key: value for key, value in source.items() if key in {'league', 'valorant'} and value is not None})
+        if icons:
+            clean['equippedIcons'] = icons
         ranks = {rank['game']: rank for rank in old.get('ranks', [])}
         ranks.update({rank['game']: rank for rank in profile.get('ranks', [])})
         clean['ranks'] = list(ranks.values())
@@ -59,8 +65,15 @@ def remember_profile(database: Any, profile: dict[str, Any], *, now: float | Non
                 observations.append({**value, 'observedAt': current * 1000})
         clean['activity'] = {'matches': recent, 'ranks': observations[-200:], 'connectionDays': [], 'identities': []}
         clean['cachedAt'] = current * 1000
-        encoded = json.dumps(clean, ensure_ascii=False)
-        if len(encoded) > 2_000_000:
+        encoded = json.dumps(clean, ensure_ascii=False, separators=(',', ':'))
+        # The old encoder inserts one space after each structural comma or
+        # colon. Counting all such characters gives a conservative upper
+        # bound, including those inside strings. Only ambiguous near-limit
+        # rows need the legacy encoder to preserve the admission decision.
+        if len(encoded) > 2_000_000 or (
+            len(encoded) + encoded.count(',') + encoded.count(':') > 2_000_000
+            and len(json.dumps(clean, ensure_ascii=False)) > 2_000_000
+        ):
             return profile
         database._execute('INSERT INTO player_profile_cache(profile_key, updated_at, profile_json) VALUES (?, ?, ?) ON CONFLICT(profile_key) DO UPDATE SET updated_at=excluded.updated_at, profile_json=excluded.profile_json', (key, current, encoded))
         database._execute('DELETE FROM player_profile_cache WHERE updated_at < ?', (current - MAX_AGE_SECONDS,))

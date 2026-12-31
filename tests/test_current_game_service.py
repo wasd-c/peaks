@@ -863,3 +863,86 @@ def test_owned_league_region_uses_riot_player_session_without_a_matching_league_
 @pytest.mark.parametrize("value", ["", "global", "EUW<script>", " euw1", 1])
 def test_league_platform_region_normalizer_rejects_unknown_values(value: object) -> None:
     assert league_adapter.normalize_platform_region(value) is None
+
+
+def test_valorant_reader_works_without_active_game_via_riot_client_region_and_public_version(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    lockfile = SimpleNamespace(password="secret", port=1234, base_url="https://127.0.0.1:1234")
+    discovery = SimpleNamespace(lockfile=lockfile)
+    local_calls: list[str] = []
+    remote_instances: list[object] = []
+
+    class FakeLocal:
+        def __init__(self, received_lockfile: object) -> None:
+            assert received_lockfile is lockfile
+
+        def get_json(self, endpoint: str) -> object:
+            local_calls.append(endpoint)
+            if endpoint == "/product-session/v1/external-sessions":
+                return {
+                    "client": {
+                        "phase": "",
+                        "productId": "riot_client",
+                        "version": "riot-client-build",
+                    }
+                }
+            if endpoint == "/entitlements/v1/token":
+                return {
+                    "accessToken": "access-token",
+                    "token": "entitlements-token",
+                    "subject": "owned-puuid",
+                }
+            if endpoint == "/riotclient/region-locale":
+                return {"region": "EUW", "locale": "en_GB"}
+            raise AssertionError(f"unexpected local endpoint {endpoint}")
+
+        def close(self) -> None:
+            local_calls.append("closed")
+
+    class FakeRemote:
+        def __init__(self, **kwargs: object) -> None:
+            self.kwargs = kwargs
+            self.closed = False
+            remote_instances.append(self)
+
+        def close(self) -> None:
+            self.closed = True
+
+    class FakeValorantClient:
+        def __init__(self, remote: object, puuid: str) -> None:
+            assert remote is remote_instances[0]
+            assert puuid == "owned-puuid"
+
+    monkeypatch.setattr(platform, "system", lambda: "Windows")
+    monkeypatch.setattr(riot_discovery, "valorant_log_path", lambda: tmp_path / "missing.log")
+    monkeypatch.setattr(riot_client, "RiotClientHTTP", FakeLocal)
+    monkeypatch.setattr(valorant_adapter, "ValorantRemoteHTTP", FakeRemote)
+    monkeypatch.setattr(valorant_adapter, "ValorantClient", FakeValorantClient)
+    monkeypatch.setattr(
+        CurrentGameService,
+        "_valorant_public_client_version",
+        lambda self: "release-13.04-shipping-20-5340415",
+    )
+    service = CurrentGameService()
+
+    with service._open_valorant_client(discovery) as authenticated:
+        assert authenticated is not None
+        _client, subject = authenticated
+        assert subject == "owned-puuid"
+        assert service.valorant_snapshot_failure is None
+
+    remote = remote_instances[0]
+    assert isinstance(remote, FakeRemote)
+    assert remote.kwargs["pd_url"] == "https://pd.eu.a.pvp.net"
+    assert remote.kwargs["glz_url"] == "https://glz-eu1.eu.a.pvp.net"
+    headers = remote.kwargs["headers"]
+    assert isinstance(headers, dict)
+    assert headers["X-Riot-ClientVersion"] == "release-13.04-shipping-20-5340415"
+    assert remote.closed is True
+    assert local_calls == [
+        "/product-session/v1/external-sessions",
+        "/entitlements/v1/token",
+        "/riotclient/region-locale",
+        "closed",
+    ]

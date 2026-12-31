@@ -296,15 +296,48 @@
   min-height: var(--spacing-12);
 }
 
-.pd-sidebar-account.pd-lock-riot-account {
+.pd-lock-riot {
   position: fixed;
   inset-inline-start: var(--spacing-7);
   inset-block-end: var(--spacing-6);
   z-index: 3;
   width: max-content;
-  max-width: min(calc(var(--spacing-7) * 8), calc(100vw - var(--spacing-7) * 2));
+  max-width: calc(100vw - var(--spacing-7) * 2);
   cursor: default;
 }
+
+.pd-lock-riot__feedback:empty { position: absolute; }
+.pd-lock-riot__controls .pd-sidebar-account { width: calc(var(--spacing-7) * 8); }
+.pd-lock-riot .pd-sidebar-account__menu { margin-inline-start: auto; }
+.pd-lock-riot__game.pk-button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: var(--spacing-12);
+  block-size: var(--spacing-12);
+  padding: 0;
+  overflow: visible;
+}
+.pd-lock-riot__game-icon {
+  width: var(--spacing-8);
+  height: var(--spacing-8);
+  object-fit: contain;
+}
+.pd-lock-riot__game-action {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: grid;
+  place-items: center;
+  inline-size: var(--spacing-5);
+  block-size: var(--spacing-5);
+  border: var(--border-width) solid var(--color-background-body);
+  border-radius: var(--radius-full);
+  background: var(--color-icon-neon-green);
+  color: var(--color-background-body);
+  pointer-events: none;
+}
+.pd-lock-riot__game-action[data-running] { background: var(--color-error); }
 
 .pd-entry-lock-assurance {
   position: fixed;

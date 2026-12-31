@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Final, Protocol, cast
@@ -358,6 +359,21 @@ class ValorantMetadataClient:
         if not isinstance(value, list):
             raise ValorantMetadataError(f"metadata response had no data list for {path}", path=path)
         return [item for item in value if isinstance(item, Mapping)]
+
+    def get_client_version(self) -> str:
+        """Read the current public client build used by VALORANT request headers."""
+
+        path = "/v1/version"
+        payload = self._get_json(path)
+        data = payload.get("data") if isinstance(payload, Mapping) else None
+        value = data.get("riotClientVersion") if isinstance(data, Mapping) else None
+        if not isinstance(value, str) or re.fullmatch(
+            r"[a-z0-9][a-z0-9._-]{0,127}", value, re.I
+        ) is None:
+            raise ValorantMetadataError(
+                "valorant-api.com returned an invalid client version", path=path
+            )
+        return value
 
     def get_rank_assets(self) -> tuple[ValorantRankAsset, ...]:
         path = "/v1/competitivetiers"

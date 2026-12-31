@@ -8,10 +8,11 @@
 .pd-account-grid[data-density='compact'] { --account-portrait-size: calc(var(--spacing-10) * 2); --account-tile-height: calc(var(--spacing-12) * 5.5); }
 .pd-account-grid[data-density='compact'] .pd-account-tile__content { padding: var(--spacing-4); gap: var(--spacing-3); }
 .pd-account-tile { position: relative; min-width: 0; height: var(--account-tile-height); border-radius: var(--radius-container); isolation: isolate; }
+.pd-account-tile[data-active='true'] { height: auto; min-height: var(--account-tile-height); }
 .pd-account-tile::before { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(to bottom, var(--color-background-muted), transparent); opacity: 0; transition: opacity var(--duration-medium) var(--ease-standard); }
 .pd-account-tile:hover::before, .pd-account-tile:focus-within::before { opacity: .55; }
 .pd-account-tile__content { width: 100%; padding: var(--spacing-6) var(--spacing-5); transform: translateY(var(--spacing-8)); transition: transform var(--duration-medium-max) var(--ease-standard), filter var(--duration-slow) var(--ease-standard), opacity var(--duration-slow) var(--ease-standard); }
-.pd-account-tile:hover .pd-account-tile__content, .pd-account-tile:focus-within .pd-account-tile__content { transform: translateY(0); }
+.pd-account-tile:is(:hover, :focus-within, [data-active='true']) .pd-account-tile__content { transform: none; }
 .pd-account-tile .pd-account-tile__portrait { width: var(--account-portrait-size); height: var(--account-portrait-size); min-height: var(--account-portrait-size); padding: 0; border: var(--border-width) solid var(--color-border); border-radius: var(--radius-container); overflow: hidden; background: radial-gradient(ellipse at top, var(--color-background-muted), var(--color-background-body)); box-shadow: 0 var(--spacing-3) var(--spacing-8) color-mix(in srgb, var(--color-shadow) 45%, transparent); }
 .pd-account-tile__portrait img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform var(--duration-slow) var(--ease-standard); }
 .pd-account-tile:hover .pd-account-tile__portrait img { transform: scale(1.045); }
@@ -37,9 +38,14 @@
   to { transform: translate(var(--spacing-2), calc(-1 * var(--spacing-2))) rotate(6deg); }
 }
 .pd-account-tile__identity { position: relative; min-height: var(--spacing-6); }
-.pd-account-tile__name, .pd-account-tile__riot-id { font-size: var(--font-size-lg); min-width: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; max-width: 100%; }
-.pd-account-tile__name { transition: opacity var(--duration-medium-min) var(--ease-standard); }
-.pd-account-tile__full-name { position: absolute; inset: 0; opacity: 0; transition: opacity var(--duration-medium-min) var(--ease-standard); }
+.pd-account-tile__name { min-width: 0; max-width: 100%; }
+.pd-account-tile__short-name { transition: opacity var(--duration-medium-min) var(--ease-standard); }
+.pd-account-tile__full-name { position: absolute; inset: 0; opacity: 0; pointer-events: none; transition: opacity var(--duration-medium-min) var(--ease-standard); }
+.pd-riot-account-name { display: flex; align-items: center; gap: var(--spacing-1-5); min-width: 0; }
+.pd-riot-account-name__label { min-width: 0; }
+.pd-riot-account-name[data-truncate] > .pd-riot-account-name__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pd-riot-mobile-indicator { display: inline-flex; flex: none; color: var(--color-icon-neon-green); }
+.pd-riot-mobile-indicator > svg { inline-size: 1em; block-size: 1em; }
 .pd-account-tile__region { flex-shrink: 0; padding: var(--spacing-0-5) var(--spacing-1); border: var(--border-width) solid var(--color-border); border-radius: var(--radius-inner); font-family: var(--font-family-code); color: var(--color-text-secondary); }
 .pd-account-tile__ranks {
   display: grid;
@@ -70,9 +76,9 @@
 .pd-account-tile__rank .account-rank-emblem small { font-size: inherit; }
 .pd-account-tile__rank span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pd-account-tile__actions { opacity: 0; transform: translateY(var(--spacing-2)); pointer-events: none; transition: opacity var(--duration-medium) var(--ease-standard), transform var(--duration-medium) var(--ease-standard); }
-.pd-account-tile:hover .pd-account-tile__name, .pd-account-tile:focus-within .pd-account-tile__name { opacity: 0; }
+.pd-account-tile:is(:hover, :focus-within) .pd-account-tile__short-name { opacity: 0; pointer-events: none; }
 .pd-account-tile:hover .pd-account-tile__full-name, .pd-account-tile:focus-within .pd-account-tile__full-name,
-.pd-account-tile:hover .pd-account-tile__actions, .pd-account-tile:focus-within .pd-account-tile__actions { opacity: 1; transform: none; pointer-events: auto; }
+.pd-account-tile:is(:hover, :focus-within, [data-active='true']) .pd-account-tile__actions { opacity: 1; transform: none; pointer-events: auto; }
 .pd-account-tile__use { flex: 1; background: var(--color-on-dark); color: var(--color-on-light); }
 .pd-account-tile[data-phase='pending'] .pd-account-tile__content, .pd-account-tile[data-phase='approved'] .pd-account-tile__content { filter: blur(var(--spacing-1-5)); opacity: .4; }
 .pd-account-tile__status { position: absolute; inset: 0; pointer-events: none; text-align: center; transition: opacity var(--duration-slow) var(--ease-standard), transform var(--duration-slow) var(--ease-standard); }
@@ -81,7 +87,7 @@
 @keyframes account-approved { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: scale(1); } }
 @media (hover: none), (pointer: coarse) {
   .pd-account-tile__content { transform: none; }
-  .pd-account-tile__name { opacity: 0; }
+  .pd-account-tile__short-name { opacity: 0; pointer-events: none; }
   .pd-account-tile__full-name, .pd-account-tile__actions { opacity: 1; transform: none; pointer-events: auto; }
 }
 @media (max-width: 640px) {
@@ -173,7 +179,7 @@ body:has(.reduce-motion) [role='dialog'], body:has(.reduce-motion) [role='dialog
   .peaks-app:not(.reduce-motion) .pd-account-tile__portrait img {
     transition: transform var(--duration-slow) var(--ease-standard) !important;
   }
-  .peaks-app:not(.reduce-motion) .pd-account-tile__name,
+  .peaks-app:not(.reduce-motion) .pd-account-tile__short-name,
   .peaks-app:not(.reduce-motion) .pd-account-tile__full-name {
     transition: opacity var(--duration-medium-min) var(--ease-standard) !important;
   }

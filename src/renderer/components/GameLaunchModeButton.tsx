@@ -3,7 +3,7 @@ import {Check, Gamepad2, HelpCircle, X, type LucideIcon} from 'lucide-react'
 import {Button, Icon, useToast} from '../ui'
 import {invoke} from '../bridge'
 import {displayText, t, useLocale} from '../i18n'
-import type {AppState, GameLaunchMode} from '../types'
+import type {Account, AppState, GameLaunchMode} from '../types'
 
 const NEXT: Record<GameLaunchMode, GameLaunchMode> = {favorite: 'ask', ask: 'off', off: 'favorite'}
 const BADGE: Record<GameLaunchMode, LucideIcon> = {favorite: Check, ask: HelpCircle, off: X}
@@ -13,8 +13,8 @@ const DESCRIPTION: Record<GameLaunchMode, string> = {
   off: 'Do not launch a game when you use an account',
 }
 
-export const gameLaunchMode = (state: AppState): GameLaunchMode =>
-  state.settings.gameLaunchMode ?? (state.settings.autoLaunchFavoriteGame ? 'favorite' : 'off')
+export const gameLaunchMode = (state: AppState, account?: Pick<Account, 'favoriteGame'>): GameLaunchMode =>
+  account?.favoriteGame === 'ask' ? 'ask' : (state.settings.gameLaunchMode ?? (state.settings.autoLaunchFavoriteGame ? 'favorite' : 'off'))
 
 /** Cycles what "Use" does with games: launch the favorite, ask which one, or none. */
 export function GameLaunchModeButton({state, onStateChange}: {

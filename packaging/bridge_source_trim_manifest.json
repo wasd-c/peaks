@@ -1,0 +1,875 @@
+{
+  "format": 1,
+  "machine": "AMD64",
+  "platform": "win32",
+  "python_version": "3.13.17",
+  "removed_sources": {
+    "cryptography/__about__.py": {
+      "module": "cryptography.__about__",
+      "module_sha256": "d42cd573cee1d46f530ae2d132da8f924a8783479420a9355ac673b09faeadd2",
+      "source_sha256": "49425154c5ad66852ef967592df63ba7fb36c66e5842334b163f3462b50ff45d"
+    },
+    "cryptography/__init__.py": {
+      "module": "cryptography",
+      "module_sha256": "fdcabedd429e10493b7748d3027fadcee267b1782f22a2543007bfc60d2fac7c",
+      "source_sha256": "9ad86e52b4dde0544e0a9518ad322a863cfab3a4fd763019ad5ee7675a0c9b6a"
+    },
+    "cryptography/cobblestone.py": {
+      "module": "cryptography.cobblestone",
+      "module_sha256": "2d750cd3015249df903e2b4827f48e14f293658af5f13805b27a3af0afd479f3",
+      "source_sha256": "4fff85d3cf8051fde58daca965e92535357585639b1f9ee8a38e66552ce4f707"
+    },
+    "cryptography/exceptions.py": {
+      "module": "cryptography.exceptions",
+      "module_sha256": "3ac917a39779d6ac6dd3f6afe711ca352f4590dd3e39d4e77e61cc68cb59955e",
+      "source_sha256": "f37e445882dcd9fc31c3e83214cae27220b64aa8558844c1d742c14b2b670c87"
+    },
+    "cryptography/fernet.py": {
+      "module": "cryptography.fernet",
+      "module_sha256": "0a04e10eaafa7bd887aca39cf72a1cd97ed3248d983df6accd7e1f0a648b83d8",
+      "source_sha256": "dac2c23ce99e8e13956ee75c4b742c3353c8b876f109e45c46d5a49dc437982a"
+    },
+    "cryptography/hazmat/__init__.py": {
+      "module": "cryptography.hazmat",
+      "module_sha256": "fd5ee1c7aab573bb651da0ddde7b440d5da377fe109017209254cd83392fa1be",
+      "source_sha256": "e48c2b2d6ad5a7402312bff815d586fd5d39ecd489198fd6e1e80d36cb9cb748"
+    },
+    "cryptography/hazmat/_oid.py": {
+      "module": "cryptography.hazmat._oid",
+      "module_sha256": "8e34d3e897c0113306d19618c96e7fe5ac56cf5d2bfc6eafb19cf18ffd1640d3",
+      "source_sha256": "3a17b69d413a5e32b1d5417a4c0b06532daff06509f958bd0d2e32c52ba4b795"
+    },
+    "cryptography/hazmat/asn1/__init__.py": {
+      "module": "cryptography.hazmat.asn1",
+      "module_sha256": "19ba44cc55d223a55fd42072547899c815202a983977220e267768228542d9a6",
+      "source_sha256": "62a613a071858cb38a8a0442d341c68fa86b8c4c1bbb548fa408aeebebbe7daa"
+    },
+    "cryptography/hazmat/asn1/asn1.py": {
+      "module": "cryptography.hazmat.asn1.asn1",
+      "module_sha256": "2c20a0c74c60ca4edffd56410548d5eed868e29f5b72cf9dcbe535ecca5530c4",
+      "source_sha256": "f6671fae676f2bb2ad8e1458a1f3330235b4bbb9efa9b7ecbcf7db84d40ad414"
+    },
+    "cryptography/hazmat/backends/__init__.py": {
+      "module": "cryptography.hazmat.backends",
+      "module_sha256": "71f2f1f963225cf56620d4623c68a64c119cb89973031448b08a4766d14a6848",
+      "source_sha256": "3b98ef28541d6675e129ea89f87b6e95a10bf4d8bb9abd660f3658e641e56212"
+    },
+    "cryptography/hazmat/backends/openssl/__init__.py": {
+      "module": "cryptography.hazmat.backends.openssl",
+      "module_sha256": "5b6099b0ea7345d8455dd5295ce711dd018d882a8d5ff3dc32aae7c7ce08f8af",
+      "source_sha256": "a778e625f9c26a0f62139b1d32b37a56f544bb9e6ee3ac5a4bf223a08d12ae60"
+    },
+    "cryptography/hazmat/backends/openssl/backend.py": {
+      "module": "cryptography.hazmat.backends.openssl.backend",
+      "module_sha256": "56abf6233318d4d0905eb5716032ee3d4a9e0d411ed762ae07c8cda869e73ffe",
+      "source_sha256": "d0d73315b8b01b17eaf6a8b6f281d8af4f2bfebed5420e005c78dbd2814fc2a0"
+    },
+    "cryptography/hazmat/bindings/__init__.py": {
+      "module": "cryptography.hazmat.bindings",
+      "module_sha256": "88365b7617e89da528c583a5b1ffe0afa1cf39eb567870e84b64aa242e91d469",
+      "source_sha256": "c0709b59f69e7daf9f93a4c74b0f6d87d7c952c4ad268ef6e39c1f141aa676e0"
+    },
+    "cryptography/hazmat/bindings/openssl/__init__.py": {
+      "module": "cryptography.hazmat.bindings.openssl",
+      "module_sha256": "33a806e76427bb9c535c2b510421179ca718e1c3c3dbdca841279a4d085c1c6a",
+      "source_sha256": "c0709b59f69e7daf9f93a4c74b0f6d87d7c952c4ad268ef6e39c1f141aa676e0"
+    },
+    "cryptography/hazmat/bindings/openssl/_conditional.py": {
+      "module": "cryptography.hazmat.bindings.openssl._conditional",
+      "module_sha256": "73de1356b4a80be6e599da5097a9777b4d8c1ab7798d3f3a409b2f35ec459f83",
+      "source_sha256": "bdfce2fb11dd4ad01c2508cbaaa3a54a8b3de0bf03feda85b417bb3afc3e2ad6"
+    },
+    "cryptography/hazmat/bindings/openssl/binding.py": {
+      "module": "cryptography.hazmat.bindings.openssl.binding",
+      "module_sha256": "84e72c759409bb0792b1a864364cda42b550baf7a16f3409434de30f697ad1da",
+      "source_sha256": "16cb8bc5b4e7aea5bad3e7405ad6a482e7deabb4e7a9a41a8b53dcec3a30ae3a"
+    },
+    "cryptography/hazmat/decrepit/__init__.py": {
+      "module": "cryptography.hazmat.decrepit",
+      "module_sha256": "c4d36f026f61ffa9765ececc625b71a28a620ee04e01a60a27b6ce530eff9a58",
+      "source_sha256": "c0709b59f69e7daf9f93a4c74b0f6d87d7c952c4ad268ef6e39c1f141aa676e0"
+    },
+    "cryptography/hazmat/decrepit/ciphers/__init__.py": {
+      "module": "cryptography.hazmat.decrepit.ciphers",
+      "module_sha256": "dc7b59f2cab2ff5aa65c7092b78a84583fab8d2727778a9cb1233519fb4a5a58",
+      "source_sha256": "c0709b59f69e7daf9f93a4c74b0f6d87d7c952c4ad268ef6e39c1f141aa676e0"
+    },
+    "cryptography/hazmat/decrepit/ciphers/algorithms.py": {
+      "module": "cryptography.hazmat.decrepit.ciphers.algorithms",
+      "module_sha256": "69b3be706dd06e282441b409fc8adfca0d2df7193b693c50b98bc90965403796",
+      "source_sha256": "5923e3336b177eb2c35ebb4de51ecdeab0355c5edbf772357bf96f0f8cb1da80"
+    },
+    "cryptography/hazmat/decrepit/ciphers/modes.py": {
+      "module": "cryptography.hazmat.decrepit.ciphers.modes",
+      "module_sha256": "4341054890a11a7756eb20aeb92b88fbce2492825332417c05814423b3a64396",
+      "source_sha256": "3aafcf1300a47b938b73339faffbf300e27ac0fc7eae5b2f1c05cf06e8796fda"
+    },
+    "cryptography/hazmat/primitives/__init__.py": {
+      "module": "cryptography.hazmat.primitives",
+      "module_sha256": "384c83bf75cb821dbd2fd11678765ac1b15bec07a484efc879a3d429d39a1e30",
+      "source_sha256": "c0709b59f69e7daf9f93a4c74b0f6d87d7c952c4ad268ef6e39c1f141aa676e0"
+    },
+    "cryptography/hazmat/primitives/_asymmetric.py": {
+      "module": "cryptography.hazmat.primitives._asymmetric",
+      "module_sha256": "b87f3db12f85ddb8452a97af25ee8b41024f7c353a4b0d3d186d0b6ee80d9488",
+      "source_sha256": "46181ca2e501e874e214306b4752f1aa4323a54c4888dbd0d6bff3263446eaa4"
+    },
+    "cryptography/hazmat/primitives/_cipheralgorithm.py": {
+      "module": "cryptography.hazmat.primitives._cipheralgorithm",
+      "module_sha256": "fc8e4c980e4b7fa1038cabdf5210a8b9a598cd437f8d913904cdf5955ff962e6",
+      "source_sha256": "121de2ee5c1e7477e2d1e2d2b07f773d9c502b363d23a9642baeef2f8579b4e7"
+    },
+    "cryptography/hazmat/primitives/_modes.py": {
+      "module": "cryptography.hazmat.primitives._modes",
+      "module_sha256": "266765540b56872096ad7b7d480a3cfbe718335e45721c8402a9a20ae85f00f6",
+      "source_sha256": "fc4880383f096fa5a915796ec247144f7102cff4c7f318c6bdb4251a4366e7d4"
+    },
+    "cryptography/hazmat/primitives/_serialization.py": {
+      "module": "cryptography.hazmat.primitives._serialization",
+      "module_sha256": "b9d9bf7e7d21c7928e0748c6fc8dbb0d4601f58d970bcca0d8cd3d19847bf32b",
+      "source_sha256": "862d3125b941019f29999c769566be96bba9871befbc6de0f4334ad06f0e75fb"
+    },
+    "cryptography/hazmat/primitives/asymmetric/__init__.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric",
+      "module_sha256": "875b45e420d7f184502468105fa2bf0c173d2a42f72c5dd01d357e5a57471f57",
+      "source_sha256": "c0709b59f69e7daf9f93a4c74b0f6d87d7c952c4ad268ef6e39c1f141aa676e0"
+    },
+    "cryptography/hazmat/primitives/asymmetric/dh.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric.dh",
+      "module_sha256": "59186ce50776acee07c38afcb977c42d05ac7a4521f44dfd971fc4cdefe05850",
+      "source_sha256": "467b767cb683a501234125fc7cdb659935ce2478e5b7f0ca419d5595f85d8dae"
+    },
+    "cryptography/hazmat/primitives/asymmetric/dsa.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric.dsa",
+      "module_sha256": "e19fc0812e338ccd3f7ac4dcd7812d7c6fe540175753d90c16939b02454a69b7",
+      "source_sha256": "910cd3562a8023d3e210b34e05ca3f9fa31f3f737d7a120f91276e3a9ba9b743"
+    },
+    "cryptography/hazmat/primitives/asymmetric/ec.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric.ec",
+      "module_sha256": "72e81a3064efee245e9190f335ca2ebad5341efcea021ba57c47e12043d302c6",
+      "source_sha256": "2e495508b2f16db433aa213a1d16984d16ae2cca61614c37b44e9cf28048c584"
+    },
+    "cryptography/hazmat/primitives/asymmetric/ed25519.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric.ed25519",
+      "module_sha256": "69c8fa9245e6d429c9aad0a5966b96280a1de0ba433e1f6de846815adc530f1c",
+      "source_sha256": "99b7df2efb3edcf8020de835ad05d55e1ec62e7b6554be004e390811ce29b793"
+    },
+    "cryptography/hazmat/primitives/asymmetric/ed448.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric.ed448",
+      "module_sha256": "8d5c42d8c29928afcbe7fa09346112d92fd648bc8f1fcd7914521105e5803e17",
+      "source_sha256": "9f474aeb2f952f1bb0fb3beb0f1b8f4f8e7df21ca6817fb5472fe3abd6944211"
+    },
+    "cryptography/hazmat/primitives/asymmetric/mldsa.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric.mldsa",
+      "module_sha256": "6f13d7e112b0694e5a17d70d396244bcafce8905736c9ceebeb39b2d2358cb49",
+      "source_sha256": "2c731a694d26eba12c4ab4a87567f87b691d99d0d14c41910b5cbe7c22b118ad"
+    },
+    "cryptography/hazmat/primitives/asymmetric/mlkem.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric.mlkem",
+      "module_sha256": "ac58ff5f2a22d4f8d338e247bd4763fa6ac41bbef3abe60b1636ae0f534e1949",
+      "source_sha256": "c2f5647854fee287fe55c500111dbecc8ff98574faaf04c93cc090f2017d1930"
+    },
+    "cryptography/hazmat/primitives/asymmetric/padding.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric.padding",
+      "module_sha256": "26e8c370f54ac4953eadf10f54207e0a35f7ff65dfb921e1cc86384ab9d5fbc1",
+      "source_sha256": "8db81a8ef18763090f8cc0e58c7bb99713019437e60b15947b6005d92e8a135d"
+    },
+    "cryptography/hazmat/primitives/asymmetric/rsa.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric.rsa",
+      "module_sha256": "c06d3dae31878b4ca73c4d10dc100534fa7e6ff2e019672aab0a044d033ba1d6",
+      "source_sha256": "94813b9467b8e3d5b95112d3282a6f1467ab213a2e2a8655f46c2e4f349cb12a"
+    },
+    "cryptography/hazmat/primitives/asymmetric/types.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric.types",
+      "module_sha256": "65b32991b5e1809c8929103ab05454235c6a540a7d18772d7beee9c38f9a193b",
+      "source_sha256": "4a32614eb9c544b9533dd62b043d69a0c8ba723606f9f8747d221a427dd0522c"
+    },
+    "cryptography/hazmat/primitives/asymmetric/utils.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric.utils",
+      "module_sha256": "b06c6c1b36a3ccec44dd789c1ba77cda88768097c2d3bba986250efba9fde860",
+      "source_sha256": "42cf117bd1853e35bfb4da7fef721e2448cf09fd2c94e22c58ec68eaaca64fa9"
+    },
+    "cryptography/hazmat/primitives/asymmetric/x25519.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric.x25519",
+      "module_sha256": "9fc9c72ed14bc514284cd928a9136f5c03f9f86b1acfd7ead16a59eb8cb5f8fe",
+      "source_sha256": "950720524f8f8ae6e3f329c535641e6267b7b5864c80742a9112a42033872f3a"
+    },
+    "cryptography/hazmat/primitives/asymmetric/x448.py": {
+      "module": "cryptography.hazmat.primitives.asymmetric.x448",
+      "module_sha256": "18026a52ba324245462c2bd0bd3b0bda903f1446961fdb3ecdcb0332691e5134",
+      "source_sha256": "6f7ee283b93ba681ba4890ebcb8da3f849428f9ab8790d17e421663744a7f33f"
+    },
+    "cryptography/hazmat/primitives/ciphers/__init__.py": {
+      "module": "cryptography.hazmat.primitives.ciphers",
+      "module_sha256": "4f3d8782d7d4ace10bccb3da9ca4f374b6fd4cb62d1a4e7944e407f5ed42cb91",
+      "source_sha256": "7b21179a393afc265768e3d80ebeef018197af6f50bf38162f6fb8092a252c5b"
+    },
+    "cryptography/hazmat/primitives/ciphers/aead.py": {
+      "module": "cryptography.hazmat.primitives.ciphers.aead",
+      "module_sha256": "8585abbcb1fe79939caa404d51ead3cb0bb777f68f2f560a0c7119d0397532ec",
+      "source_sha256": "173972c7bc3c29841a9330e9d735a026722beb6ce066b815875bb68787b1079e"
+    },
+    "cryptography/hazmat/primitives/ciphers/algorithms.py": {
+      "module": "cryptography.hazmat.primitives.ciphers.algorithms",
+      "module_sha256": "5ea5b55798ba059ee765bfcd373f29470412d59d1570858ac2a2c31bd3226329",
+      "source_sha256": "2067c2c9c6093a1d53be8237e2b7f0f0a7c9ff19add69fc3a4186dd8582171ea"
+    },
+    "cryptography/hazmat/primitives/ciphers/base.py": {
+      "module": "cryptography.hazmat.primitives.ciphers.base",
+      "module_sha256": "e0bf4dac58682feb8c19998c5f75f6286e41fedcae5e1cce20302be3218e5abf",
+      "source_sha256": "6810bb1c7041a22c5e6e6a5aad5af4525383b37543d00ec1ea8cff01a4630eff"
+    },
+    "cryptography/hazmat/primitives/ciphers/modes.py": {
+      "module": "cryptography.hazmat.primitives.ciphers.modes",
+      "module_sha256": "fe29da8a5d10a45989494cbf0b2628434abaa8da4441037de7c93fb458245620",
+      "source_sha256": "1fb0194a02624930428b482b2fdecdc5a912f79d09c852982ecadaf2d8c73f14"
+    },
+    "cryptography/hazmat/primitives/cmac.py": {
+      "module": "cryptography.hazmat.primitives.cmac",
+      "module_sha256": "65b24c96301cf38282a670ec7f1a83c1804d92b0db52a5f8056dec92b84933a7",
+      "source_sha256": "b33fece87fdc6273afc7e54d59d20a85185edd89a9f33f09d03dc206a397de08"
+    },
+    "cryptography/hazmat/primitives/constant_time.py": {
+      "module": "cryptography.hazmat.primitives.constant_time",
+      "module_sha256": "032e969b8e1f6fc5c4726f1cf6a073397dde02fa29a4d1ff3e947f913fac4db7",
+      "source_sha256": "c5dba7593d277fc3af29d72a52186514a6b21a9e3f3e0549454d96d702d2aff0"
+    },
+    "cryptography/hazmat/primitives/hashes.py": {
+      "module": "cryptography.hazmat.primitives.hashes",
+      "module_sha256": "52d442fed4eb4b817d08eb1c82ffab20a89442aa5b7cc344145836b775d08c15",
+      "source_sha256": "4abb7081cdffa45bd97c88518fd7b5a7859d8be17f3e995e18796a240460b4e8"
+    },
+    "cryptography/hazmat/primitives/hmac.py": {
+      "module": "cryptography.hazmat.primitives.hmac",
+      "module_sha256": "9c971a0859137b9a3baea63518923eba529a2378beb62f2a30d6c1035210b4da",
+      "source_sha256": "469077cfdcf9b248ab090ae6ef341bb67a7da4b327023ae54d4bcaa85e5a0c37"
+    },
+    "cryptography/hazmat/primitives/hpke.py": {
+      "module": "cryptography.hazmat.primitives.hpke",
+      "module_sha256": "ad83df18954b1db07854a0e93e0de3a3c4fe74141a884b6384fb2209805726ce",
+      "source_sha256": "46c1e2b2c0b997e7533e7d69d896dcac8ac09c306b2ea339ba0045486a662aee"
+    },
+    "cryptography/hazmat/primitives/kdf/__init__.py": {
+      "module": "cryptography.hazmat.primitives.kdf",
+      "module_sha256": "780c8648bf513eb4ee0c8c4dba06c30c8d23e5c8370117aab4325b3a02af4d24",
+      "source_sha256": "bf7ca2601194dbbd84a233576f07d865d6db7c8f5c54e0821b79d78530dd6b79"
+    },
+    "cryptography/hazmat/primitives/kdf/argon2.py": {
+      "module": "cryptography.hazmat.primitives.kdf.argon2",
+      "module_sha256": "465d82c459077826fca783ce4da3956c604acf933cf8b3366ebdd804711560e4",
+      "source_sha256": "649c7e7a7525000e28edbe3a0b5c25cc6fd7010416d3022416050a92b33fc00f"
+    },
+    "cryptography/hazmat/primitives/kdf/concatkdf.py": {
+      "module": "cryptography.hazmat.primitives.kdf.concatkdf",
+      "module_sha256": "044e869d0f3e09a06ed86e47f689e4823c55044004faf37526fff8f096e8dec5",
+      "source_sha256": "0459ce292ef6b71285d3242f012af435aeee873bcb1e95027242b988d002fda4"
+    },
+    "cryptography/hazmat/primitives/kdf/hkdf.py": {
+      "module": "cryptography.hazmat.primitives.kdf.hkdf",
+      "module_sha256": "dc919dabaa518563f6ccfecaa42ae74a87e692c32d973140566ef20fad1ad1f6",
+      "source_sha256": "33494011f468738929a78fa7c038fdc81faf359ba420e60442b5255ac04d9fda"
+    },
+    "cryptography/hazmat/primitives/kdf/kbkdf.py": {
+      "module": "cryptography.hazmat.primitives.kdf.kbkdf",
+      "module_sha256": "982f7150e53ef25474a8a1d37c195d77b9673de725986157bbbd93f8377f0f82",
+      "source_sha256": "0b7c3df6f8c5aa1ab3031cc5387e33cef5681e46f9002e8bcfa00440657b77f8"
+    },
+    "cryptography/hazmat/primitives/kdf/pbkdf2.py": {
+      "module": "cryptography.hazmat.primitives.kdf.pbkdf2",
+      "module_sha256": "3c1c7b617fa2e4e805b17c09980670e9b3d3a5ebcbfdef519be39b502d5d1079",
+      "source_sha256": "5dc86493df6cf8c93a6fa2920a8baa764f0557288d54e48521e9e69d6ded2e04"
+    },
+    "cryptography/hazmat/primitives/kdf/scrypt.py": {
+      "module": "cryptography.hazmat.primitives.kdf.scrypt",
+      "module_sha256": "f04012a569ee5014e4328b5b71622f63f7463db9c2e572d8c4c551e30810468a",
+      "source_sha256": "5f259475452686e23d57a4ea00f3afba3092306bf55d0760d1adb52160a63be5"
+    },
+    "cryptography/hazmat/primitives/kdf/x963kdf.py": {
+      "module": "cryptography.hazmat.primitives.kdf.x963kdf",
+      "module_sha256": "22b9d76026adffc9a78fa56df2e0c942b51f61b52582a8f451ea6923a99536ed",
+      "source_sha256": "40a8e145e86e4ec02cb4bdfce1b29fbe3bafd727dd6a6007561b014567a7d95c"
+    },
+    "cryptography/hazmat/primitives/keywrap.py": {
+      "module": "cryptography.hazmat.primitives.keywrap",
+      "module_sha256": "e53809795e306bc9cf49056ec05b088bdfe57ce987653118b384061a1af6858a",
+      "source_sha256": "b7db7c299bb367852cdf4012521236ecc64f3cf2b2e041114439002be94ced34"
+    },
+    "cryptography/hazmat/primitives/padding.py": {
+      "module": "cryptography.hazmat.primitives.padding",
+      "module_sha256": "7c441b73fed3d76f322500ac86183b25dc8799e52acfe6f416665dd77821533f",
+      "source_sha256": "413f94f8dbd5d9e4063b5c153db0e234635273d91e4434be8a0e5c40eacbcf41"
+    },
+    "cryptography/hazmat/primitives/poly1305.py": {
+      "module": "cryptography.hazmat.primitives.poly1305",
+      "module_sha256": "d7087aaabadaa7a3ca45f8293b7e190de4d0d3a287a3218ba18bc6d03da4e386",
+      "source_sha256": "3f910f415f9107f1493da869834d6ed13b384bf3e7026b2ba312065db19e451a"
+    },
+    "cryptography/hazmat/primitives/serialization/__init__.py": {
+      "module": "cryptography.hazmat.primitives.serialization",
+      "module_sha256": "ffaa71fe1fba313e829c8770b3432d1f81d630a7935527315b91e1b992ecb4f1",
+      "source_sha256": "7d772ee3dba02fdaf1869465ff06639cca84f430a484231cb11c5f8ffa93bde8"
+    },
+    "cryptography/hazmat/primitives/serialization/base.py": {
+      "module": "cryptography.hazmat.primitives.serialization.base",
+      "module_sha256": "d6d8fca9918254fb476afd23cc212aaa59a550952d48bb0e2685b213fc252c8d",
+      "source_sha256": "48006bbe8d12f3a41ca01963ec3a6378b5b2da5cd032bca28a827a0eb1184150"
+    },
+    "cryptography/hazmat/primitives/serialization/pkcs12.py": {
+      "module": "cryptography.hazmat.primitives.serialization.pkcs12",
+      "module_sha256": "ff1064e378dc7812ffb29ff8dd7914624324095c39101f98167a136a1174f35d",
+      "source_sha256": "992f5c14d1b869fcefb1ea1ce5ed4c5a863656c91f2fc37c63f3858e5ebb96e6"
+    },
+    "cryptography/hazmat/primitives/serialization/pkcs7.py": {
+      "module": "cryptography.hazmat.primitives.serialization.pkcs7",
+      "module_sha256": "111040aa58ab6f034259b0d4734688eb465af3615b394df2f54c8232c0897568",
+      "source_sha256": "98533b385b99f1c0b1506528a380a87fa06708773f21bc750108e37f19cf971a"
+    },
+    "cryptography/hazmat/primitives/serialization/ssh.py": {
+      "module": "cryptography.hazmat.primitives.serialization.ssh",
+      "module_sha256": "174ac74a528f175a2a60fcfe23807da5a44d52f9b58b4851022870f4978a9af9",
+      "source_sha256": "162b177bf9d429d3c67ea10d5612a99a86b399a23ca87f067be5466dcd1dca4c"
+    },
+    "cryptography/hazmat/primitives/twofactor/__init__.py": {
+      "module": "cryptography.hazmat.primitives.twofactor",
+      "module_sha256": "ae5615b6d65b4c03e76fe0ffeee35e2b41497290365021d930913dc7e21de899",
+      "source_sha256": "b66319181fa0e08535afb94816a012534d7dcebd2e3e9ff010161cc1d0c22820"
+    },
+    "cryptography/hazmat/primitives/twofactor/hotp.py": {
+      "module": "cryptography.hazmat.primitives.twofactor.hotp",
+      "module_sha256": "6faa6a813388fe356ae6123d5daf304843a4607ec1655b840a21e850336313d9",
+      "source_sha256": "8af668e41adc08658bb2aaa5e27655d175c28f218f8bf8877c3165b4694e2709"
+    },
+    "cryptography/hazmat/primitives/twofactor/totp.py": {
+      "module": "cryptography.hazmat.primitives.twofactor.totp",
+      "module_sha256": "ffcd1484018ef86042ab999eb0886df47f6650823f54ea66c25a0e620893334e",
+      "source_sha256": "9b92cfa512f4d24a78cd8f204e3af9e477f3f5a3253d2e7790799591240299d6"
+    },
+    "cryptography/utils.py": {
+      "module": "cryptography.utils",
+      "module_sha256": "cd31890eb44d8d26b84c2fe15952554fab8889a51eb7d1b23f1ad514b474917a",
+      "source_sha256": "21aed2d106734b47b3c2920741f63c1b57bea381a3ac78a31175e3c00af58ae2"
+    },
+    "cryptography/x509/__init__.py": {
+      "module": "cryptography.x509",
+      "module_sha256": "57d11062612f6207129ddc67f5874be5676d2992d7d673acc4a31501bcadbf40",
+      "source_sha256": "d0a54d4e646d758357fe2fdec2c4cdcdb4e6d9ed6ac9fa0e85ce1e9a883984be"
+    },
+    "cryptography/x509/base.py": {
+      "module": "cryptography.x509.base",
+      "module_sha256": "e8c0560aebe9e68cc6cc25f6d5313270ab878bb140dcc58a45a96e372565bfe9",
+      "source_sha256": "50830a9309acc75d01477fe09c14410814f0429d7e3bcc247d59bb6b31fefe61"
+    },
+    "cryptography/x509/certificate_transparency.py": {
+      "module": "cryptography.x509.certificate_transparency",
+      "module_sha256": "7046c5c3ff2c1bfcfe25f434ce0f765caf5696d23fb45b39f09f1acbc9cd5e0c",
+      "source_sha256": "26aa0e203865c089eb60c156e88167efb589d2f885f8f07fae5655defb3d3187"
+    },
+    "cryptography/x509/extensions.py": {
+      "module": "cryptography.x509.extensions",
+      "module_sha256": "a5d4a867c3c84ce7d031f2389c716a6f89ce7260ce3ae698a7163107b04d015a",
+      "source_sha256": "fa25dcc169c82f5ce5e4c977055245904a3fef59dc5def387a1beacd6d6c2b83"
+    },
+    "cryptography/x509/general_name.py": {
+      "module": "cryptography.x509.general_name",
+      "module_sha256": "483180a3b44e01b20f1ce6299348ea8b465396e0b7318732fe9bde7cfae3f034",
+      "source_sha256": "b0ffeb575d50969b24e31dd75c6258fccbf443fb3d76d8de2dc907b23a4b4284"
+    },
+    "cryptography/x509/name.py": {
+      "module": "cryptography.x509.name",
+      "module_sha256": "de35cac34b09394b75143af5853deafe066326d5f0afc786daef0d911a37bc55",
+      "source_sha256": "a08db0e95758f33830eeaa4d865c44c79d765b40215835d0ac361fe44b0cd8f6"
+    },
+    "cryptography/x509/ocsp.py": {
+      "module": "cryptography.x509.ocsp",
+      "module_sha256": "b5b3b734b1c48fe178350db0d0fe56ee205250464e165d9b2879c6d2ed62becb",
+      "source_sha256": "61ecba35d155d4c3e3a29db8323fd57a78c4a60de451a328a5258e2b401b781b"
+    },
+    "cryptography/x509/oid.py": {
+      "module": "cryptography.x509.oid",
+      "module_sha256": "4513e8e335992857f627b60ebdfd565d5ebf954f4fb7d1c12e0ab6c055ddd6ed",
+      "source_sha256": "054ce05d71955a296406474a3d39bd478a84944f600061e07583cc640a7b3c9a"
+    },
+    "cryptography/x509/verification.py": {
+      "module": "cryptography.x509.verification",
+      "module_sha256": "b94e9321b334b07faa2f047879d7c68d68ac15c39b6503cda27650abdf79e137",
+      "source_sha256": "811d82d9cf97650b5b959853e53e6f8d228eb426fbe1e7f66a53d59847301653"
+    },
+    "keyring/__init__.py": {
+      "module": "keyring",
+      "module_sha256": "502166db050c79b786e341a10fbe3bcb8c70434fe885afce2ce8737982fa90b5",
+      "source_sha256": "e1b93aea1c4eb30e49461cb2e08f54f1cfd55cafa92eeb01f9807e692f3aa2dd"
+    },
+    "keyring/__main__.py": {
+      "module": "keyring.__main__",
+      "module_sha256": "cf74baffdd99edc3ddb571fc5f348c06e5bf251a84b8052d793e2f3c325b8e4d",
+      "source_sha256": "bc1fef392938a4866b91ebc141e1d7cba198bfb35dd3fbe278a7b8e177f58bd8"
+    },
+    "keyring/backend.py": {
+      "module": "keyring.backend",
+      "module_sha256": "18c407036e0f37600346914fce0c1658c9fe8278bf170d2bf12f7c57baba7a41",
+      "source_sha256": "860e6aaa52f2d8afca4a1dac67a04cfe715b8082a31618f3e62270c2c76a207b"
+    },
+    "keyring/backends/SecretService.py": {
+      "module": "keyring.backends.SecretService",
+      "module_sha256": "6d0f1cdfb14feb7744ee94a9f2324b41334444e3b03db6773ca61962f25ff2b1",
+      "source_sha256": "aadf654296bc87aac69e3cd3384f063080c7d9ed89e34448855df27354d74ac7"
+    },
+    "keyring/backends/Windows.py": {
+      "module": "keyring.backends.Windows",
+      "module_sha256": "88b6fa2dc98830e3d8d5e2b283812c795058e79445e9ce5f93326a57b19930ee",
+      "source_sha256": "da98b72d2576442c17acb61e3699485152603cb1f9b8c9f261c481828fba926c"
+    },
+    "keyring/backends/__init__.py": {
+      "module": "keyring.backends",
+      "module_sha256": "e4c8ebd0e951af64343dd61b931a8631912b514989d31534995132f4a7e48663",
+      "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "keyring/backends/chainer.py": {
+      "module": "keyring.backends.chainer",
+      "module_sha256": "289aa66233c73ae414081e452aca48ebc9220bc723feb3d94a0cbe6f2c77a66e",
+      "source_sha256": "fa185ef9459b0a7d0f0142bed347168c7cff2493507ff3783b21d49fcf7208ec"
+    },
+    "keyring/backends/fail.py": {
+      "module": "keyring.backends.fail",
+      "module_sha256": "9c97ac0d0e7cab8542163cc69a3da2ffd474902faa9ba720a8a606c84d5df2fb",
+      "source_sha256": "79fe6e3f70dd8f66a9ab6a5ed3c2d723694b82992637452b29998ec79f141c85"
+    },
+    "keyring/backends/kwallet.py": {
+      "module": "keyring.backends.kwallet",
+      "module_sha256": "8d6997291f8221f5fd1587abd5ec0451fbc340e932e62b2517205a9fb38ac906",
+      "source_sha256": "2def9bc1f25537b74d52230b60b13ae9ed07ccce609896695e798b4240e5084a"
+    },
+    "keyring/backends/libsecret.py": {
+      "module": "keyring.backends.libsecret",
+      "module_sha256": "baa30ee95b126c89a1766cb592f24814f7f19fd62201db1e14876c2c81b158f9",
+      "source_sha256": "816794bde138e30647d23eeddb0d8bfa579832924e1075743aa494882fac1d01"
+    },
+    "keyring/backends/macOS/__init__.py": {
+      "module": "keyring.backends.macOS",
+      "module_sha256": "2deb4ed39792d05d9edb56ba1f3926e348404fda09d0aeefa0fbde776d1e1b54",
+      "source_sha256": "f8220e36fc2b2456deba3eb4a296c2319c38c16b621b21ee182b21a1c77835d8"
+    },
+    "keyring/backends/macOS/api.py": {
+      "module": "keyring.backends.macOS.api",
+      "module_sha256": "e3f2184886fb3d851c4470cab19a58ad515b43b0028493b2c41637fdd770c749",
+      "source_sha256": "7a292205a19c602429a83b0d74bcbcc0da01fe714161f638d63ff7f2fb0c2a9a"
+    },
+    "keyring/backends/null.py": {
+      "module": "keyring.backends.null",
+      "module_sha256": "6c35203e7f327d438a44077b0cc2d8bbd4de92f75f7399d8709c3f3d8185c583",
+      "source_sha256": "1d6f8ebf2821efc51e6cbf8808f4e296608e937ee1e5614fbd594c9cd3fc1250"
+    },
+    "keyring/cli.py": {
+      "module": "keyring.cli",
+      "module_sha256": "c95baa35d80502646a84e643e247ded1e7876d4b5a66c6e03958a1a012c52041",
+      "source_sha256": "07dd3ce119a5b786ad7d00b0daaba0326a2f550cde16391e2d17fabd335c3132"
+    },
+    "keyring/compat/__init__.py": {
+      "module": "keyring.compat",
+      "module_sha256": "e56d024757166c8bffde1fd9b3e538050b539ddf77e49bc4c33b3ff11b60d110",
+      "source_sha256": "59758ec49775c1d05dad33632aa8edf233a67c86a17088a90da85ba9d950ea0f"
+    },
+    "keyring/compat/properties.py": {
+      "module": "keyring.compat.properties",
+      "module_sha256": "1abe04eae3f5ad50c0140e3f33214a3643df87ec9d35f5d9130bfb3d9b3a94c6",
+      "source_sha256": "253951defec0e4080af7782b2369c85b5b23d1e7d878f816414443b161f0ce3e"
+    },
+    "keyring/compat/py312.py": {
+      "module": "keyring.compat.py312",
+      "module_sha256": "90a087048d538b9be5cd03c2a70c3c9df5216a182b40b6b5c3c7097182f3a282",
+      "source_sha256": "7ae333e5df75b5b76b1b6264a68a83bb76c18373e3cddde9132595c522b82240"
+    },
+    "keyring/completion.py": {
+      "module": "keyring.completion",
+      "module_sha256": "7cec4e324e779d5eeb00ebec0acf4f134f55b36f5e2426bc96d67840dfe14173",
+      "source_sha256": "3128f4a8fb4b02184df644a4df82d1cc64982214b5f5a1b4e7095897f4471bf4"
+    },
+    "keyring/core.py": {
+      "module": "keyring.core",
+      "module_sha256": "635b559d1cd2309c4dfda5bdf0e0f8841172eb473fc4718447fcd895bd635eb3",
+      "source_sha256": "db310e54a8ad61aaddbea3c31f33050917c807cd7672e5cb6c8561f6e75bc5cd"
+    },
+    "keyring/credentials.py": {
+      "module": "keyring.credentials",
+      "module_sha256": "5040a2e45d3695b105aa46eb613ca5b897026dceae0e6ac28fc0082e1a871f9f",
+      "source_sha256": "3d6154cde0045fd16a8d8a27488493e32e961ea43694a71e2dcbe270a49a8a96"
+    },
+    "keyring/devpi_client.py": {
+      "module": "keyring.devpi_client",
+      "module_sha256": "87f5af6f1c270d2b98e10753c4cc82776fb93a372f6d0d457da4bc014e94ae2e",
+      "source_sha256": "229932600b28d011fdb57a6c6772b5523246fce6ed8fa9137e5ae90dab4dce84"
+    },
+    "keyring/errors.py": {
+      "module": "keyring.errors",
+      "module_sha256": "638d26bf9be2b4e3c941daf02d282363bd085345c9c4b8012a517eed3b363b67",
+      "source_sha256": "8621d9c46dded56001303c3cd224f4620eaaadc71a56e554a533452bb8959a76"
+    },
+    "keyring/http.py": {
+      "module": "keyring.http",
+      "module_sha256": "5deb2159c21df13fe9e1773397947847a867e965930147141e79d8489043fba6",
+      "source_sha256": "b9d1fcdeae4122b7ca626fb800eb9e7d0dc0bdbf89f546e95c162ee3d224fe20"
+    },
+    "keyring/testing/__init__.py": {
+      "module": "keyring.testing",
+      "module_sha256": "cfe97e617c9bdeffbe0d48d132cad6067959365e1a79f03388d75162f7661a8f",
+      "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "keyring/testing/backend.py": {
+      "module": "keyring.testing.backend",
+      "module_sha256": "cf597ab08dde0affb6d28fc809f0d3e227062fa614b1e0a5ccad3fd635e92633",
+      "source_sha256": "1ee084f0d2f5ad7308641ac510b71ed9a3be379a58dd412d40b0ec35d0a0bf20"
+    },
+    "keyring/testing/util.py": {
+      "module": "keyring.testing.util",
+      "module_sha256": "22a35c9b909469f3827f65de09fc79503062ce92f9ec9e036566ac60c9f9f66b",
+      "source_sha256": "3b5e49b1f70b201727b05d4ef0b7e76d691e12e8847dba2fcd0d61f2837b5d40"
+    },
+    "keyring/util/__init__.py": {
+      "module": "keyring.util",
+      "module_sha256": "de6222df83be109a27b52d88187f15c8bbb3728d32a6d38ac82d052f029e1bd8",
+      "source_sha256": "8a5101edccf871697b69c9abb9b185f75e3665e05eaf5985a9a2f453eed45c07"
+    },
+    "keyring/util/platform_.py": {
+      "module": "keyring.util.platform_",
+      "module_sha256": "1f14c82a0545349041345e37414d8dea05e889ad3eae690325febbf585d79957",
+      "source_sha256": "961b062966686c4becced34e928b54a0daa21d4849ec6e043427dd0f0a76c150"
+    },
+    "patchright/__init__.py": {
+      "module": "patchright",
+      "module_sha256": "9dc2dc1507637b4ce28c6e0c10bcd038dc7cddf4b524a5f1d0a0ab943580a0b7",
+      "source_sha256": "31982e2c257c2d3d10bf446dad0d3057578d7c47731f93e3c0006602bdb16a09"
+    },
+    "patchright/__main__.py": {
+      "module": "patchright.__main__",
+      "module_sha256": "1323f4521203b4fef08e0820d51dded9d45e0199888c76770fc694efaa503879",
+      "source_sha256": "19a5c59027790cb545e1a0e4950e948f1238ee7fee81cac112770350e3bb6ba5"
+    },
+    "patchright/_impl/__init__.py": {
+      "module": "patchright._impl",
+      "module_sha256": "5987b38a39299f4049e7cc22254db7183d48ceb1f75a68016aa7b57a7b0360bf",
+      "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "patchright/_impl/__pyinstaller/__init__.py": {
+      "module": "patchright._impl.__pyinstaller",
+      "module_sha256": "9d95d810a5a03790fe771477c2d75d072fdd4eb796355c53289e185c818d4662",
+      "source_sha256": "5a8c0cfeb2d84ed4287afdec24ffcec60d1ed827b92afdfbd82b2351ffae1c15"
+    },
+    "patchright/_impl/_api_structures.py": {
+      "module": "patchright._impl._api_structures",
+      "module_sha256": "5fc35a72ffee7f1bd552e6a6986a104e46cb625bec28206724a090a2660e5aae",
+      "source_sha256": "6ad0649ff7e196028d527581e2ef328d81fbb257b74bfbfdb819ad551e0c3c58"
+    },
+    "patchright/_impl/_artifact.py": {
+      "module": "patchright._impl._artifact",
+      "module_sha256": "47c1d775b8a01bcd96dcbf29cca4671220aefcb0634fc58bd3140b6e20fc49b3",
+      "source_sha256": "69502ad915f35cc98a130f029bcb2176912317c9cfd1194066fcb6fe9f7416ea"
+    },
+    "patchright/_impl/_assertions.py": {
+      "module": "patchright._impl._assertions",
+      "module_sha256": "8e99e877711bc56c821821f7c43a541a3e5d87db47dff8d662c6922768320a9c",
+      "source_sha256": "4a1fbafdbeb805e8a22dd2fc94fff1eb83b593c0ab3f246bec9e2191bf8fa6f0"
+    },
+    "patchright/_impl/_async_base.py": {
+      "module": "patchright._impl._async_base",
+      "module_sha256": "a4c68d79c300678791c9ef6490d3795bf16d2988c8a9c5c7af2bb4fb231a2816",
+      "source_sha256": "516d6bfe4f4c89f67369169dbf4c80c5bbf7891caf4c6724131c980a99e74c35"
+    },
+    "patchright/_impl/_browser.py": {
+      "module": "patchright._impl._browser",
+      "module_sha256": "f184dbdc1d7a4a54591f3aaf6b9d55e15d84bde9dacb3b6a173cb8c7871044e3",
+      "source_sha256": "e3fd5073998eeaf7551f7ec92f7d3a5bf4fde6a3ff9d3e01c302d82bb2ab997c"
+    },
+    "patchright/_impl/_browser_context.py": {
+      "module": "patchright._impl._browser_context",
+      "module_sha256": "0297e4847647aedf5adfb17729cb210047cbfccec2e595854c2751eadc58b7d5",
+      "source_sha256": "6904ff6fe03f321d3ad3689765b84f6c4396a6bd2671708e36dff23296381491"
+    },
+    "patchright/_impl/_browser_type.py": {
+      "module": "patchright._impl._browser_type",
+      "module_sha256": "835561bbb4900b537a3826544401eb2c25e3ff6a4d6283d4f97f3dc7315d77dc",
+      "source_sha256": "3cbd10d549c8d2b41a90731ddd88bafb46995f3e9b1eb74c39bc1db7fef97626"
+    },
+    "patchright/_impl/_cdp_session.py": {
+      "module": "patchright._impl._cdp_session",
+      "module_sha256": "ac3ec05cff95b9e1b4cc9ef770c739d9e1e35bc39fde89c023334994099c2048",
+      "source_sha256": "319117daefda0374d7bebf1d9f9a44642bf3e22819844efb33320140300cb68b"
+    },
+    "patchright/_impl/_clock.py": {
+      "module": "patchright._impl._clock",
+      "module_sha256": "f7ab50ef91bd6fc706b0a7415acc174d1730f9d0bac6e55c2cbf6cc3ca52eedd",
+      "source_sha256": "38eb7d16cd26fa5c6971f6efd3f91b7d9a29feb4c3330f4f4dbe75bba3e32022"
+    },
+    "patchright/_impl/_connection.py": {
+      "module": "patchright._impl._connection",
+      "module_sha256": "c321ebf98481751e675744ed34efb01912a0073a13f8debbfe9d0373138c9ae8",
+      "source_sha256": "fce21f5fb7edb455f34c361a7e04e0d6fe95c17d53d174ff92a118147cf73ee8"
+    },
+    "patchright/_impl/_console_message.py": {
+      "module": "patchright._impl._console_message",
+      "module_sha256": "8490bdc7b4c82b8bc5317684dde6f6308f3e59a7ff2528b7b09073d8b52f0606",
+      "source_sha256": "6c49cf5ce4539a942e6106c57a20f3b4c9e71e08c26ed1863d4b6e1804686fb7"
+    },
+    "patchright/_impl/_credentials.py": {
+      "module": "patchright._impl._credentials",
+      "module_sha256": "ec8f6ffbb74d8612f947fee65b31382fac502884c3c71080da602062a884b728",
+      "source_sha256": "62ec924fd7644977e92423f6364260eee23f8de661fda9cfb97f3506f9cff91a"
+    },
+    "patchright/_impl/_debugger.py": {
+      "module": "patchright._impl._debugger",
+      "module_sha256": "19833051cce51ca73111c6beff0c680039c34bd5e62a6658ffdf08675f149db7",
+      "source_sha256": "69c99c647bae7e91a05e64f0d521587f81f2aaa4a59453203d4061e7c796cfce"
+    },
+    "patchright/_impl/_dialog.py": {
+      "module": "patchright._impl._dialog",
+      "module_sha256": "d0620c2268f13eda596a2070f6a4336ed474f37d6be18c6cb12a2bcbf4ec5e01",
+      "source_sha256": "8731023beb7255576d70512a78681daced5fd813d34e82531f1989b988d715af"
+    },
+    "patchright/_impl/_disposable.py": {
+      "module": "patchright._impl._disposable",
+      "module_sha256": "26bd397c82cf610faab65b362d3ec90a8256f0caaa8be800c310906a6293b61d",
+      "source_sha256": "0e6b79020d9f980d33d7bb41a691e1b52624a3f2482faf89d6ebc5b171857b17"
+    },
+    "patchright/_impl/_download.py": {
+      "module": "patchright._impl._download",
+      "module_sha256": "c40d2befdf7e915df25eedd7781d034c3d90c084135af8d124de7d33a1168944",
+      "source_sha256": "fc91074a3d852c73b26088d984f9436bab7e9ae55c0daeff8cd2f820c5b03f2e"
+    },
+    "patchright/_impl/_driver.py": {
+      "module": "patchright._impl._driver",
+      "module_sha256": "e49ccd30e48240e09d41c73215894015ba57d5cad6e198b6632daa0934d816e7",
+      "source_sha256": "da99d7807c1b94708c59a3a4f71fd70c29ee337eb5259c6f3c75d87823944704"
+    },
+    "patchright/_impl/_element_handle.py": {
+      "module": "patchright._impl._element_handle",
+      "module_sha256": "e4aecb7f9d850236b454d3ef94928fb2a3973470a1d1aa6279ac465c3111288e",
+      "source_sha256": "235fff731b56a75b59e25b1b713e2cd0c86d0ba637c1bd6f1755a0598541b7f8"
+    },
+    "patchright/_impl/_errors.py": {
+      "module": "patchright._impl._errors",
+      "module_sha256": "fe762ad3390bc764876d098b770d6581593c667b88f0856b6e09546926839fce",
+      "source_sha256": "26b354f39816f81b9d42beabd69a7973dd2828f876b2b0b166e06847d26ed254"
+    },
+    "patchright/_impl/_event_context_manager.py": {
+      "module": "patchright._impl._event_context_manager",
+      "module_sha256": "8d76641564755a05b039e175fbbbc814058403e240a1884c073d5710b2052325",
+      "source_sha256": "ba147e1bb70b3e94bfd8f8761bab5764e2742422167c6f6796fdfe2e1a37a862"
+    },
+    "patchright/_impl/_fetch.py": {
+      "module": "patchright._impl._fetch",
+      "module_sha256": "e89f9116e2f399bd51a2f1238f353605fd8ab9b4dfe45ea003e8261c22d30f57",
+      "source_sha256": "300648cbea780f3515552c46e591aea6dcb056fb0bb7cf0668e6b4b72b234f8f"
+    },
+    "patchright/_impl/_file_chooser.py": {
+      "module": "patchright._impl._file_chooser",
+      "module_sha256": "a12e103f43a10bb9be5a8bbcf2d391790c6395bc0ca97ac11c301022a722d2e0",
+      "source_sha256": "5a0dd19d5c477272cd735d06a58c1d192e1f7745927abe77edc0dc57bf7af36a"
+    },
+    "patchright/_impl/_form_data.py": {
+      "module": "patchright._impl._form_data",
+      "module_sha256": "25e6f6c9a9f844f1cddc471538a0797ba996c0ddcb6df04318bdfe8892ee0be6",
+      "source_sha256": "436a61ee9dd996ef7eb7e2d7ccdbd400006aef4b4ef9acfffc889094c4582772"
+    },
+    "patchright/_impl/_frame.py": {
+      "module": "patchright._impl._frame",
+      "module_sha256": "b9eda7877aab0f04a7f7fdc6c28efa9f9418a4927d5bffa6365ca48ad42f4594",
+      "source_sha256": "6c05cd3afec868e01c788acf7e85b9f5c24c010e5207788fe2818f7d03860e6e"
+    },
+    "patchright/_impl/_glob.py": {
+      "module": "patchright._impl._glob",
+      "module_sha256": "ef98d2564d6b97d1d5b12a21df92a1d0c8df2a9886ba95cfd64c68ae72a6ccb4",
+      "source_sha256": "4afc10d527f969ac269c5bf58df54fc173a38ff82ec0de02c457397c9a30bfce"
+    },
+    "patchright/_impl/_greenlets.py": {
+      "module": "patchright._impl._greenlets",
+      "module_sha256": "b7ada168052d06c5dc5653e39b0de4e87b22e96fa4dfe21e71b538f01564a770",
+      "source_sha256": "5b09441766d3382bf6aca9cf27118581fda8f41bf0bdc696bb2294719cf6ea1b"
+    },
+    "patchright/_impl/_har_router.py": {
+      "module": "patchright._impl._har_router",
+      "module_sha256": "d1e34c99f85c9200079db7de506b1fa2187e34ad0097f084f066b458448188be",
+      "source_sha256": "cc8b1336078248278e6f35b8f24c3c92bbc96b295e4d6100bc585cffa58feb91"
+    },
+    "patchright/_impl/_helper.py": {
+      "module": "patchright._impl._helper",
+      "module_sha256": "a43b3d5cf5f7a0514ce9c50cd607c6530bd023c76d50c9104c796af8cdb98cba",
+      "source_sha256": "9a895a299c3a1fa0251b4d551b6afc91c4e261998a814b4f7ba71efda98715d4"
+    },
+    "patchright/_impl/_impl_to_api_mapping.py": {
+      "module": "patchright._impl._impl_to_api_mapping",
+      "module_sha256": "5ac79021fc21eca6795737fdd28ceb1ccf33905cca16de088bf7770ef4e57f93",
+      "source_sha256": "5ab2578f94f1c69e6bbe1284108321ad91ba81756e16879a03a95051ac5d743f"
+    },
+    "patchright/_impl/_input.py": {
+      "module": "patchright._impl._input",
+      "module_sha256": "ec987a873617ae4c15f32c894fcb3b0b613a18b574335d93923aad404e0cbb70",
+      "source_sha256": "3c9be4f4c39ea5ab042929418d81b6c572e5e3f4c53a6fbe027840d589074349"
+    },
+    "patchright/_impl/_js_handle.py": {
+      "module": "patchright._impl._js_handle",
+      "module_sha256": "3214c5696df856d51f1302748740c7bf148526314c3c7bf6fea5d8a4eaa6bd2b",
+      "source_sha256": "d4a18c376cd4895745ad5b204e82100c6892d6c7b00ab17b325efccedb104f15"
+    },
+    "patchright/_impl/_json_pipe.py": {
+      "module": "patchright._impl._json_pipe",
+      "module_sha256": "3828585dc44118fe0aab25b795a0d9f5af5a536f3edaddc270e8681253dddb70",
+      "source_sha256": "d5d24065e69506c2f3ee591c0c4bf36f0acb15a48245977d9ba32ebdba57eac7"
+    },
+    "patchright/_impl/_local_utils.py": {
+      "module": "patchright._impl._local_utils",
+      "module_sha256": "16a02bc176ab1dd24e19d0d447eb41ac4f2e663054a3c258a85e6c9fd1e0af55",
+      "source_sha256": "e422ae4f5da71c3ff24f3b2d471b490289ebf3f66d88e99a3c30f4460797146a"
+    },
+    "patchright/_impl/_locator.py": {
+      "module": "patchright._impl._locator",
+      "module_sha256": "0d36c246e314a79c1c3a66ff129685843afe27e35a11b0ef50b462c764148070",
+      "source_sha256": "1f31d08d46c9640c867da55cc6b1f72c007591ba6a0a6031b3296f7ddf44ff4a"
+    },
+    "patchright/_impl/_map.py": {
+      "module": "patchright._impl._map",
+      "module_sha256": "eea99a1308c6fdc7c65c5db08ab65f662a7ca791b3abdb6ca17c696f809df855",
+      "source_sha256": "9e3ad69258378adc0e90d7f4c4a91bc1a060e38171154e6e50144a0f768ad3ec"
+    },
+    "patchright/_impl/_network.py": {
+      "module": "patchright._impl._network",
+      "module_sha256": "cdab8e03eb24a67520581b6a9efb10c7abb119158bce02d3fee3f472a8bfe468",
+      "source_sha256": "ace46fd65a23d236a54e708ec178ebe84550ccbb7ee692a0bc1b0282de049024"
+    },
+    "patchright/_impl/_object_factory.py": {
+      "module": "patchright._impl._object_factory",
+      "module_sha256": "c612b2c9c70258f7be327fdb0b5677054ba0a3684414327ca1ca93c3b62ccb89",
+      "source_sha256": "68444cc3b44b27b4b03dcdca7c7a1b7ecb326b2e49def81c48a3fbb4e19522ba"
+    },
+    "patchright/_impl/_page.py": {
+      "module": "patchright._impl._page",
+      "module_sha256": "4e7806327b9185237272983b1375c6981b6c60536be347be8654d7c27bb095b7",
+      "source_sha256": "dca352f725dd6442422c1f3e2c7b8c9af9b30da151b6bda79ddbd4c7ef2f5207"
+    },
+    "patchright/_impl/_path_utils.py": {
+      "module": "patchright._impl._path_utils",
+      "module_sha256": "56306c42895a03dde3bd55c22632b49c1c5e93f6e8174ac4269c21114a263606",
+      "source_sha256": "c40d5e2eb7c39d03ed0f2d2da41e0962af82bbc35d35408ecd1d9c4c11ba817d"
+    },
+    "patchright/_impl/_playwright.py": {
+      "module": "patchright._impl._playwright",
+      "module_sha256": "99950315fb5d32ee2e2e131e3fd362d1107df1deb93313f4eafe5d01c554cb1c",
+      "source_sha256": "5fdaf9150428f18b829c2a1e9b7fc5c2df7f5edfb84c3a0e7adcec09d3107a83"
+    },
+    "patchright/_impl/_screencast.py": {
+      "module": "patchright._impl._screencast",
+      "module_sha256": "1f0eee06d9011afa01d124416ed16302cb8ac429867d228064d7c0f0b8273cbb",
+      "source_sha256": "0fa74efb42490c3b2e057a830f2460596d8b4c86833207b54a9137d4c751b538"
+    },
+    "patchright/_impl/_selectors.py": {
+      "module": "patchright._impl._selectors",
+      "module_sha256": "2efa341aa002a52eef1dc8ce9efea02a980edc34e83d6f5bd0b6f63ff4adb268",
+      "source_sha256": "7e636fb764664df9e78a930c6d44743ca090b30abd1ac912d6a3e4fa3b5d3688"
+    },
+    "patchright/_impl/_set_input_files_helpers.py": {
+      "module": "patchright._impl._set_input_files_helpers",
+      "module_sha256": "6b623915ca71567acaac2c9f58f9642df3f391357811222c42e51a62b341829e",
+      "source_sha256": "3e976a04a116fe3de9450e84db21ca87eed3c6ccb748e6ab441a8d5898b9081e"
+    },
+    "patchright/_impl/_str_utils.py": {
+      "module": "patchright._impl._str_utils",
+      "module_sha256": "77f75d81db5b5abc85ecf879644b648de6e9e2c4a40580fd2fe333a9af300527",
+      "source_sha256": "918012ef2052ca43cac46df55765ef8911fc9b0cf2a885912b1b89fdd7def174"
+    },
+    "patchright/_impl/_stream.py": {
+      "module": "patchright._impl._stream",
+      "module_sha256": "cfc0aea50f8784bebe8e5f3cba54ed9092fe4cd8971e64a27ba5ff5de88cf67f",
+      "source_sha256": "c1d04691ffb6a62d9ef870f388a064bfed436a03f4d0f4fc7b5ac864ea52a7cc"
+    },
+    "patchright/_impl/_sync_base.py": {
+      "module": "patchright._impl._sync_base",
+      "module_sha256": "0050223b7ffbfa724cba8eee95c710a3be8d5720a78688c9cdff08d1f1de54fd",
+      "source_sha256": "4f371ab5da5728b2b1192395701767004ea0ff411816b3fd3d3042a74dfb48ab"
+    },
+    "patchright/_impl/_tracing.py": {
+      "module": "patchright._impl._tracing",
+      "module_sha256": "b9182ff7e632d48f65b3a070e62996579c03ed773f8bd0104b4f5378eba8ab2a",
+      "source_sha256": "e8bd2c418f32a76ab8904f2b4d8038b07a3902517480b51a4906fd915edcc638"
+    },
+    "patchright/_impl/_transport.py": {
+      "module": "patchright._impl._transport",
+      "module_sha256": "48eaad6a64b8d1937251751e3feebbc5321755fc75ac5af6005dbe95b5cbc6c7",
+      "source_sha256": "8fc3044840a934d0a808975613aa9cbb6edc7c7b66bf29eda87d95b04056ca60"
+    },
+    "patchright/_impl/_video.py": {
+      "module": "patchright._impl._video",
+      "module_sha256": "7d5059f861338261a36fe8d21b7fe8650f61384caeb5cb7c9fc9ad87eff09561",
+      "source_sha256": "531c09ff6df3d386104cc5a989efc043268f7b4a6a7b8522d03494dcb346aa27"
+    },
+    "patchright/_impl/_waiter.py": {
+      "module": "patchright._impl._waiter",
+      "module_sha256": "a23d58307715f6b6c795f0367dd7a21201e4019b19165d06a1836bcd6b2833d7",
+      "source_sha256": "a3dcee1527ab31c623b4b4bf73f8859302a9a216ca0bb3e957a8857e0bb0d7d4"
+    },
+    "patchright/_impl/_web_error.py": {
+      "module": "patchright._impl._web_error",
+      "module_sha256": "b88b22fcc074888bd8f40d99c1b2740a6436a25dbe25268504e4e4d606610151",
+      "source_sha256": "cb3853c65247a5163bbc915bcbf8d4898f4243463c97fe204f228720c2387e79"
+    },
+    "patchright/_impl/_web_storage.py": {
+      "module": "patchright._impl._web_storage",
+      "module_sha256": "2a310ad19d4f578c2db3e6da1465789c4fc5bb967cb37d872cf9bd6656a9a977",
+      "source_sha256": "7e1aa3563fd1b74a846184d2c8b46d6119c06b40cf4926d06ba280c3a033077f"
+    },
+    "patchright/_impl/_writable_stream.py": {
+      "module": "patchright._impl._writable_stream",
+      "module_sha256": "ea4b81ed8b64eeb0b8cfae3750d993101bc3cdb7abc950fe15b1dcef9a781668",
+      "source_sha256": "670278f428edacebef4bb0bc02212d2acc918227e30e75e80e7bf1dfc7fbbd04"
+    },
+    "patchright/_repo_version.py": {
+      "module": "patchright._repo_version",
+      "module_sha256": "b9f0b672f47710462c4b3793cbf2a173b89bd3a83fcd6d5f02425edf944bc658",
+      "source_sha256": "94f65719ea62cb23b3ee9ce65b6a55fc3cd28c0a5bc30bc67f39588ca6e41450"
+    },
+    "patchright/async_api/__init__.py": {
+      "module": "patchright.async_api",
+      "module_sha256": "3a7c78e7f1f25e955e2eb674df0d4159f214b13fd8db7ef137fc0031f833d742",
+      "source_sha256": "46f2f4748dbd037e9e4a90d4f07cb75d975ef8b43c6cff4269e92fd45f4fad8c"
+    },
+    "patchright/async_api/_context_manager.py": {
+      "module": "patchright.async_api._context_manager",
+      "module_sha256": "4bf4adfe2a20220ec73a3de7e1d6d89caa612a7933b81903ba45a1d9c9b2afc0",
+      "source_sha256": "eccf656ec6645a76f34bca4f8240973691c5a38100f01b99726d7214f692df82"
+    },
+    "patchright/async_api/_generated.py": {
+      "module": "patchright.async_api._generated",
+      "module_sha256": "04755df4794e27a7a7a310e8412d8323e01d7f9a14ed8370136c8de54a6094a9",
+      "source_sha256": "dff6279abad354b6e502a9c523d17c38b7209b15ca53f7178fbc94ac46441d5e"
+    },
+    "patchright/sync_api/__init__.py": {
+      "module": "patchright.sync_api",
+      "module_sha256": "377d95f094b6ab3054ad0c378f05c377e4d9b65c419b2681b3a62246d584a4ce",
+      "source_sha256": "15a12dea8abad80d9394ac4f2219eb4d6980c6c3000ded1a03e9d460192f5bf9"
+    },
+    "patchright/sync_api/_context_manager.py": {
+      "module": "patchright.sync_api._context_manager",
+      "module_sha256": "dcfec30a2a2314b2b9b959cded288530d69244dc6a449906db2420d72ccafb5c",
+      "source_sha256": "ca7434be6a3f129c486a6b06c2377cc9dccf23b486dab7155bf6ef9045684dcd"
+    },
+    "patchright/sync_api/_generated.py": {
+      "module": "patchright.sync_api._generated",
+      "module_sha256": "f4c8e5dddee7662220c2a9179e1242c11a341f428c5d61fc816b92db347b769d",
+      "source_sha256": "495aafa667680237418dd75aa32b235618ab4ed10898b6f5feb0135440ad4d51"
+    },
+    "zxingcpp/__init__.py": {
+      "module": "zxingcpp",
+      "module_sha256": "109770f86b14a244e0ef4b73223da83704c93013aa0f58d3d5414e0c2bb8d063",
+      "source_sha256": "1c1078afee8f938dbbb81251748d49e2b4a6582e92eb22103b58a4dead0148de"
+    }
+  },
+  "versions": {
+    "cryptography": "50.0.1",
+    "keyring": "25.7.0",
+    "patchright": "1.62.3",
+    "platformdirs": "4.11.10",
+    "psutil": "7.2.2",
+    "pyinstaller": "6.22.3",
+    "pyinstaller-hooks-contrib": "2026.7",
+    "pyyaml": "6.0.3",
+    "requests": "2.34.2",
+    "zxing-cpp": "3.1.1"
+  }
+}

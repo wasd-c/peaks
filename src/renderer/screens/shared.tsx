@@ -1,4 +1,5 @@
 import {accountRegionLabel} from '../accountRegions'
+import {resolvePlayerIcon} from '../accountIcons'
 import {t, useLocale, displayText} from '../i18n'
 import type {ReactNode} from 'react'
 import {Avatar, Button, Card, EmptyState, Heading, HStack, Icon, List, ListItem, ProgressBar, StatusDot, Text, Thumbnail, Token, VStack} from '../ui'
@@ -233,6 +234,7 @@ export function PlayerListItem({
   useLocale()
   const watched = player.followed === true
   const {displayName} = usePlayerPrivacy()
+  const icon = resolvePlayerIcon(player)
   const ranks = player.ranks?.filter(rank => rank.tier.trim()) ?? []
   return (
     <ListItem
@@ -278,7 +280,7 @@ export function PlayerListItem({
       }
       label={displayName(player.riotId)}
       onClick={onSelect ? () => onSelect(player) : undefined}
-      startContent={<Avatar name={displayName(player.riotId)} size="lg" tooltip={false} />}
+      startContent={<Avatar src={icon?.image} alt="" name={displayName(player.riotId)} size="lg" tooltip={false} />}
     />
   )
 }

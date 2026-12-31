@@ -6,6 +6,9 @@ import pytest
 class _NoStandaloneTft:
     activity_available = False
 
+    def own_rank(self) -> None:
+        return None
+
     def current_session(self) -> None:
         return None
 

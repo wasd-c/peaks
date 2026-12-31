@@ -54,9 +54,10 @@ import {
 } from './postMatch'
 import type {Account, AppState, Game, Player, RiotMfaSetupResult} from './types'
 import {GameChooser} from './components/GameChooser'
+import {gameLaunchUpdateMessage} from './gameLaunch'
 import {gameLaunchMode} from './components/GameLaunchModeButton'
 import {EditAccountDialog} from './components/EditAccountDialog'
-import {accountConnectionError, needsSavedRiotSession} from './accountConnection'
+import {accountConnectionError, needsSavedRiotSession, riotSignInHint} from './accountConnection'
 import {useAccountConnection} from './useAccountConnection'
 import {approvedProfileAccount, profileAccount} from './accountProfile'
 import {AccountScreen} from './screens/AccountScreen'
@@ -510,13 +511,8 @@ function Workspace({
   const updatePhase = state.gameLaunchUpdate?.phase
   useEffect(() => {
     if (!updateGame || !updatePhase) return
-    const message = {
-      waiting: '{{game}} has an update. Peaks will launch it when Riot Client is ready.',
-      launched: '{{game}} is up to date. Launch request sent to Riot Client.',
-      failed: '{{game}} could not launch after the update. Check Riot Client.',
-      reconnect: 'Riot Client is no longer signed in to the selected account. Connect it again and retry.',
-    }[updatePhase]
-    showToast({body: t(message, {game: updateGame}), type: updatePhase === 'failed' || updatePhase === 'reconnect' ? 'error' : 'info',
+    showToast({body: gameLaunchUpdateMessage({game: updateGame, phase: updatePhase}),
+      type: updatePhase === 'failed' || updatePhase === 'reconnect' ? 'error' : 'info',
       isAutoHide: true, uniqueID: 'riot-game-update'})
   }, [showToast, updateGame, updatePhase])
   const editingAccount = state.accounts.find(account => account.id === editingAccountId)
@@ -591,7 +587,9 @@ function Workspace({
           // A failed vault write may lock the service; mirror that state.
           setState(await invoke<AppState>('state'))
         }
-        const message = redact(displayText(error instanceof Error ? error.message : 'That action could not be completed'))
+        const hint = command === 'connect_riot_client' || command === 'connect_riot_qr_image'
+          ? riotSignInHint(error) : undefined
+        const message = redact(displayText(hint ?? (error instanceof Error ? error.message : 'That action could not be completed')))
         if (!quiet && !/Connection cancelled/i.test(message)) showToast({body: message, type: 'error', isAutoHide: true, uniqueID: `error-${command}`})
         if (propagateError) {
           throw error instanceof Error ? error : new Error(message)
@@ -604,9 +602,8 @@ function Workspace({
   }, [onRequestLock, onOpenAccountProfile, redact, runWithAutoLockPaused, setState, showToast])
   const action = useCallback(async (...args: Parameters<typeof runAction>) => { await runAction(...args) }, [runAction])
 
-  // In "ask" mode, Use first shows the game chooser; the pick rides along with the sign-in.
   const launchChoice = useRef(new Map<string, Game>())
-  const [choosingGameFor, setChoosingGameFor] = useState<Account | null>(null)
+  const [gameChoice, setGameChoice] = useState<{accountId: string; launchOnly: boolean} | null>(null)
   const {connection, connect, cancel: cancelAccountConnection} = useAccountConnection({
     approve: accountId => {
       const game = launchChoice.current.get(accountId)
@@ -616,18 +613,13 @@ function Workspace({
     onError: error => showToast({body: t(accountConnectionError(error)), type: 'error', uniqueID: 'account-connection', isAutoHide: true}),
   })
 
-  const startAccount = (account: Account, game?: Game | null) => {
-    if (account.id === state.activeAccountId) {
-      if (game || gameLaunchMode(state) === 'favorite') {
-        void action('launch_favorite_game', {accountId: account.id, ...(game ? {game} : {})})
-      } else {
-        onOpenAccountProfile(account)
-      }
-      return
-    }
+  const launchActiveGame = (accountId: string, game?: Game) =>
+    action('launch_favorite_game', {accountId, ...(game ? {game} : {})})
+
+  const connectWithGame = (accountId: string, game?: Game | null) => {
     launchChoice.current.clear()
-    if (game) launchChoice.current.set(account.id, game)
-    void connect(account.id)
+    if (game) launchChoice.current.set(accountId, game)
+    void connect(accountId)
   }
   // Taskbar shortcuts sign in directly, in the background: there is no window to ask for a game.
   const knownAccounts = useRef(state.accounts)
@@ -775,12 +767,17 @@ function Workspace({
       onAdd={() => onAddOpen(true)}
       onSelect={onSelectAccount}
       onUse={account => {
-        if (needsSavedRiotSession(account, account.id === state.activeAccountId)) onConnectAccount(account.id)
-        else if (gameLaunchMode(state) === 'ask') setChoosingGameFor(account)
-        else startAccount(account)
+        const mode = gameLaunchMode(state, account)
+        if (account.id === state.activeAccountId) {
+          if (mode === 'favorite') void launchActiveGame(account.id)
+          else setGameChoice({accountId: account.id, launchOnly: true})
+        } else if (needsSavedRiotSession(account, false)) onConnectAccount(account.id)
+        else if (mode === 'ask') setGameChoice({accountId: account.id, launchOnly: false})
+        else connectWithGame(account.id)
       }}
       onCancel={() => { void cancelAccountConnection() }}
       onEdit={account => setEditingAccountId(account.id)}
+      onSignOut={account => setSigningOutAccountId(account.id)}
       connection={connection}
       onView={onView}
       state={state}
@@ -803,12 +800,14 @@ function Workspace({
         ...detailPath,
       ]}>{screen}</WorkspaceHistory></AccountArrival>
 
-      <GameChooser isOpen={Boolean(choosingGameFor)} onChoose={game => {
-        const account = choosingGameFor
-        setChoosingGameFor(null)
-        if (!account) return
-        startAccount(account, game)
-      }} onCancel={() => setChoosingGameFor(null)} />
+      <GameChooser isOpen={Boolean(gameChoice)} canSkip={!gameChoice?.launchOnly} onChoose={game => {
+        setGameChoice(null)
+        if (!gameChoice) return
+        const {accountId, launchOnly} = gameChoice
+        if (launchOnly || accountId === state.activeAccountId) {
+          if (game) void launchActiveGame(accountId, game)
+        } else connectWithGame(accountId, game)
+      }} onCancel={() => setGameChoice(null)} />
       <AddAccountDialog
         isOpen={isAddOpen}
         onOpenChange={onAddOpen}

@@ -1,11 +1,14 @@
 /** Bundled with the app so the notes work offline. Update before each release. */
 export const releaseNotes = {
-  summary: 'Fixes a startup error that could appear after an update.',
-  added: [],
-  fixed: [
-    'If the Peaks service is missing, Peaks now explains how to repair the installation. You can try again once the service is available.',
+  summary: 'Peaks 1.0 brings the native Rune interface to Windows.',
+  added: [
+    'Choose a portrait grid, cards or a carousel for your accounts.',
   ],
-  changed: [],
+  fixed: [],
+  changed: [
+    'On Windows, Rune copies your Electron profile on first use and keeps the original. Existing Rune profiles stay separate.',
+    'Windows browser sign-in uses your installed Chrome or Edge.',
+  ],
   removed: [],
   knownIssues: [],
 } satisfies {summary: string; added: string[]; fixed: string[]; changed: string[]; removed: string[]; knownIssues: string[]}

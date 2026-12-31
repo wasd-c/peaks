@@ -62,3 +62,53 @@ def normalize_valorant_region(value: object) -> str | None:
         return None
     region = value.upper()
     return region if region in VALORANT_REGIONS else None
+
+
+_LEAGUE_TO_VALORANT_REGION = {
+    "BR": "BR",
+    "EUNE": "EU",
+    "EUW": "EU",
+    "JP": "AP",
+    "KR": "KR",
+    "LAN": "LATAM",
+    "LAS": "LATAM",
+    "ME": "EU",
+    "NA": "NA",
+    "OCE": "AP",
+    "PBE": "PBE",
+    "PH": "AP",
+    "RU": "EU",
+    "SG": "AP",
+    "TH": "AP",
+    "TR": "EU",
+    "TW": "AP",
+    "VN": "AP",
+}
+_VALORANT_PD_SHARDS = {
+    "AP": "ap",
+    "BR": "na",
+    "EU": "eu",
+    "KR": "kr",
+    "LATAM": "na",
+    "NA": "na",
+    "PBE": "pbe",
+}
+
+
+def valorant_region_from_league_region(value: object) -> str | None:
+    """Translate a League platform routing value to its VALORANT affinity."""
+
+    league = normalize_league_region(value)
+    if league is not None:
+        return _LEAGUE_TO_VALORANT_REGION.get(league)
+    return normalize_valorant_region(value)
+
+
+def valorant_pd_shard(value: object) -> str | None:
+    """Return the PD shard used by VALORANT's regional service hostnames."""
+
+    region = normalize_valorant_region(value)
+    if region is None:
+        region = valorant_region_from_league_region(value)
+        region = normalize_valorant_region(region)
+    return _VALORANT_PD_SHARDS.get(region) if region is not None else None

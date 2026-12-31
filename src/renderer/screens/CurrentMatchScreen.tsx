@@ -1,25 +1,22 @@
-import {Alert, Badge, Flex, Result, Tag, Tooltip, Typography} from 'antd'
-import {Radar} from 'lucide-react'
+import {Alert, Result} from 'antd'
+import {Clock3, Radar, Radio, UsersRound} from 'lucide-react'
 import {gameProfileIcon} from '../profileAssets'
 import {PROFILE_GAMES} from '../riotProfile'
 import {t, useLocale, displayText} from '../i18n'
-import {EmptyState, Icon, Text, VStack} from '../ui'
-import {Clock3, Radio, UsersRound} from 'lucide-react'
+import {EmptyState, Heading, HStack, Icon, StatusDot, Text, Token, Tooltip, VStack} from '../ui'
 import {valorantMapName} from '../assets'
+import {valorantModeName} from '../valorantMode'
 import {fitsValorantRoster, resolveMatchLayout} from '../matchLayout'
 import {PlayerMatchCards} from '../components/PlayerMatchCards'
 import {TftLiveStandings} from '../components/TftLiveStandings'
 import {ValorantLiveScoreboard} from '../components/ValorantLiveScoreboard'
+import {ValorantLineup} from '../components/ValorantLineup'
 import {StreamerModeToggle} from '../components/StreamerModeToggle'
 import {LiveMatchHeader} from '../components/LiveMatchHeader'
 import type {AppState, Game, Player, SessionPhase} from '../types'
 import {AuthenticatedScreen, titleCase} from './shared'
 
 const modeLabels: Record<string, string> = {
-  competitive: 'Competitive', unrated: 'Unrated', swiftplay: 'Swiftplay',
-  spikerush: 'Spike Rush', deathmatch: 'Deathmatch', hurm: 'Team Deathmatch',
-  escalation: 'Escalation', gungame: 'Escalation', onefa: 'Replication',
-  retake: 'Retake', skirmish: 'Skirmish', premier: 'Premier', custom: 'Custom',
   classic: 'Summoner’s Rift', aram: 'ARAM', ranked_solo_5x5: 'Ranked Solo / Duo',
   ranked_flex_sr: 'Ranked Flex', ranked_tft: 'Ranked', tft: 'Normal',
   ranked_tft_double_up: 'Double Up', ranked_tft_turbo: 'Hyper Roll',
@@ -55,9 +52,9 @@ export function CurrentMatchScreen({state, onSelectPlayer, onStateChange}: Curre
   if (!state.gameDetected) {
     return <AuthenticatedScreen screen="current-match" title={t("Current match")} actions={streamerToggle}>
       <Result className="pd-live-standby" icon={<Radar size={56} aria-hidden className="pd-live-standby__icon" />} title={t("No active session")}
-        extra={<Flex gap={20} justify="center" aria-label={t("Join a lobby or start a game in VALORANT, League of Legends, or Teamfight Tactics.")} role="img">
-          {PROFILE_GAMES.map(game => <Tooltip key={game} title={game}><img className="pd-riot-game-icon pd-riot-game-icon--standby" src={gameProfileIcon(game)} alt="" /></Tooltip>)}
-        </Flex>} />
+        extra={<HStack gap={5} justify="center" aria-label={t("Join a lobby or start a game in VALORANT, League of Legends, or Teamfight Tactics.")} role="img">
+          {PROFILE_GAMES.map(game => <Tooltip key={game} content={game}><img className="pd-riot-game-icon pd-riot-game-icon--standby" src={gameProfileIcon(game)} alt="" /></Tooltip>)}
+        </HStack>} />
     </AuthenticatedScreen>
   }
 
@@ -68,7 +65,7 @@ export function CurrentMatchScreen({state, onSelectPlayer, onStateChange}: Curre
   const isLive = phase === 'live'
   const sourceMode = match.mode || match.queue
   const mode = sourceMode && !sourceMode.startsWith('/') && !/^\d+$/.test(sourceMode)
-    ? displayText(modeLabels[sourceMode.toLowerCase()] ?? titleCase(sourceMode))
+    ? displayText(match.game === 'VALORANT' ? valorantModeName({mode: sourceMode}) : modeLabels[sourceMode.toLowerCase()] ?? titleCase(sourceMode))
     : undefined
   const map = match.map && !/^(unknown map|unknown|current match)$/i.test(match.map)
     ? match.game === 'VALORANT' ? valorantMapName(match.map) : match.map
@@ -83,7 +80,9 @@ export function CurrentMatchScreen({state, onSelectPlayer, onStateChange}: Curre
     ? t('{{count}}{{capacity}} players in your party', {count: partyCount, capacity: match.partyMax ? ` / ${match.partyMax}` : ''})
     : t('{{count}} players in this session', {count: playerCount})
   const status = match.isStale ? t('Awaiting update') : label
-  const fitRoster = fitsValorantRoster({...match, teams, queueId: match.queue})
+  const lineup = !isLive && match.game === 'VALORANT' && playerCount > 0
+    && ((teams.length === 1 && playerCount <= 5) || fitsValorantRoster({...match, teams, queueId: match.queue}))
+  const elapsed = match.game === 'VALORANT' && match.elapsed === 'Live' ? undefined : match.elapsed
   // Match the roster's order: your team first, regardless of the provider's order.
   const scoreTeams = [...teams].sort((left, right) => Number(right.players.some(player => player.self)) - Number(left.players.some(player => player.self)))
   const ownTeam = scoreTeams.find(team => team.players.some(player => player.self))
@@ -97,33 +96,37 @@ export function CurrentMatchScreen({state, onSelectPlayer, onStateChange}: Curre
   if (isLive && playerCount > 0 && (match.game === 'VALORANT' || match.game === 'Teamfight Tactics')) {
     const liveTitle = (map && map !== match.game ? map : mode) || match.game
     return <AuthenticatedScreen screen="current-match" title={liveTitle}
-      heading={<LiveMatchHeader game={match.game} title={liveTitle} mode={mode} elapsed={match.elapsed} players={teams.flatMap(team => team.players)} score={score} stale={match.isStale} actions={streamerToggle} />}>
+      heading={<LiveMatchHeader game={match.game} title={liveTitle} mode={mode} elapsed={elapsed} players={teams.flatMap(team => team.players)} score={score} stale={match.isStale} actions={streamerToggle} />}>
       {match.game === 'VALORANT'
         ? <ValorantLiveScoreboard key={match.id} match={match} onSelectPlayer={onSelectPlayer} />
         : <TftLiveStandings key={match.id} match={match} onSelectPlayer={onSelectPlayer} />}
     </AuthenticatedScreen>
   }
   return <AuthenticatedScreen
-    fitContent={fitRoster}
     title={title}
-    heading={<Flex gap={12} align="center" wrap className="pd-live-heading">
+    heading={<HStack gap={3} align="center" wrap className="pd-live-heading">
       {match.game ? <img className="pd-riot-game-icon pd-riot-game-icon--heading" src={gameProfileIcon(match.game)} alt={match.game} /> : null}
-      <Typography.Title level={3} className="peaks-screen__title">{title}</Typography.Title>
-      {mode && mode !== title ? <Tag className="pd-live-mode">{mode}</Tag> : null}
-    </Flex>}
+      <Heading level={3} className="peaks-screen__title">{title}</Heading>
+      {mode && mode !== title && mode !== status ? <Token className="pd-live-mode" label={mode} /> : null}
+    </HStack>}
     actions={<>
       {streamerToggle}
       {score}
-      {match.elapsed && phase !== 'lobby' ? <Tooltip title={t('Elapsed time')}><Typography.Text className="pd-live-stat"><Clock3 size={14} aria-hidden /> {match.elapsed}</Typography.Text></Tooltip> : null}
-      {playerCount > 0 ? <Tooltip title={rosterLabel}><Typography.Text className="pd-live-stat" aria-label={rosterLabel}><UsersRound size={14} aria-hidden /> {isParty && match.partyMax ? `${partyCount}/${match.partyMax}` : playerCount}</Typography.Text></Tooltip> : null}
-      <Tooltip title={match.isStale ? t("Waiting for the client to reconnect.") : t(phaseDescription[phase])}>
-        <Badge status={match.isStale ? 'default' : phase === 'readycheck' ? 'success' : pulsing ? 'processing' : 'default'} text={status} className="pd-live-status" />
-      </Tooltip>
+      {elapsed && phase !== 'lobby' ? <Tooltip content={t('Elapsed time')}><span className="pd-live-stat"><Icon icon={Clock3} size="sm" />{elapsed}</span></Tooltip> : null}
+      {playerCount > 0 && (!lineup || isParty) ? <Tooltip content={rosterLabel}><span className="pd-live-stat" aria-label={rosterLabel}><Icon icon={UsersRound} size="sm" />{isParty && match.partyMax ? `${partyCount}/${match.partyMax}` : playerCount}</span></Tooltip> : null}
+      {status !== title && !(lineup && phase === 'lobby' && !match.isStale) ? <Tooltip content={match.isStale ? t("Waiting for the client to reconnect.") : t(phaseDescription[phase])}>
+        <HStack align="center" gap={2}>
+          <StatusDot variant={match.isStale ? 'warning' : phase === 'readycheck' || lineup ? 'success' : 'neutral'} label={status} isPulsing={pulsing} />
+          <Text weight="semibold">{status}</Text>
+        </HStack>
+      </Tooltip> : null}
     </>}
     screen="current-match">
-    <VStack className="pd-detail pmc-match-screen" gap={fitRoster ? 2 : 4} height={fitRoster ? '100%' : undefined}>
+    <VStack className="pd-detail pmc-match-screen" gap={4}>
       {phase === 'readycheck' && !match.isStale ? <Alert type="success" showIcon title={t(phaseDescription[phase])} /> : null}
-      {playerCount > 0 ? <PlayerMatchCards fitToHeight={fitRoster} teams={teams} game={match.game} phase={phase} mode={match.mode} queueId={match.queue} modeId={match.modeId} map={match.map} matchId={match.id} result={isLive ? 'Live' : undefined} label={label} freeForAll={match.freeForAll} teamMode={match.teamMode} allowReorder={!match.isStale} onSelectPlayer={onSelectPlayer} /> : <EmptyState description={isParty ? t("Party members will appear when your lobby is available.") : t("Player details will appear when your game shares the roster.")} icon={<Icon color="secondary" icon={Radio} />} title={isParty ? t("Waiting for your party") : t("Waiting for players")} />}
+      {lineup ? <ValorantLineup key={match.id} match={match} phaseLabel={label} onSelectPlayer={onSelectPlayer} />
+        : playerCount > 0 ? <PlayerMatchCards teams={teams} game={match.game} phase={phase} mode={match.mode} queueId={match.queue} modeId={match.modeId} map={match.map} matchId={match.id} result={isLive ? 'Live' : undefined} label={label} freeForAll={match.freeForAll} teamMode={match.teamMode} allowReorder={!match.isStale} onSelectPlayer={onSelectPlayer} />
+        : <EmptyState description={isParty ? t("Party members will appear when your lobby is available.") : t("Player details will appear when your game shares the roster.")} icon={<Icon color="secondary" icon={Radio} />} title={isParty ? t("Waiting for your party") : t("Waiting for players")} />}
     </VStack>
   </AuthenticatedScreen>
 }

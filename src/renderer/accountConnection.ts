@@ -9,8 +9,16 @@ export interface AccountConnection {
   phase: 'pending' | 'approved' | 'leaving'
 }
 
+export function riotSignInHint(error: unknown): string | undefined {
+  if (error instanceof Error && /\bHTTP\s+403\b/i.test(error.message)) {
+    return 'Riot refused sign-in (HTTP 403). If you use a VPN, try disconnecting it or excluding both Peaks and Riot Client from the VPN.'
+  }
+}
+
 /** User-facing categories only: never expose raw bridge/auth details in a toast. */
 export function accountConnectionError(error: unknown): string {
+  const hint = riotSignInHint(error)
+  if (hint) return hint
   const message = error instanceof Error ? error.message : ''
   if (/could not switch accounts/i.test(message)) {
     return 'Riot cannot switch accounts right now. Finish the current game or sign out, then retry.'

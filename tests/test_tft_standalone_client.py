@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 from datetime import UTC, datetime
@@ -14,6 +15,7 @@ import pytest
 from peaks.adapters.riot.tft_client import (
     TFT_PROCESS_NAME,
     StandaloneTftClient,
+    TftPresenceRank,
     queue_name,
     read_log_state,
 )
@@ -78,10 +80,13 @@ def append(directory: Path, *lines: str) -> None:
 
 def client(
     directory: Path, *, running: bool = True, product_phase: str | None = None, patchline: str = "live",
+    presences: list[dict] | None = None,
 ) -> StandaloneTftClient:
     riot = Mock()
 
     def get_json(path: str) -> object:
+        if path == "/chat/v4/presences" and presences is not None:
+            return {"presences": presences}
         if path == "/entitlements/v1/token":
             return {"subject": "owner"}
         if path == "/product-session/v1/external-sessions":
@@ -92,6 +97,37 @@ def client(
 
     riot.get_json.side_effect = get_json
     return StandaloneTftClient(riot, process_names={TFT_PROCESS_NAME} if running else {"RiotClientServices.exe"}, logs_directory=directory)
+
+
+def presence(rank: str, **fields: object) -> dict:
+    data = base64.b64encode(json.dumps({"accountRank": rank}).encode()).decode()
+    return {"puuid": "owner", "product": "teamfighttactics", "time": 20, "platform": "EUW1",
+            "patchline": "live", "private": data, **fields}
+
+
+def test_standalone_rank_uses_newest_own_tft_presence(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    standalone = client(tmp_path, product_phase="Idle", presences=[
+        presence("PLATINUM,IV,RANKED_TFT", time=10),
+        presence("SILVER,I,RANKED_TFT"),
+        presence("GOLD,II,RANKED_TFT", puuid="someone-else", time=30),
+        presence("GOLD,I,RANKED_TFT", product="league_of_legends", time=40),
+        presence("GOLD,IV,RANKED_TFT", patchline="pbe", platform="PBE1", time=50),
+    ])
+    monkeypatch.setattr("peaks.application.runtime.platform.system", lambda: "Windows")
+    monkeypatch.setattr("peaks.adapters.riot.discovery.discover_riot_client", lambda: None)
+    monkeypatch.setattr(StandaloneTftClient, "from_discovery", lambda _: standalone)
+    assert CurrentGameService().active_tft_rank() == TftPresenceRank("owner", "EUW", "silver", "I")
+    standalone.riot_http.close.assert_called_once()
+
+
+@pytest.mark.parametrize("latest", [
+    presence("GOLD,III,RANKED_TFT_DOUBLE_UP"), presence("GOLD,I,RANKED_SOLO_5x5"),
+    presence("SILVER,V,RANKED_TFT"), presence("INVALID,I,RANKED_TFT"),
+    presence("", private="invalid!"), presence("SILVER,I,RANKED_TFT", platform="PBE1"),
+])
+def test_invalid_latest_presence_does_not_restore_an_old_rank(tmp_path: Path, latest: dict) -> None:
+    rows = [presence("PLATINUM,IV,RANKED_TFT", time=10), latest]
+    assert client(tmp_path, product_phase="Gameplay", presences=rows).own_rank() is None
 
 
 def test_follows_the_client_from_lobby_to_end_of_game(tmp_path: Path) -> None:

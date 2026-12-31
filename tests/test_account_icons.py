@@ -75,27 +75,82 @@ def test_equipped_choices_keep_the_latest_verified_icons_across_refresh_and_relo
     assert subjects == ["signed-in-owner"] * 3
 
 
-def test_favorite_game_survives_refresh_and_can_return_to_global(icon_bridge: Bridge) -> None:
+@pytest.mark.parametrize(("label", "preference"), [("Teamfight Tactics", Game.TFT), ("ask", "ask")])
+def test_favorite_game_survives_refresh_and_can_return_to_global(
+    icon_bridge: Bridge, label: str, preference: Game | str,
+) -> None:
     repository = icon_bridge._repository
     stale = repository.get_account("owner")
     assert stale is not None and stale.favorite_game is None
     payload = _payload(icon_bridge, None)
 
-    state = icon_bridge.handle("set_account_icon", {**payload, "favoriteGame": "Teamfight Tactics"})
-    assert state["accounts"][0]["favoriteGame"] == "Teamfight Tactics"
+    state = icon_bridge.handle("set_account_icon", {**payload, "favoriteGame": label})
+    assert state["accounts"][0]["favoriteGame"] == label
     assert state["settings"]["favoriteGame"] == "VALORANT"
 
     repository.add_account(stale)
     icon_bridge._load_database()
-    assert icon_bridge.state()["accounts"][0]["favoriteGame"] == "Teamfight Tactics"
+    assert icon_bridge.state()["accounts"][0]["favoriteGame"] == label
     with pytest.raises(ValueError, match="Choose a supported favorite game"):
         icon_bridge.handle("set_account_icon", {**payload, "favoriteGame": []})
-    assert repository.get_account("owner").favorite_game == Game.TFT
-    assert icon_bridge.handle("set_account_icon", payload)["accounts"][0]["favoriteGame"] == "Teamfight Tactics"
+    saved = repository.get_account("owner")
+    assert saved.favorite_game == preference
+    assert Account.from_dict(saved.to_dict()).favorite_game == preference
+    assert icon_bridge.handle("set_account_icon", payload)["accounts"][0]["favoriteGame"] == label
 
     state = icon_bridge.handle("set_account_icon", {**payload, "favoriteGame": None})
     assert "favoriteGame" not in state["accounts"][0]
     assert repository.get_account("owner").favorite_game is None
+
+
+def test_followed_player_refresh_without_game_persists_rank_and_valorant_card(
+    icon_bridge: Bridge, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    card = "f0dd8074-4675-88bb-4824-f9b8e9091b30"
+    calls: list[tuple[str, str, str]] = []
+
+    class FakeSearch:
+        def search_player(self, query: str, *, region: str, game: str) -> list[dict[str, Any]]:
+            calls.append((query, region, game))
+            return [{
+                "id": "target-puuid",
+                "puuid": "target-puuid",
+                "riotId": "Peak#TAG",
+                "region": "EU",
+                "games": ["VALORANT"],
+                "ranks": [{"game": "VALORANT", "tier": "Ascendant 1", "rating": 45}],
+                "matches": [{
+                    "id": "match-1",
+                    "game": "VALORANT",
+                    "result": "win",
+                    "modes": "Competitive",
+                    "playedAt": "2 min ago",
+                    "playedAtTimestamp": 1_789_000_000_000,
+                }],
+                "currentRank": "Ascendant 1 · 45 RR",
+                "peakRank": "Immortal 1",
+                "lastUpdated": "Just now",
+                "equippedIcons": {"valorant": card},
+            }]
+
+    icon_bridge._riot_search_service = FakeSearch()
+    state = icon_bridge.handle("toggle_watchlist", {"player": {
+        "id": "target-puuid", "riotId": "Peak#TAG", "region": "GLOBAL",
+        "games": [], "ranks": [], "currentRank": "Rank unavailable",
+    }})
+    assert state["followed"][0]["followed"] is True
+
+    assert icon_bridge._refresh_followed_if_due(force=True) == 1
+    assert calls == [("Peak#TAG", "", "all")]
+    followed = icon_bridge.followed[0]
+    assert followed["equippedIcons"] == {"valorant": card}
+    assert followed["ranks"][0]["tier"] == "ascendant"
+    assert followed["lastGame"] == "2 min ago"
+    stored = icon_bridge._repository.list_followed()[0]
+    assert stored.valorant_player_card_id == card
+    projected = Bridge._followed_view(stored)
+    assert projected["equippedIcons"] == {"valorant": card}
+    assert projected["currentRank"] == "Ascendant 1 · 45 RR"
 
 
 def test_icon_survives_refresh_restart_and_preserves_identity(icon_bridge: Bridge) -> None:
